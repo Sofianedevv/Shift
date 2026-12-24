@@ -32,6 +32,12 @@ enum RunStatus {
   FAILED
 }
 
+/// Résultat des contrôles de l'ADR-003, distinct de l'état du traitement.
+enum RevisionVerdict {
+  ACCEPTED
+  REJECTED
+}
+
 enum DraftStatus {
   NEW
   PREPARING
@@ -50,21 +56,23 @@ model User {
 
 /// Une ligne est une version immuable : une modification du CV maître en ajoute une (ADR-003).
 model MasterProfile {
-  id        String             @id @default(uuid(7)) @db.Uuid
-  userId    String             @db.Uuid
+  id        String                       @id @default(uuid(7)) @db.Uuid
+  userId    String                       @db.Uuid
   version   Int
   /// Conforme à `masterProfileSchema` de @shift/shared.
   content   Json
-  createdAt DateTime           @default(now()) @db.Timestamptz
-  user      User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Calculé par le worker, sans les coordonnées.
+  embedding Unsupported("vector(1536)")?
+  createdAt DateTime                     @default(now()) @db.Timestamptz
+  user      User                         @relation(fields: [userId], references: [id], onDelete: Cascade)
   matches   JobMatch[]
-  drafts    ApplicationDraft[]
+  revisions ApplicationRevision[]
 
   @@unique([userId, version])
 }
 
 model JobOffer {
-  id             String                 @id @default(uuid(7)) @db.Uuid
+  id             String                       @id @default(uuid(7)) @db.Uuid
   source         String
   externalId     String?
   title          String
@@ -76,10 +84,10 @@ model JobOffer {
   applyEmail     String?
   descriptionRaw String
   stackTags      String[]
-  /// shortcut: dimension libre, donc sans index HNSW ; la fixer avec le choix du modèle d'embedding.
-  embedding      Unsupported("vector")?
-  dedupHash      String                 @unique
-  createdAt      DateTime               @default(now()) @db.Timestamptz
+  /// shortcut: parcours exact, sans index HNSW ; en ajouter un au-delà d'environ 100 000 offres.
+  embedding      Unsupported("vector(1536)")?
+  dedupHash      String                       @unique
+  createdAt      DateTime                     @default(now()) @db.Timestamptz
   matches        JobMatch[]
   drafts         ApplicationDraft[]
 
@@ -93,8 +101,14 @@ model JobMatch {
   /// Nul tant que la correspondance sémantique n'a pas été calculée.
   score           Float?
   prefilterPassed Boolean
+  /// Motif du pré-filtre, puis explication du score une fois celui-ci calculé.
   justification   String
+  matchedSkills   String[]      @default([])
   gaps            String[]
+  /// Prise en cours du calcul du score, pour ne pas payer deux fois le même appel.
+  claimedAt       DateTime?     @db.Timestamptz
+  /// Échec définitif du calcul du score : l'offre n'est plus soumise au modèle.
+  failureReason   String?
   createdAt       DateTime      @default(now()) @db.Timestamptz
   masterProfile   MasterProfile @relation(fields: [masterProfileId], references: [id], onDelete: Cascade)
   jobOffer        JobOffer      @relation(fields: [jobOfferId], references: [id], onDelete: Cascade)
@@ -104,25 +118,72 @@ model JobMatch {
 }
 
 model ApplicationDraft {
-  id               String        @id @default(uuid(7)) @db.Uuid
-  userId           String        @db.Uuid
-  masterProfileId  String        @db.Uuid
-  jobOfferId       String        @db.Uuid
-  status           DraftStatus   @default(NEW)
-  tailoredResume   Json?
-  coverLetter      String?
-  pdfPath          String?
+  id               String                @id @default(uuid(7)) @db.Uuid
+  userId           String                @db.Uuid
+  jobOfferId       String                @db.Uuid
+  status           DraftStatus           @default(NEW)
   prefilledAnswers Json?
-  createdAt        DateTime      @default(now()) @db.Timestamptz
-  updatedAt        DateTime      @updatedAt @db.Timestamptz
+  createdAt        DateTime              @default(now()) @db.Timestamptz
+  updatedAt        DateTime              @updatedAt @db.Timestamptz
   // Restrict : une candidature ne disparaît jamais avec un profil ou une offre.
-  user             User          @relation(fields: [userId], references: [id], onDelete: Restrict)
-  masterProfile    MasterProfile @relation(fields: [masterProfileId], references: [id], onDelete: Restrict)
-  jobOffer         JobOffer      @relation(fields: [jobOfferId], references: [id], onDelete: Restrict)
+  user             User                  @relation(fields: [userId], references: [id], onDelete: Restrict)
+  jobOffer         JobOffer              @relation(fields: [jobOfferId], references: [id], onDelete: Restrict)
+  revisions        ApplicationRevision[]
 
   @@unique([userId, jobOfferId])
-  @@index([masterProfileId])
   @@index([jobOfferId])
+}
+
+/// Une génération et son résultat ; le contenu ne change plus une fois écrit (ADR-003).
+model ApplicationRevision {
+  id              String           @id @default(uuid(7)) @db.Uuid
+  draftId         String           @db.Uuid
+  masterProfileId String           @db.Uuid
+  /// Copie de l'offre en paragraphes numérotés, conforme à `offerSnapshotSchema`.
+  offerSnapshot   Json
+  withCoverLetter Boolean
+  status          RunStatus        @default(PENDING)
+  token           String?          @db.Uuid
+  attempts        Int              @default(0)
+  failureReason   String?
+  verdict         RevisionVerdict?
+  /// Conforme à `applicationContentSchema` de @shift/shared.
+  content         Json?
+  /// Phrases refusées et motifs, conformes à `contentIssuesSchema`.
+  issues          Json             @default("[]")
+  model           String?
+  promptVersion   String?
+  createdAt       DateTime         @default(now()) @db.Timestamptz
+  updatedAt       DateTime         @updatedAt @db.Timestamptz
+  draft           ApplicationDraft @relation(fields: [draftId], references: [id], onDelete: Cascade)
+  masterProfile   MasterProfile    @relation(fields: [masterProfileId], references: [id], onDelete: Restrict)
+  pdf             PdfRender?
+
+  @@index([draftId])
+  @@index([masterProfileId])
+  @@index([status, updatedAt])
+}
+
+/// PDF d'une révision acceptée (ADR-004).
+model PdfRender {
+  id              String              @id @default(uuid(7)) @db.Uuid
+  revisionId      String              @unique @db.Uuid
+  status          RunStatus           @default(PENDING)
+  token           String?             @db.Uuid
+  attempts        Int                 @default(0)
+  failureReason   String?
+  fileName        String?
+  /// Relatif à `PDF_DIR`.
+  path            String?
+  pageCount       Int?
+  templateVersion String?
+  /// SHA-256 du HTML imprimé.
+  inputHash       String?
+  createdAt       DateTime            @default(now()) @db.Timestamptz
+  updatedAt       DateTime            @updatedAt @db.Timestamptz
+  revision        ApplicationRevision @relation(fields: [revisionId], references: [id], onDelete: Cascade)
+
+  @@index([status, updatedAt])
 }
 
 /// Suivi d'une collecte, lu par l'interface à la place de Redis (ADR-002).
