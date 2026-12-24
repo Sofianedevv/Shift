@@ -1,5 +1,11 @@
 import { z } from 'zod';
 
-export const healthResponseSchema = z.strictObject({ status: z.literal('ok') });
+const dependencyStatusSchema = z.enum(['up', 'down']);
+
+export const healthResponseSchema = z.strictObject({
+  status: z.enum(['ok', 'error']),
+  database: dependencyStatusSchema,
+  redis: dependencyStatusSchema,
+});
 
 export type HealthResponse = z.infer<typeof healthResponseSchema>;
