@@ -1,0 +1,9 @@
+packages:
+  - 'apps/*'
+  - 'packages/*'
+
+catalog:
+  '@types/node': ^22.20.8
+  # typescript-eslint et eslint-config-next exigent TypeScript < 6.1.
+  typescript: ~6.0.3
+  zod: ^4.6.7

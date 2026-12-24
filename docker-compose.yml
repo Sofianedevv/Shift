@@ -1,0 +1,38 @@
+# Développement local uniquement : ports liés à 127.0.0.1, identifiants lus dans .env.
+name: shift
+
+services:
+  postgres:
+    image: pgvector/pgvector:1.0.0-pg18-trixie
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?copier .env.example vers .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?copier .env.example vers .env}
+      POSTGRES_DB: ${POSTGRES_DB:?copier .env.example vers .env}
+    ports:
+      - '127.0.0.1:${POSTGRES_PORT:-5434}:5432'
+    volumes:
+      # Depuis PostgreSQL 18, l'image attend le volume sur le dossier parent de PGDATA.
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:8.12.2-alpine
+    # BullMQ exige noeviction ; l'AOF conserve les jobs après un redémarrage.
+    command: ['redis-server', '--appendonly', 'yes', '--maxmemory-policy', 'noeviction']
+    ports:
+      - '127.0.0.1:${REDIS_PORT:-6380}:6379'
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  postgres_data:
+  redis_data:

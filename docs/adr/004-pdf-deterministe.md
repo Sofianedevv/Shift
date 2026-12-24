@@ -1,0 +1,48 @@
+# ADR-004 : Génération PDF déterministe
+
+- Statut : accepté ; mise en œuvre avec le premier export
+- Date : 2026-12-24
+
+## Contexte
+
+Le PDF est le document que le recruteur reçoit, et souvent celui qu'un logiciel de tri (ATS) analyse. Il doit contenir du texte sélectionnable dans un ordre de lecture logique, et correspondre exactement à ce que l'utilisateur a validé.
+
+## Décision
+
+Une fonction pure de `apps/api` transforme une révision (ADR-003) en HTML ; Chromium, piloté par Playwright, imprime ce HTML en PDF avec `page.pdf()`. Aucun LLM n'intervient à cette étape.
+
+### Ce que « déterministe » garantit
+
+Les mêmes données, le même gabarit et la même image d'exécution donnent le même texte et la même mise en page. Les fichiers ne sont pas garantis identiques octet par octet, car Chromium y inscrit la date de création. Les tests comparent donc le HTML, le texte extrait et le rendu des pages, pas l'empreinte du fichier.
+
+### Moyens
+
+- **Environnement figé** : version exacte de Playwright, et image Docker de la même version. Une version différente ne trouverait pas son navigateur.
+- **Polices embarquées** dans le dépôt et intégrées au HTML. Le rendu attend leur chargement ; un test vérifie qu'elles figurent dans le PDF, y compris avec JavaScript désactivé dans la page.
+- **Aucune variable cachée** : le gabarit ne lit ni l'heure, ni la langue du système. Une date affichée est une donnée d'entrée.
+- **Format fixé par le CSS** : `@page { size: A4 }` avec `preferCSSPageSize: true`, et `printBackground: true`.
+- **PDF balisé** (`tagged: true`) pour l'accessibilité.
+- **Traçabilité** : le job porte l'identifiant d'une révision immuable, jamais celui du document courant. Chaque PDF enregistre cette révision, la version du gabarit et l'empreinte des données d'entrée. L'envoi compare cette révision à celle que l'utilisateur a validée.
+
+### Sécurité
+
+Le HTML contient du texte issu d'un LLM et d'offres externes. Toute valeur est échappée, JavaScript est désactivé dans la page et toute requête réseau est bloquée. Sans cela, un texte malveillant pourrait faire lire au navigateur des adresses internes du serveur.
+
+### Exécution
+
+Le rendu a lieu dans le worker (ADR-002). Un navigateur est réutilisé entre les jobs, avec un contexte neuf pour chacun, et le nombre de rendus simultanés est limité.
+
+Si le contenu dépasse le nombre de pages prévu, le traitement passe à `failed` avec un motif explicite, sans nouvel essai, et la candidature n'entre pas dans « Prêt à envoyer ». Le texte n'est ni tronqué ni réduit en silence.
+
+## Alternatives écartées
+
+- **Bibliothèque de dessin PDF (PDFKit, pdf-lib)** : pas de navigateur à exécuter, mais mise en page et césures à programmer à la main.
+- **`@react-pdf/renderer`** : plus léger, mais ne prend en charge qu'une partie du CSS, et l'aperçu web demanderait un second gabarit.
+- **LaTeX** : excellent rendu, mais environnement lourd et second langage de gabarit.
+- **Mise en page par le LLM** : ni reproductible, ni vérifiable.
+
+## Conséquences
+
+- L'aperçu web et le PDF partagent le même gabarit : l'API renvoie le HTML, que le web affiche dans une `iframe` isolée (`sandbox`). Le gabarit n'est donc pas dans `packages/shared`.
+- L'image du worker contient Chromium : elle est nettement plus lourde que celle de l'API.
+- Changer la version de Playwright peut modifier le rendu ; les tests visuels doivent alors être relus, pas régénérés à l'aveugle.

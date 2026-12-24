@@ -1,0 +1,87 @@
+# ADR-003 : Stratégie anti-hallucination
+
+- Statut : accepté ; mise en œuvre avec l'adaptation de CV
+- Date : 2026-12-24
+
+## Contexte
+
+Un LLM qui adapte un CV peut ajouter une compétence demandée par l'offre, arrondir un chiffre ou gonfler un titre. Une seule invention dans un CV envoyé engage la crédibilité du candidat. Demander au modèle de « ne rien inventer » réduit ce risque sans le supprimer : il faut un contrôle extérieur au modèle.
+
+## Décision
+
+### 1. Le CV maître est la seule source de faits sur le candidat
+
+Le CV maître est un document JSON validé par un schéma Zod, saisi ou confirmé par l'utilisateur. Chaque fait (expérience, réalisation, compétence, diplôme) a un identifiant stable. Chaque modification crée une nouvelle version ; une génération est liée à une version précise.
+
+L'offre utilisée est elle aussi figée : sa copie est découpée en paragraphes numérotés (`offer.p-3`) et conservée avec la génération.
+
+### 2. Le modèle rédige, il ne remplit pas les champs factuels
+
+- **Champs remplis par le gabarit**, depuis le CV maître : nom, coordonnées, employeurs, intitulés de poste, dates, diplômes.
+- **Textes produits par le modèle** : la sélection et l'ordre des faits, la reformulation des réalisations, l'accroche et la lettre. Ces textes peuvent citer un employeur ou un intitulé, sous réserve des contrôles ci-dessous.
+
+Le modèle répond dans un format structuré. Chaque phrase porte son type et ses sources :
+
+```json
+{
+  "kind": "claim",
+  "text": "Réduction de 40 % du temps de build d'un monorepo TypeScript.",
+  "sourceIds": ["exp-2.achievement-1"]
+}
+```
+
+| `kind`       | Contenu                                 | Source exigée                  | Autorisé dans |
+| ------------ | --------------------------------------- | ------------------------------ | ------------- |
+| `claim`      | Affirmation sur le candidat             | Au moins un fait du CV maître  | CV, lettre    |
+| `offer`      | Affirmation sur l'offre ou l'entreprise | Au moins un passage de l'offre | Lettre        |
+| `connective` | Formule de politesse ou transition      | Aucune                         | Lettre        |
+
+### 3. Contrôle après génération, par du code et non par un LLM
+
+Un **terme** est un nom de technologie, d'organisation, de certification, de diplôme ou un intitulé de poste. Le lexique des termes réunit les champs typés du CV maître et une liste de technologies tenue à la main, avec leurs synonymes (`Postgres` = `PostgreSQL`). Les autres mots ne sont pas contrôlés.
+
+1. La réponse respecte le schéma Zod.
+2. Chaque identifiant cité existe dans la version du CV maître ou dans la copie de l'offre.
+3. Le type est autorisé dans le document. Le modèle choisit lui-même ce type : il n'est donc pas digne de confiance. Une phrase `offer` ou `connective` qui parle du candidat (première personne, « le candidat ») est refusée. Les formules `connective` proviennent d'une liste fermée.
+4. Chaque nombre, date, pourcentage et terme d'une phrase figure dans les sources qu'elle cite. Un terme présent dans l'offre mais absent du CV maître est donc refusé dans une phrase `claim` : c'est l'invention la plus probable.
+5. Dans une phrase `claim`, un nombre et les termes qui l'accompagnent viennent du même fait. Sinon « 5 ans de Java » et « prototype React » pourraient devenir « 5 ans de React ».
+6. Dans le CV, toutes les sources d'une puce appartiennent à l'expérience sous laquelle elle s'affiche.
+
+### 4. En cas de refus
+
+La génération est relancée avec la liste des erreurs, deux fois au plus, dans le même job. Si le contrôle échoue encore, le document passe à l'état `rejected`, avec les phrases en cause. Le traitement, lui, a abouti : il est `succeeded` et BullMQ ne le relance pas (voir ADR-002). Aucune phrase n'est corrigée ou supprimée en silence.
+
+### 5. L'utilisateur valide une révision précise
+
+L'écran de relecture affiche chaque phrase à côté des faits cités. Les phrases `offer` y sont signalées, car le contrôle 3 repose sur une heuristique.
+
+- Chaque contenu est une **révision immuable**. Toute modification en crée une nouvelle et annule la validation précédente.
+- Une phrase modifiée à la main est marquée comme telle : l'utilisateur en devient l'auteur. Les contrôles s'exécutent encore dessus, mais affichent des avertissements au lieu de bloquer. Corriger toutes les phrases en cause fait donc sortir un document de `rejected`.
+- La liste **« Prêt à envoyer »** contient les révisions validées par l'utilisateur dont le PDF a été produit (ADR-004). Ce n'est pas une file BullMQ.
+- L'envoi exige une action explicite, et il est refusé si le PDF ne correspond pas à la révision validée.
+
+## Ce que ce contrôle ne détecte pas
+
+- **L'exagération sans chiffre ni terme connu** : « a participé à » devenu « a dirigé ».
+- **Une technologie absente du lexique.**
+- **Deux nombres intervertis** à l'intérieur d'un même fait.
+- **Une affirmation sur le candidat tournée sans première personne** dans une phrase `offer`.
+- **Une erreur déjà présente dans le CV maître.**
+
+La relecture de l'étape 5 couvre ces cas. Un jeu d'exemples piégés, exécuté en test et comprenant chaque cas cité ici, mesurera le taux de détection et servira à décider si un contrôle sémantique supplémentaire est utile.
+
+## Sécurité
+
+Le texte d'une offre vient d'Internet et peut contenir des instructions destinées au modèle. Il est transmis comme donnée délimitée, et le modèle n'a accès à aucun outil. Une injection réussie resterait soumise aux contrôles ci-dessus, avec les mêmes limites.
+
+## Alternatives écartées
+
+- **Consignes dans le prompt seules** : aucune garantie vérifiable.
+- **Un second LLM comme juge** : utile en complément, mais il peut se tromper de la même façon et son verdict varie d'un appel à l'autre.
+- **Recherche de passages dans d'anciens CV** : les documents peuvent se contredire, et aucun ne fait autorité.
+
+## Conséquences
+
+- L'utilisateur doit construire un CV maître complet avant la première génération.
+- Des phrases correctes seront parfois refusées, par exemple à cause d'un synonyme manquant. Ce choix est assumé : un refus à tort coûte une relance, une invention acceptée coûte une candidature.
+- Chaque révision enregistre la version du CV maître, le modèle, la version du prompt et le résultat des contrôles, pour pouvoir expliquer chaque phrase.
