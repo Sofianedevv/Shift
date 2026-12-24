@@ -1,4 +1,6 @@
 import type { MasterProfile, OfferContent } from '@shift/shared';
+import { fold, mentions } from '../facts/terms.js';
+import { detectLanguage } from './detect-language.js';
 
 export type PrefilterOffer = Pick<
   OfferContent,
@@ -7,22 +9,13 @@ export type PrefilterOffer = Pick<
 
 export type PrefilterResult = { passed: boolean; justification: string; gaps: string[] };
 
-function fold(text: string): string {
-  return text.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
-}
-
-/** Cherche un mot entier : « Java » n'est ni dans « JavaScript », ni « C » dans « C++ ». */
-function mentions(text: string, term: string): boolean {
-  const escaped = fold(term).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}+#])`, 'u').test(fold(text));
-}
-
 /**
  * N'écarte une offre que sur un critère explicite et une information connue : une donnée absente
  * de l'offre ne suffit pas à la perdre.
  */
 export function prefilter(profile: MasterProfile, offer: PrefilterOffer): PrefilterResult {
-  const { contractTypes, remoteModes, locations, excludedTitleKeywords } = profile.searchCriteria;
+  const { contractTypes, remoteModes, locations, languages, excludedTitleKeywords } =
+    profile.searchCriteria;
   const { contractType, remoteMode, location } = offer;
   const refusals: string[] = [];
 
@@ -39,6 +32,10 @@ export function prefilter(profile: MasterProfile, offer: PrefilterOffer): Prefil
     !locations.some((wanted) => mentions(location, wanted))
   ) {
     refusals.push(`lieu « ${location} » non recherché`);
+  }
+  const language = detectLanguage(offer.descriptionRaw);
+  if (languages.length && language !== null && !languages.includes(language)) {
+    refusals.push(`offre rédigée en « ${language} »`);
   }
   const excluded = excludedTitleKeywords.filter((keyword) => mentions(offer.title, keyword));
   if (excluded.length) refusals.push(`intitulé exclu : ${excluded.join(', ')}`);

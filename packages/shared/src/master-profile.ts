@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { contractTypeSchema, remoteModeSchema } from './job-offer.js';
+import { contractTypeSchema, offerLanguageSchema, remoteModeSchema } from './job-offer.js';
 
 const text = z.string().trim().min(1).max(300);
 const longText = z.string().trim().min(1).max(2_000);
@@ -92,6 +92,8 @@ export const masterProfileSchema = z
       contractTypes: z.array(contractTypeSchema.exclude(['UNKNOWN'])),
       remoteModes: z.array(remoteModeSchema.exclude(['UNKNOWN'])),
       locations: z.array(text).max(50),
+      // Valeur par défaut : les versions déjà enregistrées n'ont pas ce champ.
+      languages: z.array(offerLanguageSchema).default([]),
       excludedTitleKeywords: z.array(text).max(50),
     }),
   })

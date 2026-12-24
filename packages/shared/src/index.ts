@@ -3,12 +3,14 @@ export {
   contractTypeSchema,
   importOfferSchema,
   offerContentSchema,
+  offerLanguageSchema,
   remoteModeSchema,
   startIngestionSchema,
   type ImportedOffer,
   type ImportOffer,
   type IngestionRunView,
   type OfferContent,
+  type OfferLanguage,
   type StartIngestion,
 } from './job-offer.js';
 export {

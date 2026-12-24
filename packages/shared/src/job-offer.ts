@@ -11,6 +11,11 @@ export const contractTypeSchema = z.enum([
   'UNKNOWN',
 ]);
 
+/** Langues que le pré-filtre sait reconnaître dans le texte d'une offre. */
+export const offerLanguageSchema = z.enum(['fr', 'en', 'de', 'es']);
+
+export type OfferLanguage = z.infer<typeof offerLanguageSchema>;
+
 const shortText = z.string().trim().min(1).max(300);
 const httpUrl = z.url({ protocol: /^https?$/ }).max(2_000);
 
