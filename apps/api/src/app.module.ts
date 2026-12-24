@@ -5,10 +5,18 @@ import { AllExceptionsFilter } from './errors/all-exceptions.filter.js';
 import { HealthModule } from './health/health.module.js';
 import { JobsModule } from './jobs/jobs.module.js';
 import { LoggingModule } from './logging/logging.module.js';
+import { ProfileModule } from './profile/profile.module.js';
 import { redisConnection } from './queues/queues.module.js';
 
 @Module({
-  imports: [ConfigModule, LoggingModule, redisConnection('api'), HealthModule, JobsModule],
+  imports: [
+    ConfigModule,
+    LoggingModule,
+    redisConnection('api'),
+    HealthModule,
+    JobsModule,
+    ProfileModule,
+  ],
   providers: [
     { provide: APP_PIPE, useClass: StandardSchemaValidationPipe },
     { provide: APP_FILTER, useClass: AllExceptionsFilter },
