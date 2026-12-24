@@ -2,7 +2,8 @@ import { masterProfileSchema } from '@shift/shared';
 import { describe, expect, it } from 'vitest';
 import { letterText, stageOf } from './application';
 import { parseFilters, toQuery } from './filters';
-import { emptyProfile, nextId, renameSkills } from './profile-draft';
+import { describeSync } from './labels';
+import { completeOnly, emptyProfile, mergeResume, nextId, renameSkills } from './profile-draft';
 import { describeIssue, fieldErrors } from './validation';
 
 describe('parseFilters', () => {
@@ -22,6 +23,17 @@ describe('parseFilters', () => {
     const filter = { status: 'SENT', minScore: 0, page: 2 } as const;
     expect(parseFilters(toQuery(filter))).toEqual(filter);
   });
+});
+
+it.each([
+  [42, 60, '42 nouvelles offres ajoutées'],
+  [1, 1, '1 nouvelle offre ajoutée'],
+  [0, 60, 'Aucune nouvelle offre : celles des sources sont déjà connues'],
+  [0, 0, 'Aucune offre reçue'],
+])('annonce %i ajouts sur %i offres lues', (inserted, fetched, expected) => {
+  expect(describeSync({ fetched, inserted, skippedDuplicates: 0, errorsBySource: {} })).toBe(
+    expected,
+  );
 });
 
 describe('stageOf', () => {
@@ -96,4 +108,55 @@ it('décrit les erreurs par champ, en français', () => {
     'contact.email': 'Adresse e-mail invalide',
     'education.0.endDate': 'la fin précède le début',
   });
+});
+
+it('mergeResume complète le profil sans rien remplacer', () => {
+  const blank = emptyProfile('compte@exemple.fr');
+  const experience = {
+    title: 'Dev',
+    company: 'Acme',
+    location: null,
+    startDate: '2020-01',
+    endDate: null,
+    achievements: ['Mission'],
+    stack: [],
+  };
+  const draft = {
+    contact: {
+      fullName: 'Camille Martin',
+      email: 'cv@exemple.fr',
+      phone: null,
+      location: 'Lyon',
+      links: [],
+    },
+    experiences: [experience, { ...experience, startDate: '2022-01' }],
+    projects: [],
+    skills: ['React', 'Go'],
+    education: [],
+    languages: [],
+    notes: [],
+  };
+  const known = {
+    ...blank,
+    contact: { ...blank.contact, location: 'Paris' },
+    skills: [{ id: 'skill-1', name: 'react' }],
+  };
+
+  const merged = mergeResume(known, draft);
+  expect(merged.contact).toMatchObject({
+    fullName: 'Camille Martin',
+    email: 'compte@exemple.fr',
+    location: 'Paris',
+  });
+  expect(merged.skills).toEqual([
+    { id: 'skill-1', name: 'react' },
+    { id: 'skill-2', name: 'Go' },
+  ]);
+  expect(merged.experiences.map(({ id }) => id)).toEqual(['exp-1', 'exp-2']);
+  expect(masterProfileSchema.safeParse(merged).success).toBe(true);
+  const [first] = merged.experiences;
+  const broken = { ...merged, experiences: first ? [first, { ...first, startDate: '' }] : [] };
+  expect(completeOnly(broken).experiences).toEqual([first]);
+  // Un second import du même CV n'ajoute rien.
+  expect(mergeResume(merged, draft)).toEqual(merged);
 });

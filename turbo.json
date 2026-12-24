@@ -16,6 +16,7 @@
       "inputs": ["prisma/**", "prisma.config.ts", "package.json"],
       "outputs": ["src/generated/**"]
     },
+    "seed": { "dependsOn": ["^build", "db:generate"], "cache": false },
     "db:migrate": { "cache": false },
     "dev:worker": {
       "dependsOn": ["^build", "db:generate"],

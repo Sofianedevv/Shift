@@ -1,4 +1,4 @@
-import type { JobDetail, JobFilter } from '@shift/shared';
+import type { JobDetail, JobFilter, MasterProfile, OfferLanguage, SyncResult } from '@shift/shared';
 
 export const STATUS_LABELS: Record<JobDetail['status'], string> = {
   NEW: 'À étudier',
@@ -32,6 +32,23 @@ export const CONTRACT_LABELS: Record<JobDetail['contractType'], string> = {
   UNKNOWN: 'Non précisé',
 };
 
+export const LEVEL_LABELS: Record<MasterProfile['languages'][number]['level'], string> = {
+  A1: 'A1',
+  A2: 'A2',
+  B1: 'B1',
+  B2: 'B2',
+  C1: 'C1',
+  C2: 'C2',
+  NATIVE: 'Langue maternelle',
+};
+
+export const OFFER_LANGUAGE_LABELS: Record<OfferLanguage, string> = {
+  fr: 'Français',
+  en: 'Anglais',
+  de: 'Allemand',
+  es: 'Espagnol',
+};
+
 /** « Paris · CDI · Hybride », sans les champs inconnus. */
 export function offerFacts({
   location,
@@ -45,4 +62,12 @@ export function offerFacts({
   ]
     .filter((part) => part !== null)
     .join(' · ');
+}
+
+export function describeSync({ fetched, inserted }: SyncResult): string {
+  if (inserted === 1) return '1 nouvelle offre ajoutée';
+  if (inserted > 1) return `${String(inserted)} nouvelles offres ajoutées`;
+  return fetched > 0
+    ? 'Aucune nouvelle offre : celles des sources sont déjà connues'
+    : 'Aucune offre reçue';
 }

@@ -1,6 +1,57 @@
 import { offerContentSchema, type OfferContent } from '@shift/shared';
 import type { FieldPaths } from '../../config/job-sources.js';
-import type { SourcedOffer } from './job-source-adapter.js';
+import { IngestionError } from './ingestion-error.js';
+import type { FetchedOffers, SourcedOffer } from './job-source-adapter.js';
+
+const ENTITIES: Record<string, string> = {
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+  nbsp: ' ',
+  rsquo: '’',
+  lsquo: '‘',
+  ldquo: '“',
+  rdquo: '”',
+  laquo: '«',
+  raquo: '»',
+  ndash: '–',
+  mdash: '—',
+  hellip: '…',
+  bull: '•',
+  eacute: 'é',
+  egrave: 'è',
+  ecirc: 'ê',
+  agrave: 'à',
+  ccedil: 'ç',
+};
+
+/** Décode un seul niveau ; une entité inconnue reste telle quelle. */
+export function decodeEntities(text: string): string {
+  return text.replace(/&(?:#(\d{1,7})|#x([\da-f]{1,6})|(\w+));/gi, (entity, dec, hex, name) => {
+    if (typeof name === 'string') return ENTITIES[name] ?? entity;
+    const code = typeof dec === 'string' ? Number(dec) : Number.parseInt(String(hex), 16);
+    // PostgreSQL refuse le caractère nul.
+    return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : entity;
+  });
+}
+
+export function parseJson(text: string, sourceName: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch (cause) {
+    throw new IngestionError(`Réponse illisible de ${sourceName}.`, { cause });
+  }
+}
+
+export function firstHttpUrl(...candidates: unknown[]): string | null {
+  for (const candidate of candidates) {
+    const url = offerContentSchema.shape.applyUrl.safeParse(candidate).data;
+    if (url) return url;
+  }
+  return null;
+}
 
 /** Suit un chemin `a.b.c` ; un tableau rencontré en route est représenté par son premier élément. */
 export function valueAt(source: unknown, path: string): unknown {
@@ -62,8 +113,30 @@ export function mapOffer(item: unknown, fields: FieldPaths): SourcedOffer | null
     contractType: parseContractType(toText(read('contractType'))),
     applyUrl: toText(read('applyUrl')),
     applyEmail: toText(read('applyEmail')),
-    descriptionRaw: toText(read('descriptionRaw')),
+    descriptionRaw: decodeEntities(toText(read('descriptionRaw')) ?? ''),
     stackTags: toList(read('stackTags')),
   });
   return result.success ? { ...result.data, externalId: toText(read('externalId')) } : null;
+}
+
+/** Écarte les éléments illisibles ; s'ils le sont tous, le format de la source a changé. */
+export function mapOffers(
+  sourceName: string,
+  items: unknown[],
+  toOffer: (item: unknown) => SourcedOffer | null,
+): FetchedOffers {
+  const offers = items.flatMap((item) => toOffer(item) ?? []);
+  if (items.length > 0 && offers.length === 0) {
+    throw new IngestionError(
+      `Aucune offre lisible dans ${sourceName} : vérifier les chemins de champs.`,
+    );
+  }
+  return { offers, rejectedCount: items.length - offers.length };
+}
+
+export function mergeOffers(results: FetchedOffers[]): FetchedOffers {
+  return {
+    offers: results.flatMap(({ offers }) => offers),
+    rejectedCount: results.reduce((sum, { rejectedCount }) => sum + rejectedCount, 0),
+  };
 }

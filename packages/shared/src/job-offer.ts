@@ -67,3 +67,15 @@ export const ingestionRunViewSchema = z.strictObject({
 });
 
 export type IngestionRunView = z.infer<typeof ingestionRunViewSchema>;
+
+/** Bilan d'une collecte de toutes les sources actives. */
+export const syncResultSchema = z.strictObject({
+  /** Offres lues, y compris les éléments illisibles. */
+  fetched: z.number(),
+  inserted: z.number(),
+  skippedDuplicates: z.number(),
+  /** Source en échec → motif affichable. */
+  errorsBySource: z.record(z.string(), z.string()),
+});
+
+export type SyncResult = z.infer<typeof syncResultSchema>;

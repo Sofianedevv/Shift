@@ -8,6 +8,7 @@ import { ImportStatus } from '../../components/import-status';
 import { JobFilters } from '../../components/job-filters';
 import { JobRow } from '../../components/job-row';
 import { Notice } from '../../components/notice';
+import { SyncOffers } from '../../components/sync-offers';
 import { apiOrNull } from '../../lib/api';
 import { parseFilters, toQuery } from '../../lib/filters';
 import { requireUserId } from '../../lib/session';
@@ -34,7 +35,7 @@ export default async function JobsPage({ searchParams }: PageProps<'/jobs'>) {
   return (
     <>
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
+        <div className="mr-auto">
           <h1>Offres</h1>
           <p className="text-soft mt-2">
             {feed.total} {feed.total > 1 ? 'offres classées' : 'offre classée'} selon votre CV
@@ -42,6 +43,7 @@ export default async function JobsPage({ searchParams }: PageProps<'/jobs'>) {
             {feed.pendingCount > 0 && `, ${String(feed.pendingCount)} en cours de lecture`}
           </p>
         </div>
+        <SyncOffers />
         <Link href="/jobs/import" className="button button-primary">
           Importer une offre
         </Link>
@@ -81,8 +83,9 @@ function EmptyFeed({ filtered }: { filtered: boolean }) {
   return (
     <Notice title="Aucune offre pour l’instant">
       <p>
-        Collez le texte d’une annonce ou l’adresse de sa page. Les offres que vos critères de
-        recherche écartent restent visibles avec le filtre de statut « Écartées par vos critères ».
+        Actualisez les offres pour interroger vos sources, ou collez le texte d’une annonce ou
+        l’adresse de sa page. Les offres que vos critères de recherche écartent restent visibles
+        avec le filtre de statut « Écartées par vos critères ».
       </p>
       <Link href="/jobs/import" className="button mt-4">
         Importer une offre

@@ -3,10 +3,11 @@ import { DatabaseModule } from '../database/database.module.js';
 import { QueuesModule } from '../queues/queues.module.js';
 import { ProfileController } from './profile.controller.js';
 import { ProfileService } from './profile.service.js';
+import { ResumeImportService } from './resume-import.service.js';
 
 @Module({
   imports: [DatabaseModule, QueuesModule],
   controllers: [ProfileController],
-  providers: [ProfileService],
+  providers: [ProfileService, ResumeImportService],
 })
 export class ProfileModule {}

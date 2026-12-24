@@ -14,6 +14,14 @@ describe('parseEnv', () => {
       OPENAI_API_KEY: '',
       LLM_MODEL: 'gpt-6.2-sol',
       PDF_DIR: 'storage/pdf',
+      FRANCE_TRAVAIL_CLIENT_ID: '',
+      FRANCE_TRAVAIL_CLIENT_SECRET: '',
+      ADZUNA_APP_ID: '',
+      ADZUNA_APP_KEY: '',
+      ADZUNA_COUNTRY: 'fr',
+      ARBEITNOW_ENABLED: true,
+      JOB_SEARCH_KEYWORDS: ['développeur'],
+      JOB_SYNC_INTERVAL_HOURS: 4,
       JOB_SOURCES: [],
     });
     expect(parseEnv({ ...required, API_PORT: '4000' }).API_PORT).toBe(4000);
@@ -43,6 +51,7 @@ describe('parseEnv', () => {
     '{',
     '[{"name":"api","format":"json","url":"https://exemple.fr"}]',
     '[{"name":"manual-url","format":"xml","url":"https://exemple.fr"}]',
+    '[{"name":"adzuna","format":"xml","url":"https://exemple.fr"}]',
   ])('refuse les sources %s', (sources) => {
     expect(() => parseEnv({ ...required, JOB_SOURCES: sources })).toThrow(/JOB_SOURCES/);
   });

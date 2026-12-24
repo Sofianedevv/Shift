@@ -1,6 +1,5 @@
 import { masterProfileViewSchema } from '@shift/shared';
 import type { Metadata } from 'next';
-import { ProfileEditor } from '../../components/profile-editor';
 import { ProfileGate } from '../../components/profile-gate';
 import { apiOrNull } from '../../lib/api';
 import { readUserId } from '../../lib/session';
@@ -18,7 +17,7 @@ export default async function ProfilePage() {
         La seule source de faits sur vous. Une compétence ou un chiffre absent d’ici n’apparaîtra
         dans aucun CV adapté.
       </p>
-      {view ? <ProfileEditor initial={view.profile} version={view.version} /> : <ProfileGate />}
+      <ProfileGate view={view} />
     </>
   );
 }

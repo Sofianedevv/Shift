@@ -41,12 +41,14 @@ export {
   offerLanguageSchema,
   remoteModeSchema,
   startIngestionSchema,
+  syncResultSchema,
   type ImportedOffer,
   type ImportOffer,
   type IngestionRunView,
   type OfferContent,
   type OfferLanguage,
   type StartIngestion,
+  type SyncResult,
 } from './job-offer.js';
 export {
   createProfileSchema,
@@ -58,3 +60,11 @@ export {
   type MasterProfile,
   type MasterProfileView,
 } from './master-profile.js';
+export { byMostRecent, formatPeriod } from './period.js';
+export {
+  RESUME_MAX_BYTES,
+  resumeDraftSchema,
+  resumeImportViewSchema,
+  type ResumeDraft,
+  type ResumeImportView,
+} from './resume-import.js';

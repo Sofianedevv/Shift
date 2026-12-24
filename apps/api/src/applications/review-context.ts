@@ -1,10 +1,11 @@
-import type {
-  ApplicationContent,
-  ApplicationView,
-  MasterProfile,
-  QueuedApplication,
+import {
+  formatPeriod,
+  type ApplicationContent,
+  type ApplicationView,
+  type MasterProfile,
+  type QueuedApplication,
 } from '@shift/shared';
-import { buildFacts, formatPeriod } from '../facts/facts.js';
+import { buildFacts } from '../facts/facts.js';
 import type { OfferSnapshot } from './offer-snapshot.js';
 
 /** De quoi relire chaque phrase à côté des faits qu'elle cite (étape 5 de l'ADR-003). */

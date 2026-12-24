@@ -22,7 +22,11 @@ const common = {
   name: z
     .string()
     .regex(/^[a-z0-9-]{1,80}$/, 'nom attendu : minuscules, chiffres et tirets')
-    .refine((name) => !name.startsWith('manual-'), 'préfixe « manual- » réservé'),
+    .refine(
+      (name) =>
+        !/^(manual-|greenhouse-|lever-|ashby-|(france-travail|adzuna|arbeitnow)$)/.test(name),
+      'nom réservé à une source intégrée',
+    ),
   url: z.url({ protocol: /^https?$/ }),
 };
 

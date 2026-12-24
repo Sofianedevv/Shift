@@ -1,13 +1,15 @@
 'use client';
 
-import { type MasterProfile, masterProfileSchema } from '@shift/shared';
+import { type MasterProfile, masterProfileSchema, type ResumeDraft } from '@shift/shared';
 import { type ReactNode, useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { type ActionState, createProfile, saveProfile } from '../lib/actions';
-import { CONTRACT_LABELS, REMOTE_LABELS } from '../lib/labels';
+import { CONTRACT_LABELS, LEVEL_LABELS, OFFER_LANGUAGE_LABELS, REMOTE_LABELS } from '../lib/labels';
 import {
   type Achievement,
+  completeOnly,
   type Experience,
   factsOf,
+  mergeResume,
   nextId,
   type Project,
   renameSkills,
@@ -22,17 +24,11 @@ import {
   Repeater,
   ValidationContext,
 } from './profile-fields';
+import { ProfileSummary } from './profile-summary';
+import { type ImportOutcome, ImportReport, ResumeImport } from './resume-import';
 import { SelectField } from './select-field';
 
-const LEVELS = {
-  A1: 'A1',
-  A2: 'A2',
-  B1: 'B1',
-  B2: 'B2',
-  C1: 'C1',
-  C2: 'C2',
-  NATIVE: 'Langue maternelle',
-};
+const DATE_HINT = '2021-03, ou 2021';
 
 const GRID = 'grid gap-4 sm:grid-cols-2';
 
@@ -48,10 +44,17 @@ export function ProfileEditor({
 }) {
   const [saved, setSaved] = useState(initial);
   const [profile, setProfile] = useState(initial);
+  // Un profil enregistré se lit ; le formulaire ne s'ouvre qu'à la demande.
+  const [editing, setEditing] = useState(version === undefined);
+  const [outcome, setOutcome] = useState<ImportOutcome | null>(null);
   const [showAll, setShowAll] = useState(false);
+  // Les listes gardent leur texte brut : un CV importé doit recréer les champs.
+  const [imports, setImports] = useState(0);
   const [state, setState] = useState<ActionState>(null);
   const [pending, startTransition] = useTransition();
+  const [importing, startImport] = useTransition();
   const form = useRef<HTMLFormElement>(null);
+  const top = useRef<HTMLDivElement>(null);
 
   const result = useMemo(
     () => masterProfileSchema.safeParse(profile, { error: describeIssue }),
@@ -79,6 +82,30 @@ export function ProfileEditor({
     if (showAll) form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
   }, [showAll]);
 
+  const persist = (data: MasterProfile) =>
+    accountEmail === undefined
+      ? saveProfile(data)
+      : createProfile({ email: accountEmail, profile: data });
+
+  function backToTop() {
+    top.current?.scrollIntoView();
+    top.current?.focus({ preventScroll: true });
+  }
+
+  function open(edit: boolean) {
+    setEditing(edit);
+    setOutcome(null);
+    backToTop();
+  }
+
+  function cancel() {
+    if (dirty && !window.confirm('Abandonner les modifications non enregistrées ?')) return;
+    setProfile(saved);
+    setShowAll(false);
+    setState(null);
+    open(false);
+  }
+
   function save() {
     if (!result.success) {
       setShowAll(true);
@@ -86,16 +113,50 @@ export function ProfileEditor({
     }
     const { data } = result;
     startTransition(async () => {
-      const outcome = await (accountEmail === undefined
-        ? saveProfile(data)
-        : createProfile({ email: accountEmail, profile: data }));
+      const outcome = await persist(data);
       setState(outcome);
       if (outcome === null) {
         setSaved(profile);
         setShowAll(false);
+        open(false);
       }
     });
   }
+
+  /** Enregistre aussitôt ce que le CV donne en entier ; le reste attend dans le formulaire. */
+  async function importDraft(draft: ResumeDraft): Promise<ImportOutcome> {
+    const merged = mergeResume(profile, draft);
+    const complete = completeOnly(merged);
+    const missing = factsOf(merged).length - factsOf(complete).length;
+    const parsed = masterProfileSchema.safeParse(complete, { error: describeIssue });
+    const failure = parsed.success
+      ? await persist(parsed.data)
+      : { error: 'Complétez les champs signalés ci-dessous, puis enregistrez.' };
+    setProfile(merged);
+    setImports((count) => count + 1);
+    setShowAll(missing > 0 || !parsed.success);
+    setEditing(missing > 0 || failure !== null);
+    if (failure) return { ...failure, notes: draft.notes };
+    setSaved(missing > 0 ? complete : merged);
+    setState(null);
+    return { missing, notes: draft.notes };
+  }
+
+  const resumeImport = (
+    <ResumeImport
+      pending={importing}
+      startTransition={startImport}
+      onStart={() => {
+        setOutcome(null);
+      }}
+      onResult={async (result) => {
+        setOutcome(
+          typeof result === 'string' ? { error: result, notes: [] } : await importDraft(result),
+        );
+        backToTop();
+      }}
+    />
+  );
 
   const update = (change: Partial<MasterProfile>) => {
     setProfile({ ...profile, ...change });
@@ -109,12 +170,16 @@ export function ProfileEditor({
   };
   const newId = (prefix: string) => nextId(prefix, factsOf(profile));
 
-  return (
+  const editor = (
     <ValidationContext value={validation}>
+      <div className="max-w-4xl">{resumeImport}</div>
       <form
+        key={imports}
         ref={form}
+        // Une saisie faite pendant la lecture serait perdue.
+        inert={importing}
         noValidate
-        className="mt-8 grid max-w-4xl gap-6"
+        className="mt-6 grid max-w-4xl gap-6"
         onSubmit={(event) => {
           event.preventDefault();
           save();
@@ -207,7 +272,16 @@ export function ProfileEditor({
                     change({ company });
                   }}
                 />
-                <Period path={`experiences.${String(index)}`} value={item} onChange={change} />
+                <BoundField
+                  path={`experiences.${String(index)}.startDate`}
+                  label="Début"
+                  hint={DATE_HINT}
+                  value={item.startDate}
+                  onChange={(startDate) => {
+                    change({ startDate });
+                  }}
+                />
+                <EndDate path={`experiences.${String(index)}`} value={item} onChange={change} />
                 <OptionalField
                   path={`experiences.${String(index)}.location`}
                   label="Lieu"
@@ -297,7 +371,7 @@ export function ProfileEditor({
               id: newId('edu'),
               school: '',
               degree: '',
-              startDate: '',
+              startDate: null,
               endDate: null,
             })}
             addLabel="Ajouter une formation"
@@ -321,7 +395,16 @@ export function ProfileEditor({
                     change({ school });
                   }}
                 />
-                <Period path={`education.${String(index)}`} value={item} onChange={change} />
+                <OptionalField
+                  path={`education.${String(index)}.startDate`}
+                  label="Début"
+                  hint={`${DATE_HINT} ; facultatif`}
+                  value={item.startDate}
+                  onChange={(startDate) => {
+                    change({ startDate });
+                  }}
+                />
+                <EndDate path={`education.${String(index)}`} value={item} onChange={change} />
               </div>
             )}
           </Repeater>
@@ -353,7 +436,7 @@ export function ProfileEditor({
                 />
                 <SelectField
                   label="Niveau"
-                  options={LEVELS}
+                  options={LEVEL_LABELS}
                   value={item.level}
                   onChange={(event) => {
                     const level = masterProfileSchema.shape.languages.element.shape.level.parse(
@@ -398,10 +481,10 @@ export function ProfileEditor({
             <Choices
               legend="Langue de l’offre"
               options={[
-                ['fr', 'Français'],
-                ['en', 'Anglais'],
-                ['de', 'Allemand'],
-                ['es', 'Espagnol'],
+                ['fr', OFFER_LANGUAGE_LABELS.fr],
+                ['en', OFFER_LANGUAGE_LABELS.en],
+                ['de', OFFER_LANGUAGE_LABELS.de],
+                ['es', OFFER_LANGUAGE_LABELS.es],
               ]}
               selected={searchCriteria.languages}
               onChange={(languages) => {
@@ -434,9 +517,23 @@ export function ProfileEditor({
         </Section>
 
         <div className="border-line bg-page sticky bottom-0 flex flex-wrap items-center gap-4 border-t py-4">
-          <button type="submit" disabled={pending || !dirty} className="button button-primary">
+          <button
+            type="submit"
+            disabled={pending || importing || !dirty}
+            className="button button-primary"
+          >
             {pending ? 'Enregistrement…' : 'Enregistrer'}
           </button>
+          {version !== undefined && (
+            <button
+              type="button"
+              disabled={pending || importing}
+              className="button"
+              onClick={cancel}
+            >
+              Annuler
+            </button>
+          )}
           <p role="status" className="text-soft text-sm">
             {dirty || version === undefined
               ? 'Enregistrer crée une version et relance le classement des offres, facturé par le fournisseur du modèle'
@@ -456,6 +553,37 @@ export function ProfileEditor({
       </form>
     </ValidationContext>
   );
+
+  return (
+    <div ref={top} tabIndex={-1} className="mt-8 scroll-mt-6 outline-none">
+      <div role="status">{outcome && <ImportReport outcome={outcome} />}</div>
+      {editing ? (
+        editor
+      ) : (
+        <ProfileSummary
+          profile={saved}
+          aside={resumeImport}
+          actions={
+            <div className="flex items-center gap-4">
+              {version !== undefined && (
+                <span className="text-muted text-sm">Version {version}</span>
+              )}
+              <button
+                type="button"
+                disabled={importing}
+                className="button button-primary"
+                onClick={() => {
+                  open(true);
+                }}
+              >
+                Modifier
+              </button>
+            </div>
+          }
+        />
+      )}
+    </div>
+  );
 }
 
 function Section({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
@@ -468,39 +596,25 @@ function Section({ title, note, children }: { title: string; note?: string; chil
   );
 }
 
-type PeriodValue = { startDate: string; endDate: string | null };
-
-function Period({
+function EndDate({
   path,
   value,
   onChange,
 }: {
   path: string;
-  value: PeriodValue;
-  onChange: (change: Partial<PeriodValue>) => void;
+  value: { endDate: string | null };
+  onChange: (change: { endDate: string | null }) => void;
 }) {
   return (
-    <>
-      <BoundField
-        path={`${path}.startDate`}
-        label="Début"
-        type="month"
-        value={value.startDate}
-        onChange={(startDate) => {
-          onChange({ startDate });
-        }}
-      />
-      <OptionalField
-        path={`${path}.endDate`}
-        label="Fin"
-        hint="Vide si toujours en cours"
-        type="month"
-        value={value.endDate}
-        onChange={(endDate) => {
-          onChange({ endDate });
-        }}
-      />
-    </>
+    <OptionalField
+      path={`${path}.endDate`}
+      label="Fin"
+      hint={`${DATE_HINT} ; vide si toujours en cours`}
+      value={value.endDate}
+      onChange={(endDate) => {
+        onChange({ endDate });
+      }}
+    />
   );
 }
 

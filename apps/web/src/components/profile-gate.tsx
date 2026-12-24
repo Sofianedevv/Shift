@@ -1,6 +1,6 @@
 'use client';
 
-import { createProfileSchema } from '@shift/shared';
+import { createProfileSchema, type MasterProfileView } from '@shift/shared';
 import { type SubmitEvent, useState, useTransition } from 'react';
 import { openProfile } from '../lib/actions';
 import { describeIssue } from '../lib/validation';
@@ -8,8 +8,11 @@ import { ProfileEditor } from './profile-editor';
 import { emptyProfile } from '../lib/profile-draft';
 import { TextField } from './text-field';
 
-/** Retrouve un profil existant par son adresse, ou ouvre un CV maître vide. */
-export function ProfileGate() {
+/**
+ * Retrouve un profil existant par son adresse, ou ouvre un CV maître vide. L'éditeur reste monté quand
+ * l'enregistrement crée le compte : le bilan d'un import demeure affiché.
+ */
+export function ProfileGate({ view }: { view: MasterProfileView | null }) {
   const [email, setEmail] = useState('');
   const [error, setError] = useState<string>();
   const [missing, setMissing] = useState(false);
@@ -29,6 +32,7 @@ export function ProfileGate() {
     });
   }
 
+  if (view) return <ProfileEditor initial={view.profile} version={view.version} />;
   if (missing) return <ProfileEditor initial={emptyProfile(email)} accountEmail={email} />;
   return (
     <form noValidate onSubmit={submit} className="panel mt-8 grid max-w-xl gap-4 p-6">

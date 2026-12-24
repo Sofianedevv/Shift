@@ -8,11 +8,16 @@ import {
   type MasterProfile,
   masterProfileViewSchema,
   type OfferContent,
+  RESUME_MAX_BYTES,
+  resumeImportViewSchema,
+  type ResumeImportView,
+  type SyncResult,
+  syncResultSchema,
 } from '@shift/shared';
 import { refresh } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
-import { api, ApiError } from './api';
+import { api, ApiError, type apiFetch } from './api';
 import { requireUserId, storeUserId } from './session';
 
 export type ActionState = { error: string } | null;
@@ -22,6 +27,18 @@ async function attempt(work: () => Promise<void>): Promise<ActionState> {
   try {
     await work();
     return null;
+  } catch (error) {
+    if (error instanceof ApiError) return { error: error.message };
+    throw error;
+  }
+}
+
+async function resumeImport(
+  ...request: Parameters<typeof apiFetch>
+): Promise<NonNullable<ActionState> | ResumeImportView> {
+  try {
+    const [path, init] = request;
+    return await api(path, resumeImportViewSchema, init);
   } catch (error) {
     if (error instanceof ApiError) return { error: error.message };
     throw error;
@@ -61,6 +78,39 @@ export async function saveProfile(profile: MasterProfile): Promise<ActionState> 
     await api(`/profiles/${userId}`, masterProfileViewSchema, { method: 'PUT', body: profile });
     refresh();
   });
+}
+
+/** L'API attend la fin des collectes, 90 secondes au plus. */
+export async function syncOffers(): Promise<ActionState | SyncResult> {
+  try {
+    const result = await api('/jobs/sync', syncResultSchema, {
+      method: 'POST',
+      body: {},
+      timeoutMs: 100_000,
+    });
+    refresh();
+    return result;
+  } catch (error) {
+    if (error instanceof ApiError) return { error: error.message };
+    throw error;
+  }
+}
+
+export async function startResumeImport(
+  form: FormData,
+): Promise<NonNullable<ActionState> | ResumeImportView> {
+  const file = form.get('resume');
+  if (!(file instanceof File) || file.type !== 'application/pdf') {
+    return { error: 'Choisissez un fichier PDF.' };
+  }
+  if (file.size > RESUME_MAX_BYTES) return { error: 'Ce fichier dépasse 5 Mo.' };
+  return resumeImport('/profiles/resume-imports', { method: 'POST', body: file });
+}
+
+export async function readResumeImport(
+  importId: string,
+): Promise<NonNullable<ActionState> | ResumeImportView> {
+  return resumeImport(`/profiles/resume-imports/${z.uuid().parse(importId)}`);
 }
 
 export async function importFromUrl(_: ActionState, form: FormData): Promise<ActionState> {
