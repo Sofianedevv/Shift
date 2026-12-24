@@ -3,11 +3,12 @@ import { APP_FILTER, APP_PIPE } from '@nestjs/core';
 import { ConfigModule } from './config/config.module.js';
 import { AllExceptionsFilter } from './errors/all-exceptions.filter.js';
 import { HealthModule } from './health/health.module.js';
+import { JobsModule } from './jobs/jobs.module.js';
 import { LoggingModule } from './logging/logging.module.js';
 import { redisConnection } from './queues/queues.module.js';
 
 @Module({
-  imports: [ConfigModule, LoggingModule, redisConnection('api'), HealthModule],
+  imports: [ConfigModule, LoggingModule, redisConnection('api'), HealthModule, JobsModule],
   providers: [
     { provide: APP_PIPE, useClass: StandardSchemaValidationPipe },
     { provide: APP_FILTER, useClass: AllExceptionsFilter },

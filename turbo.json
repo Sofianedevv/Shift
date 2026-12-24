@@ -17,6 +17,11 @@
       "outputs": ["src/generated/**"]
     },
     "db:migrate": { "cache": false },
+    "dev:worker": {
+      "dependsOn": ["^build", "db:generate"],
+      "cache": false,
+      "persistent": true
+    },
     "dev": { "dependsOn": ["^build", "db:generate"], "cache": false, "persistent": true }
   }
 }

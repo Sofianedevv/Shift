@@ -1,0 +1,11 @@
+import 'reflect-metadata';
+import { NestFactory } from '@nestjs/core';
+import { Logger } from 'nestjs-pino';
+import { JobQueues } from './queues/job-queues.service.js';
+import { WorkerModule } from './worker.module.js';
+
+// eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment -- Nest déclare ses options en classe mais attend un objet littéral.
+const app = await NestFactory.createApplicationContext(WorkerModule, { bufferLogs: true });
+app.useLogger(app.get(Logger));
+app.enableShutdownHooks();
+await app.get(JobQueues).scheduleSweep();
