@@ -1,20 +1,42 @@
 export {
   applicationContentSchema,
+  applicationQueueSchema,
+  applicationStatusSchema,
+  applicationViewSchema,
   contentIssuesSchema,
   coverLetterSchema,
   createApplicationSchema,
+  listApplicationsSchema,
   tailoredResumeSchema,
+  updateApplicationSchema,
   type ApplicationContent,
+  type ApplicationStatus,
   type ApplicationView,
   type ContentIssue,
   type CoverLetter,
   type CreateApplication,
+  type ListApplications,
+  type QueuedApplication,
   type TailoredResume,
+  type UpdateApplication,
 } from './application.js';
 export { healthResponseSchema, type HealthResponse } from './health.js';
 export {
+  jobDetailSchema,
+  jobFeedSchema,
+  jobFilterSchema,
+  listJobsSchema,
+  type JobDetail,
+  type JobFeed,
+  type JobFilter,
+  type ListJobs,
+  type TextSegment,
+} from './job-feed.js';
+export {
   contractTypeSchema,
+  importedOfferSchema,
   importOfferSchema,
+  ingestionRunViewSchema,
   offerContentSchema,
   offerLanguageSchema,
   remoteModeSchema,
@@ -28,8 +50,11 @@ export {
 } from './job-offer.js';
 export {
   createProfileSchema,
+  findProfileSchema,
   masterProfileSchema,
+  masterProfileViewSchema,
   type CreateProfile,
+  type FindProfile,
   type MasterProfile,
   type MasterProfileView,
 } from './master-profile.js';

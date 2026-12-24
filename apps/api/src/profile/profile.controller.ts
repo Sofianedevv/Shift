@@ -2,6 +2,8 @@ import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put } from '@nest
 import {
   type CreateProfile,
   createProfileSchema,
+  type FindProfile,
+  findProfileSchema,
   type MasterProfile,
   masterProfileSchema,
   type MasterProfileView,
@@ -18,6 +20,13 @@ export class ProfileController {
   @Post()
   create(@Body({ schema: createProfileSchema }) body: CreateProfile): Promise<MasterProfileView> {
     return this.profiles.create(body);
+  }
+
+  /** En POST : une adresse e-mail dans l'URL finirait dans les journaux. */
+  @Post('lookup')
+  @HttpCode(200)
+  find(@Body({ schema: findProfileSchema }) body: FindProfile): Promise<MasterProfileView> {
+    return this.profiles.findByEmail(body.email);
   }
 
   @Get(':userId')

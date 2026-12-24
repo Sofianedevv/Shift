@@ -1,6 +1,6 @@
 # ADR-003 : Stratégie anti-hallucination
 
-- Statut : accepté ; contrôles et relances mis en œuvre, relecture et validation (étape 5) à venir
+- Statut : accepté ; contrôles, relances, relecture et validation mis en œuvre ; modification manuelle d'une phrase (étape 5) à venir
 - Date : 2026-12-24
 
 ## Contexte

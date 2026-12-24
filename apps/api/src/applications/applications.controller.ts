@@ -1,8 +1,23 @@
-import { Body, Controller, Get, HttpCode, Param, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  Patch,
+  Post,
+  Query,
+  StreamableFile,
+} from '@nestjs/common';
 import {
   type ApplicationView,
   type CreateApplication,
   createApplicationSchema,
+  type ListApplications,
+  listApplicationsSchema,
+  type QueuedApplication,
+  type UpdateApplication,
+  updateApplicationSchema,
 } from '@shift/shared';
 import { z } from 'zod';
 import { ApplicationsService } from './applications.service.js';
@@ -17,6 +32,30 @@ export class ApplicationsController {
     @Body({ schema: createApplicationSchema }) body: CreateApplication,
   ): Promise<ApplicationView> {
     return this.applications.create(body);
+  }
+
+  @Get()
+  queue(
+    @Query({ schema: listApplicationsSchema }) query: ListApplications,
+  ): Promise<QueuedApplication[]> {
+    return this.applications.queue(query.userId);
+  }
+
+  @Patch(':id')
+  update(
+    @Param('id', { schema: z.uuid() }) id: string,
+    @Body({ schema: updateApplicationSchema }) body: UpdateApplication,
+  ): Promise<ApplicationView> {
+    return this.applications.update(id, body);
+  }
+
+  @Get(':id/pdf')
+  async pdf(@Param('id', { schema: z.uuid() }) id: string): Promise<StreamableFile> {
+    const { fileName, file } = await this.applications.pdf(id);
+    return new StreamableFile(file, {
+      type: 'application/pdf',
+      disposition: `attachment; filename="${fileName}"`,
+    });
   }
 
   @Get(':id')

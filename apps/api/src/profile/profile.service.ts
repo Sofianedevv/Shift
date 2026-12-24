@@ -28,6 +28,12 @@ export class ProfileService {
     return { userId, version, profile: masterProfileSchema.parse(content) };
   }
 
+  async findByEmail(email: string): Promise<MasterProfileView> {
+    const user = await this.prisma.user.findUnique({ where: { email }, select: { id: true } });
+    if (!user) throw new NotFoundException('Profil introuvable.');
+    return this.get(user.id);
+  }
+
   /** Ajoute une version. Deux modifications simultanées : la seconde est refusée (409). */
   async update(userId: string, profile: MasterProfile): Promise<MasterProfileView> {
     const version = (await this.latest(userId)).version + 1;

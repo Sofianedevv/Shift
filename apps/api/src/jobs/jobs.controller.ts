@@ -1,9 +1,13 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, Query, Res } from '@nestjs/common';
 import {
   type ImportedOffer,
   type ImportOffer,
   importOfferSchema,
   type IngestionRunView,
+  type JobDetail,
+  type JobFeed,
+  type ListJobs,
+  listJobsSchema,
   type StartIngestion,
   startIngestionSchema,
 } from '@shift/shared';
@@ -11,6 +15,7 @@ import type { ServerResponse } from 'node:http';
 import { z } from 'zod';
 import { JobQueues } from '../queues/job-queues.service.js';
 import { IngestionService } from './ingestion.service.js';
+import { JobFeedService } from './job-feed.service.js';
 import { OffersService } from './offers.service.js';
 
 @Controller('jobs')
@@ -18,8 +23,14 @@ export class JobsController {
   constructor(
     private readonly ingestion: IngestionService,
     private readonly offers: OffersService,
+    private readonly feed: JobFeedService,
     private readonly queues: JobQueues,
   ) {}
+
+  @Get()
+  list(@Query({ schema: listJobsSchema }) query: ListJobs): Promise<JobFeed> {
+    return this.feed.list(query);
+  }
 
   @Post('ingestions')
   @HttpCode(202)
@@ -30,6 +41,14 @@ export class JobsController {
   @Get('ingestions/:id')
   get(@Param('id', { schema: z.uuid() }) id: string): Promise<IngestionRunView> {
     return this.ingestion.get(id);
+  }
+
+  @Get(':id')
+  detail(
+    @Param('id', { schema: z.uuid() }) id: string,
+    @Query('userId', { schema: z.uuid() }) userId: string,
+  ): Promise<JobDetail> {
+    return this.feed.detail(id, userId);
   }
 
   /** Un texte est enregistré aussitôt (201) ; une URL est lue par le worker (202). */
