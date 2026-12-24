@@ -1,6 +1,6 @@
 # ADR-004 : Génération PDF déterministe
 
-- Statut : accepté ; mise en œuvre avec le premier export
+- Statut : accepté ; mis en œuvre pour le CV, hors image Docker, aperçu web et tests visuels
 - Date : 2026-12-24
 
 ## Contexte
@@ -32,7 +32,7 @@ Le HTML contient du texte issu d'un LLM et d'offres externes. Toute valeur est �
 
 Le rendu a lieu dans le worker (ADR-002). Un navigateur est réutilisé entre les jobs, avec un contexte neuf pour chacun, et le nombre de rendus simultanés est limité.
 
-Si le contenu dépasse le nombre de pages prévu, le traitement passe à `failed` avec un motif explicite, sans nouvel essai, et la candidature n'entre pas dans « Prêt à envoyer ». Le texte n'est ni tronqué ni réduit en silence.
+Si le contenu dépasse deux pages, le traitement passe à `failed` avec un motif explicite, sans nouvel essai, et la candidature n'entre pas dans « Prêt à envoyer ». Le texte n'est ni tronqué ni réduit en silence.
 
 ## Alternatives écartées
 

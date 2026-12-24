@@ -36,6 +36,7 @@ function validProfile() {
       contractTypes: ['CDI'],
       remoteModes: [],
       locations: [],
+      languages: ['fr'],
       excludedTitleKeywords: [],
     },
   } satisfies MasterProfile;
@@ -92,5 +93,12 @@ describe('masterProfileSchema', () => {
     expect(errorsOf({ ...profile, experiences: [{ ...experience, achievements }] })).toContain(
       'value',
     );
+  });
+
+  it('relit une version enregistrée avant le critère de langue', () => {
+    const profile = validProfile();
+    const searchCriteria = { ...profile.searchCriteria, languages: undefined };
+    const parsed = masterProfileSchema.parse({ ...profile, searchCriteria });
+    expect(parsed.searchCriteria.languages).toEqual([]);
   });
 });

@@ -1,7 +1,13 @@
 import { InjectQueue } from '@nestjs/bullmq';
 import { Injectable, Logger } from '@nestjs/common';
 import type { Queue } from 'bullmq';
-import { INGESTION_QUEUE, MATCHING_QUEUE, MAX_ATTEMPTS } from './queue-names.js';
+import {
+  GENERATION_QUEUE,
+  INGESTION_QUEUE,
+  MATCHING_QUEUE,
+  MAX_ATTEMPTS,
+  PDF_QUEUE,
+} from './queue-names.js';
 import { withTimeout } from './with-timeout.js';
 
 const REDIS_TIMEOUT_MS = 2_000;
@@ -14,8 +20,10 @@ export class JobQueues {
   constructor(
     @InjectQueue(INGESTION_QUEUE) private readonly ingestion: Queue,
     @InjectQueue(MATCHING_QUEUE) private readonly matching: Queue,
+    @InjectQueue(GENERATION_QUEUE) private readonly generation: Queue,
+    @InjectQueue(PDF_QUEUE) private readonly pdf: Queue,
   ) {
-    for (const queue of [ingestion, matching]) {
+    for (const queue of [ingestion, matching, generation, pdf]) {
       queue.on('error', (err) => {
         this.logger.error({ err, queue: queue.name, msg: 'Connexion Redis en erreur' });
       });
@@ -31,13 +39,19 @@ export class JobQueues {
     await this.addOrLeaveToSweep(this.matching, 'match', {});
   }
 
+  async requestGeneration(revisionId: string): Promise<void> {
+    await this.addOrLeaveToSweep(this.generation, 'run', { runId: revisionId }, revisionId);
+  }
+
+  async requestPdf(renderId: string): Promise<void> {
+    await this.addOrLeaveToSweep(this.pdf, 'run', { runId: renderId }, renderId);
+  }
+
   /** Reprend les traitements que l'arrêt d'un worker ou de Redis a laissés de côté (ADR-002). */
   async scheduleSweep(): Promise<void> {
-    await this.ingestion.upsertJobScheduler(
-      'sweep',
-      { every: SWEEP_INTERVAL_MS },
-      { name: 'sweep' },
-    );
+    for (const queue of [this.ingestion, this.generation, this.pdf]) {
+      await queue.upsertJobScheduler('sweep', { every: SWEEP_INTERVAL_MS }, { name: 'sweep' });
+    }
   }
 
   async ping(): Promise<void> {

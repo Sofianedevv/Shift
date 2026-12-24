@@ -1,5 +1,6 @@
 import { Module, StandardSchemaValidationPipe } from '@nestjs/common';
 import { APP_FILTER, APP_PIPE } from '@nestjs/core';
+import { ApplicationsModule } from './applications/applications.module.js';
 import { ConfigModule } from './config/config.module.js';
 import { AllExceptionsFilter } from './errors/all-exceptions.filter.js';
 import { HealthModule } from './health/health.module.js';
@@ -16,6 +17,7 @@ import { redisConnection } from './queues/queues.module.js';
     HealthModule,
     JobsModule,
     ProfileModule,
+    ApplicationsModule,
   ],
   providers: [
     { provide: APP_PIPE, useClass: StandardSchemaValidationPipe },

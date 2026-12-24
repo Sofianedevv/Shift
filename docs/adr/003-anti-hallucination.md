@@ -1,6 +1,6 @@
 # ADR-003 : Stratégie anti-hallucination
 
-- Statut : accepté ; mise en œuvre avec l'adaptation de CV
+- Statut : accepté ; contrôles et relances mis en œuvre, relecture et validation (étape 5) à venir
 - Date : 2026-12-24
 
 ## Contexte
@@ -38,7 +38,7 @@ Le modèle répond dans un format structuré. Chaque phrase porte son type et se
 
 ### 3. Contrôle après génération, par du code et non par un LLM
 
-Un **terme** est un nom de technologie, d'organisation, de certification, de diplôme ou un intitulé de poste. Le lexique des termes réunit les champs typés du CV maître et une liste de technologies tenue à la main, avec leurs synonymes (`Postgres` = `PostgreSQL`). Les autres mots ne sont pas contrôlés.
+Un **terme** est un nom de technologie, d'organisation, de certification, de diplôme ou un intitulé de poste. Le lexique des termes réunit les champs typés du CV maître, les noms de l'offre (technologies, intitulé, entreprise) et une liste tenue à la main de technologies, diplômes, langues et mois, avec leurs synonymes (`Postgres` = `PostgreSQL`). S'y ajoute tout mot qui ressemble à un nom : majuscule hors début de phrase, sigle, majuscule ou chiffre interne. Les autres mots ne sont pas contrôlés.
 
 1. La réponse respecte le schéma Zod.
 2. Chaque identifiant cité existe dans la version du CV maître ou dans la copie de l'offre.
@@ -63,12 +63,21 @@ L'écran de relecture affiche chaque phrase à côté des faits cités. Les phra
 ## Ce que ce contrôle ne détecte pas
 
 - **L'exagération sans chiffre ni terme connu** : « a participé à » devenu « a dirigé ».
-- **Une technologie absente du lexique.**
+- **Une technologie absente du lexique et écrite en minuscules**, ou placée en début de phrase.
+- **Un nombre écrit en lettres hors des plus courants**, ou un nombre juste rattaché au mauvais mot (« 5 ans » devenu « 5 clients »).
 - **Deux nombres intervertis** à l'intérieur d'un même fait.
 - **Une affirmation sur le candidat tournée sans première personne** dans une phrase `offer`.
 - **Une erreur déjà présente dans le CV maître.**
 
 La relecture de l'étape 5 couvre ces cas. Un jeu d'exemples piégés, exécuté en test et comprenant chaque cas cité ici, mesurera le taux de détection et servira à décider si un contrôle sémantique supplémentaire est utile.
+
+## Score de correspondance
+
+L'explication du score vient aussi d'un LLM. Les compétences citées comme acquises doivent figurer dans le CV maître, celles qui manquent dans l'offre, et chaque nom ou nombre de l'explication dans l'un des deux. Après deux relances infructueuses, le score est refusé. Ce contrôle ne voit pas une technologie de l'offre attribuée au candidat dans l'explication.
+
+## Fournisseur
+
+OpenAI sert les embeddings (`text-embedding-3-small`, 1 536 dimensions) et la génération, avec un schéma JSON strict et `store: false`. Le modèle reçoit les faits numérotés du CV maître, sans nom, coordonnées ni critères de recherche. Les documents sont rédigés en français.
 
 ## Sécurité
 

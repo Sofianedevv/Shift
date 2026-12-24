@@ -6,6 +6,7 @@ const noCriteria: MasterProfile['searchCriteria'] = {
   contractTypes: [],
   remoteModes: [],
   locations: [],
+  languages: [],
   excludedTitleKeywords: [],
 };
 
@@ -65,6 +66,17 @@ describe('prefilter', () => {
       location: null,
     } as const;
     expect(prefilter(criteria, vague).passed).toBe(true);
+  });
+
+  it('écarte une offre écrite dans une langue non retenue', () => {
+    const english = {
+      ...offer,
+      descriptionRaw: 'You will work with the team and own our API. We are looking for you.',
+    };
+    expect(prefilter(profile({ languages: ['fr'] }), english).justification).toContain('« en »');
+    expect(prefilter(profile({ languages: ['fr', 'en'] }), english).passed).toBe(true);
+    // Texte trop court pour trancher.
+    expect(prefilter(profile({ languages: ['fr'] }), offer).passed).toBe(true);
   });
 
   it('ignore le lieu d’une offre à distance', () => {

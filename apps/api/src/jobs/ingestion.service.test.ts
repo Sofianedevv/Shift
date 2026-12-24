@@ -15,6 +15,9 @@ function setup({ claimed = 1, attempts = 1, url = 'http://127.0.0.1/' } = {}) {
     API_PORT: 1,
     DATABASE_URL: '',
     REDIS_URL: '',
+    OPENAI_API_KEY: '',
+    LLM_MODEL: '',
+    PDF_DIR: '',
     JOB_SOURCES: [],
   });
   const outcome = () => updateMany.mock.lastCall?.[0] as unknown;

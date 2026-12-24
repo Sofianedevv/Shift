@@ -8,7 +8,14 @@ const required = {
 
 describe('parseEnv', () => {
   it('applique les valeurs par défaut et convertit les valeurs', () => {
-    expect(parseEnv(required)).toEqual({ ...required, API_PORT: 3101, JOB_SOURCES: [] });
+    expect(parseEnv(required)).toEqual({
+      ...required,
+      API_PORT: 3101,
+      OPENAI_API_KEY: '',
+      LLM_MODEL: 'gpt-6.2-sol',
+      PDF_DIR: 'storage/pdf',
+      JOB_SOURCES: [],
+    });
     expect(parseEnv({ ...required, API_PORT: '4000' }).API_PORT).toBe(4000);
   });
 

@@ -2,6 +2,7 @@ node_modules/
 dist/
 dist-worker/
 generated/
+storage/
 .next/
 .turbo/
 next-env.d.ts

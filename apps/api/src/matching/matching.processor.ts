@@ -18,7 +18,7 @@ export class MatchingProcessor extends WorkerHost {
 
   @OnWorkerEvent('failed')
   onFailed(job: Job | undefined, err: Error): void {
-    this.logger.error({ err, jobId: job?.id, msg: 'Échec du pré-filtre' });
+    this.logger.error({ err, jobId: job?.id, msg: 'Échec de la correspondance' });
   }
 
   @OnWorkerEvent('error')
