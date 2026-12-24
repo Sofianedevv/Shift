@@ -1,4 +1,15 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  Post,
+  Put,
+  Query,
+  StreamableFile,
+} from '@nestjs/common';
 import {
   type CreateProfile,
   createProfileSchema,
@@ -10,11 +21,13 @@ import {
   type ResumeImportView,
 } from '@shift/shared';
 import { z } from 'zod';
+import { pdfDisposition } from '../pdf/disposition.js';
 import { ProfileService } from './profile.service.js';
 import { ResumeImportService } from './resume-import.service.js';
 
 const userIdSchema = z.uuid();
 const pdfSchema = z.instanceof(Buffer);
+const resumeQuerySchema = z.strictObject({ fileName: z.string().trim().min(1).max(200) });
 
 @Controller('profiles')
 export class ProfileController {
@@ -45,6 +58,28 @@ export class ProfileController {
   @Get('resume-imports/:id')
   getResumeImport(@Param('id', { schema: z.uuid() }) id: string): Promise<ResumeImportView> {
     return this.resumes.get(id);
+  }
+
+  /** Le nom du fichier est dans la query, que les journaux omettent : il contient souvent un nom. */
+  @Put(':userId/resume')
+  @HttpCode(204)
+  keepResume(
+    @Param('userId', { schema: userIdSchema }) userId: string,
+    @Query({ schema: resumeQuerySchema }) query: z.infer<typeof resumeQuerySchema>,
+    @Body({ schema: pdfSchema }) file: Buffer,
+  ): Promise<void> {
+    return this.resumes.keep(userId, query.fileName, file);
+  }
+
+  @Get(':userId/resume')
+  async getResume(
+    @Param('userId', { schema: userIdSchema }) userId: string,
+  ): Promise<StreamableFile> {
+    const { fileName, content } = await this.resumes.file(userId);
+    return new StreamableFile(content, {
+      type: 'application/pdf',
+      disposition: pdfDisposition('inline', fileName),
+    });
   }
 
   @Get(':userId')

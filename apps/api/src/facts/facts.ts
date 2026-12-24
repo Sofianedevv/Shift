@@ -1,5 +1,16 @@
 import { formatPeriod, type MasterProfile } from '@shift/shared';
 
+/** Noms des compétences et technologies du CV maître, sans doublon. */
+export function namedSkills(profile: MasterProfile): string[] {
+  return [
+    ...new Set([
+      ...profile.skills.map((skill) => skill.name),
+      ...profile.experiences.flatMap((experience) => experience.stack),
+      ...profile.projects.flatMap((project) => project.stack),
+    ]),
+  ];
+}
+
 function withStack(text: string, stack: string[]): string {
   return stack.length ? `${text}. Technologies : ${stack.join(', ')}` : text;
 }

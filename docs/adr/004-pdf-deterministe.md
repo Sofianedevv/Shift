@@ -34,11 +34,23 @@ Le rendu a lieu dans le worker (ADR-002). Un navigateur est réutilisé entre le
 
 Si le contenu dépasse deux pages, le traitement passe à `failed` avec un motif explicite, sans nouvel essai, et la candidature n'entre pas dans « Prêt à envoyer ». Le texte n'est ni tronqué ni réduit en silence.
 
+### CV importé
+
+Le PDF importé par l'utilisateur est conservé en base, octet pour octet. Il peut être envoyé tel quel, ou optimisé : une copie est alors modifiée avec PDFium (WebAssembly), sans Chromium. L'original n'est jamais touché.
+
+- Seules les zones repérées par le code changent (ADR-003). Police, corps, couleur et position des lignes sont conservés ; un mot en gras au milieu d'une phrase réécrite perd sa graisse.
+- L'ancien texte est retiré du fichier, pas masqué, et les objets existants sont réemployés pour garder l'ordre de lecture que suit un ATS.
+- Un texte doit tenir dans la place de l'original et n'employer que les caractères de la police intégrée au PDF. Si une police grasse n'a pas un caractère, la police normale de la même famille est employée, épaissie. Sinon la réécriture est refusée.
+- Le PDF produit est relu : le rendu échoue si un texte attendu manque ou si le reste du texte a changé.
+
+Un CV scanné, dont le texte est incliné ou rangé dans des objets composés n'a pas de zone modifiable ; il reste envoyable tel quel.
+
 ## Alternatives écartées
 
 - **Bibliothèque de dessin PDF (PDFKit, pdf-lib)** : pas de navigateur à exécuter, mais mise en page et césures à programmer à la main.
 - **`@react-pdf/renderer`** : plus léger, mais ne prend en charge qu'une partie du CSS, et l'aperçu web demanderait un second gabarit.
 - **LaTeX** : excellent rendu, mais environnement lourd et second langage de gabarit.
+- **`mupdf` pour modifier le CV importé** : licence AGPL.
 - **Mise en page par le LLM** : ni reproductible, ni vérifiable.
 
 ## Conséquences

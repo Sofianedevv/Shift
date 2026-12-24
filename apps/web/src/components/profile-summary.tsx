@@ -80,6 +80,7 @@ export function ProfileSummary({
         </div>
 
         <div className="grid gap-6">
+          {aside}
           <Block title="Compétences" empty={profile.skills.length === 0}>
             <ul className="flex flex-wrap gap-2 text-sm">
               {profile.skills.map(({ id, name }) => (
@@ -122,7 +123,6 @@ export function ProfileSummary({
               />
             </dl>
           </Block>
-          {aside}
         </div>
       </div>
     </div>

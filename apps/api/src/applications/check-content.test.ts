@@ -1,11 +1,6 @@
-import {
-  type ApplicationContent,
-  type CoverLetter,
-  type MasterProfile,
-  masterProfileSchema,
-} from '@shift/shared';
+import { type CoverLetter, type MasterProfile, masterProfileSchema } from '@shift/shared';
 import { describe, expect, it } from 'vitest';
-import { checkContent } from './check-content.js';
+import { checkContent, type TailoredContent } from './check-content.js';
 import { snapshotOffer } from './offer-snapshot.js';
 
 const profile: MasterProfile = masterProfileSchema.parse({
@@ -74,8 +69,8 @@ const build = {
   sourceIds: ['exp-1.build'],
 };
 
-function reasons(resume: Partial<ApplicationContent['resume']>, coverLetter?: CoverLetter): string {
-  const content: ApplicationContent = {
+function reasons(resume: Partial<TailoredContent['resume']>, coverLetter?: CoverLetter): string {
+  const content: TailoredContent = {
     resume: {
       summary: [],
       experiences: [{ experienceId: 'exp-1', bullets: [build] }],

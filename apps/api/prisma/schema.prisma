@@ -38,6 +38,15 @@ enum RevisionVerdict {
   REJECTED
 }
 
+enum ResumeMode {
+  /// CV composé dans le gabarit de Shift.
+  TAILORED
+  /// CV importé, réécrit sur place.
+  OPTIMIZED
+  /// CV importé, tel quel : ni génération, ni verdict, ni `PdfRender`.
+  IMPORTED
+}
+
 enum DraftStatus {
   NEW
   PREPARING
@@ -52,6 +61,21 @@ model User {
   createdAt DateTime           @default(now()) @db.Timestamptz
   profiles  MasterProfile[]
   drafts    ApplicationDraft[]
+  resumes   ResumeFile[]
+}
+
+/// CV en PDF tel que l'utilisateur l'a importé. Le plus récent sert aux candidatures ; un ancien n'est
+/// gardé que si une candidature l'utilise.
+model ResumeFile {
+  id        String                @id @default(uuid(7)) @db.Uuid
+  userId    String                @db.Uuid
+  fileName  String
+  content   Bytes
+  createdAt DateTime              @default(now()) @db.Timestamptz
+  user      User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  revisions ApplicationRevision[]
+
+  @@index([userId, createdAt])
 }
 
 /// Une ligne est une version immuable : une modification du CV maître en ajoute une (ADR-003).
@@ -142,6 +166,9 @@ model ApplicationRevision {
   /// Copie de l'offre en paragraphes numérotés, conforme à `offerSnapshotSchema`.
   offerSnapshot   Json
   withCoverLetter Boolean
+  resumeMode      ResumeMode       @default(TAILORED)
+  /// CV importé de départ, sauf pour `TAILORED`.
+  resumeFileId    String?          @db.Uuid
   status          RunStatus        @default(PENDING)
   token           String?          @db.Uuid
   attempts        Int              @default(0)
@@ -157,10 +184,12 @@ model ApplicationRevision {
   updatedAt       DateTime         @updatedAt @db.Timestamptz
   draft           ApplicationDraft @relation(fields: [draftId], references: [id], onDelete: Cascade)
   masterProfile   MasterProfile    @relation(fields: [masterProfileId], references: [id], onDelete: Restrict)
+  resumeFile      ResumeFile?      @relation(fields: [resumeFileId], references: [id], onDelete: Restrict)
   pdf             PdfRender?
 
   @@index([draftId])
   @@index([masterProfileId])
+  @@index([resumeFileId])
   @@index([status, updatedAt])
 }
 
@@ -177,7 +206,7 @@ model PdfRender {
   path            String?
   pageCount       Int?
   templateVersion String?
-  /// SHA-256 du HTML imprimé.
+  /// SHA-256 du HTML imprimé, ou des réécritures du CV importé.
   inputHash       String?
   createdAt       DateTime            @default(now()) @db.Timestamptz
   updatedAt       DateTime            @updatedAt @db.Timestamptz

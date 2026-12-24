@@ -60,6 +60,8 @@ L'écran de relecture affiche chaque phrase à côté des faits cités. Les phra
 - Chaque contenu est une **révision immuable**. Toute modification en crée une nouvelle et annule la validation précédente.
 - Une phrase modifiée à la main est marquée comme telle : l'utilisateur en devient l'auteur. Les contrôles s'exécutent encore dessus, mais affichent des avertissements au lieu de bloquer. Corriger toutes les phrases en cause fait donc sortir un document de `rejected`.
 - La liste **« Prêt à envoyer »** contient les révisions validées par l'utilisateur dont le PDF a été produit (ADR-004). Ce n'est pas une file BullMQ.
+- **CV importé optimisé** : le modèle ne rend que des textes de remplacement pour des zones que le code a repérées (titre, accroche, réalisations). Nom, coordonnées, employeurs, intitulés de poste occupés, dates et diplômes ne sont pas des zones. Chaque réécriture passe les contrôles ci-dessus ; le texte d'origine de la zone compte aussi comme source. Une réalisation ne cite qu'elle-même et son expérience ou projet. Le titre doit citer des technologies communes à l'offre et au profil. Les compétences sont réordonnées par le code, sans modèle. Une réécriture encore refusée après trois générations est abandonnée : l'original reste, et l'écran le signale. Le document est rejeté si aucune réécriture ne passe ou si la lettre est refusée.
+- L'utilisateur peut aussi envoyer le CV qu'il a importé, tel quel. Cette révision n'a ni texte généré ni verdict : la choisir vaut validation. Elle garde son fichier, même si le CV du profil est remplacé ensuite.
 - L'envoi exige une action explicite, et il est refusé si le PDF ne correspond pas à la révision validée.
 
 ## Ce que ce contrôle ne détecte pas

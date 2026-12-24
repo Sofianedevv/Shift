@@ -29,12 +29,12 @@ Renseigner `OPENAI_API_KEY` dans `.env` pour les embeddings, le score et la réd
 
 ## Interface
 
-| Page         | Rôle                                                                                                  |
-| ------------ | ----------------------------------------------------------------------------------------------------- |
-| `/profile`   | Ouvre ou crée le CV maître à partir d'une adresse e-mail, puis l'édite ; import direct d'un CV en PDF |
-| `/jobs`      | Offres classées et filtrables ; import par adresse ou par texte                                       |
-| `/jobs/[id]` | Offre annotée face au CV adapté, chaque phrase à côté de ses sources ; validation                     |
-| `/queue`     | Dossiers validés : PDF, message et réponses à copier, passage à « envoyée »                           |
+| Page         | Rôle                                                                                                              |
+| ------------ | ----------------------------------------------------------------------------------------------------------------- |
+| `/profile`   | Ouvre ou crée le CV maître à partir d'une adresse e-mail, puis l'édite ; import d'un CV en PDF, conservé tel quel |
+| `/jobs`      | Offres classées et filtrables ; import par adresse ou par texte                                                   |
+| `/jobs/[id]` | Offre annotée ; CV importé optimisé ou tel quel, ou autre CV ; relecture phrase par phrase                        |
+| `/queue`     | Dossiers validés : PDF, message et réponses à copier, passage à « envoyée »                                       |
 
 Le navigateur ne parle qu'à Next, qui appelle l'API. Next n'écoute lui aussi que sur `127.0.0.1`.
 
@@ -49,6 +49,8 @@ Le navigateur ne parle qu'à Next, qui appelle l'API. Next n'écoute lui aussi q
 | `GET /profiles/resume-imports/:id` | Suivi, puis brouillon de profil ; effacé après une heure                                                                 |
 | `GET /profiles/:userId`            | Dernière version du CV maître                                                                                            |
 | `PUT /profiles/:userId`            | Ajoute une version                                                                                                       |
+| `PUT /profiles/:userId/resume`     | Conserve un CV à la place du précédent : `?fileName=…`, corps PDF brut                                                   |
+| `GET /profiles/:userId/resume`     | CV conservé, en PDF                                                                                                      |
 | `DELETE /profiles/:userId`         | Efface l'utilisateur et ses versions ; `409` s'il a des candidatures                                                     |
 | `GET /jobs?userId=…`               | Offres classées ; filtres `status`, `minScore`, `remote`, `stack`, `page`                                                |
 | `GET /jobs/:id?userId=…`           | Offre annotée                                                                                                            |
@@ -62,7 +64,7 @@ Le navigateur ne parle qu'à Next, qui appelle l'API. Next n'écoute lui aussi q
 | `GET /applications/:id/pdf`        | PDF de la dernière révision                                                                                              |
 | `GET /applications/:id`            | État, contenu, alertes et PDF de la dernière révision                                                                    |
 
-`"forceCoverLetter": true` demande une lettre même si l'offre n'en réclame pas.
+`resume` choisit le CV : `"OPTIMIZED"` réécrit le CV importé pour l'offre en gardant sa mise en page, `"IMPORTED"` l'envoie tel quel, sans génération, et `"TAILORED"` (par défaut) en compose un autre. `"forceCoverLetter": true` demande une lettre même si l'offre n'en réclame pas.
 
 L'API n'authentifie pas encore les utilisateurs : elle n'écoute que sur `127.0.0.1`.
 

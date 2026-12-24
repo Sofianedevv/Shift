@@ -1,4 +1,5 @@
 import type { MasterProfile, OfferContent } from '@shift/shared';
+import { namedSkills } from '../facts/facts.js';
 import { fold, mentions } from '../facts/terms.js';
 import { detectLanguage } from './detect-language.js';
 
@@ -45,13 +46,7 @@ export function prefilter(profile: MasterProfile, offer: PrefilterOffer): Prefil
   const excluded = excludedTitleKeywords.filter((keyword) => mentions(offer.title, keyword));
   if (excluded.length) refusals.push(`intitulé exclu : ${excluded.join(', ')}`);
 
-  const known = [
-    ...new Set([
-      ...profile.skills.map((skill) => skill.name),
-      ...profile.experiences.flatMap((experience) => experience.stack),
-      ...profile.projects.flatMap((project) => project.stack),
-    ]),
-  ];
+  const known = namedSkills(profile);
   const knownFolded = new Set(known.map(fold));
   const gaps = offer.stackTags.filter((tag) => !knownFolded.has(fold(tag)));
 

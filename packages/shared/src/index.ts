@@ -17,6 +17,7 @@ export {
   type CreateApplication,
   type ListApplications,
   type QueuedApplication,
+  type ResumeMode,
   type TailoredResume,
   type UpdateApplication,
 } from './application.js';

@@ -48,8 +48,23 @@ export const coverLetterSchema = z
 
 export type CoverLetter = z.infer<typeof coverLetterSchema>;
 
+/** Réécritures sur place du CV importé, avec le texte qu'elles remplacent. */
+const resumeEditsSchema = z.array(
+  z.strictObject({
+    zoneId: z.string(),
+    kind: z.enum(['headline', 'summary', 'achievement', 'skills']),
+    before: z.string(),
+    text: z.string(),
+    /** Vide pour des compétences seulement réordonnées. */
+    sourceIds: z.array(z.string()),
+  }),
+);
+
+/** `resume` pour un CV composé par Shift, `edits` pour le CV importé puis réécrit. */
 export const applicationContentSchema = z.strictObject({
-  resume: tailoredResumeSchema,
+  resume: tailoredResumeSchema.nullable(),
+  // Valeur par défaut : les révisions déjà enregistrées n'ont pas ce champ.
+  edits: resumeEditsSchema.nullable().default(null),
   coverLetter: coverLetterSchema.nullable(),
 });
 
@@ -62,9 +77,18 @@ export const contentIssuesSchema = z.array(
 /** Texte en cause et motif du refus. */
 export type ContentIssue = z.infer<typeof contentIssuesSchema>[number];
 
+/**
+ * `OPTIMIZED` réécrit le CV importé en gardant sa présentation, `TAILORED` compose un autre CV dans le
+ * gabarit de Shift, `IMPORTED` envoie le CV importé tel quel, sans génération ni lettre.
+ */
+export const resumeModeSchema = z.enum(['OPTIMIZED', 'TAILORED', 'IMPORTED']);
+
+export type ResumeMode = z.infer<typeof resumeModeSchema>;
+
 export const createApplicationSchema = z.strictObject({
   userId: z.uuid(),
   jobOfferId: z.uuid(),
+  resume: resumeModeSchema.default('TAILORED'),
   /** `false` : la lettre n'est rédigée que si l'offre en demande une. */
   forceCoverLetter: z.boolean().default(false),
 });
@@ -99,7 +123,9 @@ export const applicationViewSchema = z.strictObject({
     status: runStatusSchema,
     failureReason: z.string().nullable(),
     verdict: z.enum(['ACCEPTED', 'REJECTED']).nullable(),
+    resumeMode: resumeModeSchema,
     content: applicationContentSchema.nullable(),
+    /** Motifs du refus ; pour un contenu accepté, réécritures abandonnées au profit de l'original. */
     issues: contentIssuesSchema,
     /** Texte des faits et passages cités par `content` ; un identifiant inconnu en est absent. */
     sources: z.record(z.string(), z.string()),

@@ -1,4 +1,4 @@
-import { applicationViewSchema, jobDetailSchema } from '@shift/shared';
+import { applicationViewSchema, jobDetailSchema, masterProfileViewSchema } from '@shift/shared';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -19,10 +19,12 @@ export default async function JobPage({ params, searchParams }: PageProps<'/jobs
   if (id === undefined) notFound();
   const job = await apiOrNull(`/jobs/${id}?userId=${userId}`, jobDetailSchema);
   if (!job) notFound();
-  const application =
+  const [application, { resume }] = await Promise.all([
     job.applicationId === null
       ? null
-      : await api(`/applications/${job.applicationId}`, applicationViewSchema);
+      : api(`/applications/${job.applicationId}`, applicationViewSchema),
+    api(`/profiles/${userId}`, masterProfileViewSchema),
+  ]);
   const { document } = await searchParams;
 
   return (
@@ -49,7 +51,12 @@ export default async function JobPage({ params, searchParams }: PageProps<'/jobs
       {job.match === null && <AutoRefresh />}
       <div className="mt-8 grid items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <AnnotatedOffer job={job} />
-        <ApplicationPanel job={job} application={application} showLetter={document === 'letter'} />
+        <ApplicationPanel
+          job={job}
+          application={application}
+          resumeName={resume?.fileName ?? null}
+          showLetter={document === 'letter'}
+        />
       </div>
     </>
   );

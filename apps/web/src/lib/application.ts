@@ -11,8 +11,10 @@ export function stageOf({
   status,
   failureReason,
   verdict,
+  resumeMode,
   pdf,
 }: ApplicationView['revision']): Stage {
+  if (resumeMode === 'IMPORTED') return { kind: 'ready' };
   const run = status === 'SUCCEEDED' && verdict === 'ACCEPTED' ? pdf : { status, failureReason };
   if (verdict === 'REJECTED') return { kind: 'rejected' };
   if (run?.status === 'FAILED') {

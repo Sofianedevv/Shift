@@ -145,6 +145,8 @@ export const masterProfileViewSchema = z.strictObject({
   userId: z.uuid(),
   version: z.number(),
   profile: masterProfileSchema,
+  /** CV importé, conservé tel quel ; nul si aucun ne l'a été. */
+  resume: z.strictObject({ fileName: z.string(), importedAt: z.iso.datetime() }).nullable(),
 });
 
 export type MasterProfileView = z.infer<typeof masterProfileViewSchema>;
