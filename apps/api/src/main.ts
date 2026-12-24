@@ -1,10 +1,13 @@
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
+import { Logger } from 'nestjs-pino';
 import { AppModule } from './app.module.js';
 import { ENV } from './config/config.module.js';
 import type { Env } from './config/env.js';
 
-const app = await NestFactory.create(AppModule);
+// eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment -- Nest déclare ses options en classe mais attend un objet littéral.
+const app = await NestFactory.create(AppModule, { bufferLogs: true });
+app.useLogger(app.get(Logger));
 app.enableShutdownHooks();
 // shortcut: écoute locale seulement, car l'API n'authentifie personne ; ouvrir après l'authentification.
 await app.listen(app.get<Env>(ENV).API_PORT, '127.0.0.1');
