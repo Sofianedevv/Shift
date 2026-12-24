@@ -15,7 +15,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "infra:up": "docker compose up -d --wait",
-    "infra:down": "docker compose down"
+    "infra:down": "docker compose down",
+    "db:migrate": "turbo run db:migrate"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
