@@ -1,4 +1,4 @@
-import type { JobDetail, JobFilter } from '@shift/shared';
+import type { JobDetail, JobFilter, SyncResult } from '@shift/shared';
 
 export const STATUS_LABELS: Record<JobDetail['status'], string> = {
   NEW: 'À étudier',
@@ -45,4 +45,12 @@ export function offerFacts({
   ]
     .filter((part) => part !== null)
     .join(' · ');
+}
+
+export function describeSync({ fetched, inserted }: SyncResult): string {
+  if (inserted === 1) return '1 nouvelle offre ajoutée';
+  if (inserted > 1) return `${String(inserted)} nouvelles offres ajoutées`;
+  return fetched > 0
+    ? 'Aucune nouvelle offre : celles des sources sont déjà connues'
+    : 'Aucune offre reçue';
 }

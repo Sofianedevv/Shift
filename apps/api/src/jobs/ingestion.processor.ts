@@ -9,9 +9,11 @@ import { IngestionError } from './sources/ingestion-error.js';
 const jobSchema = z.discriminatedUnion('name', [
   z.object({ name: z.literal('ingest'), data: z.strictObject({ runId: z.uuid() }) }),
   z.object({ name: z.literal('sweep') }),
+  z.object({ name: z.literal('sync') }),
 ]);
 
-@Processor(INGESTION_QUEUE)
+/** Plusieurs collectes à la fois : une source lente ne retarde pas les autres. */
+@Processor(INGESTION_QUEUE, { concurrency: 5 })
 export class IngestionProcessor extends WorkerHost {
   private readonly logger = new Logger(IngestionProcessor.name);
 
@@ -23,6 +25,10 @@ export class IngestionProcessor extends WorkerHost {
     const job = jobSchema.parse(input);
     if (job.name === 'sweep') {
       await this.ingestion.sweep();
+      return;
+    }
+    if (job.name === 'sync') {
+      await this.ingestion.startAll();
       return;
     }
     try {

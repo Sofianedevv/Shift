@@ -10,6 +10,7 @@ import {
   listJobsSchema,
   type StartIngestion,
   startIngestionSchema,
+  type SyncResult,
 } from '@shift/shared';
 import type { ServerResponse } from 'node:http';
 import { z } from 'zod';
@@ -30,6 +31,13 @@ export class JobsController {
   @Get()
   list(@Query({ schema: listJobsSchema }) query: ListJobs): Promise<JobFeed> {
     return this.feed.list(query);
+  }
+
+  /** Attend la fin des collectes, faites par le worker ; un appel par minute au plus. */
+  @Post('sync')
+  @HttpCode(200)
+  sync(): Promise<SyncResult> {
+    return this.ingestion.requestSync();
   }
 
   @Post('ingestions')

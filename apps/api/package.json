@@ -12,6 +12,7 @@
     "test": "vitest run",
     "dev:worker": "nest start --watch --path tsconfig.worker.json --entryFile worker --env-file ../../.env",
     "start:worker": "node dist/worker.js",
+    "seed": "tsc -p tsconfig.worker.json && node --env-file=../../.env dist-worker/seed.js",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate deploy"
   },

@@ -1,0 +1,13 @@
+[
+  { "provider": "greenhouse", "slug": "algolia", "company": "Algolia" },
+  { "provider": "greenhouse", "slug": "dataiku", "company": "Dataiku" },
+  { "provider": "greenhouse", "slug": "mirakl", "company": "Mirakl" },
+  { "provider": "lever", "slug": "blablacar", "company": "BlaBlaCar" },
+  { "provider": "lever", "slug": "pigment", "company": "Pigment" },
+  { "provider": "lever", "slug": "swile", "company": "Swile" },
+  { "provider": "ashby", "slug": "alan", "company": "Alan" },
+  { "provider": "ashby", "slug": "dust", "company": "Dust" },
+  { "provider": "ashby", "slug": "pennylane", "company": "Pennylane" },
+  { "provider": "ashby", "slug": "photoroom", "company": "Photoroom" },
+  { "provider": "ashby", "slug": "qonto", "company": "Qonto" }
+]

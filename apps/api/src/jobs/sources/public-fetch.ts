@@ -1,10 +1,10 @@
 import { lookup } from 'node:dns';
-import { get as httpGet, type IncomingMessage } from 'node:http';
-import { get as httpsGet } from 'node:https';
+import { type IncomingMessage, request as httpRequest } from 'node:http';
+import { request as httpsRequest } from 'node:https';
 import { BlockList, isIP, type LookupFunction } from 'node:net';
 import { IngestionError } from './ingestion-error.js';
 
-const TIMEOUT_MS = 20_000;
+const TIMEOUT_MS = 10_000;
 const MAX_BYTES = 10 * 1024 * 1024;
 const MAX_REDIRECTS = 4;
 
@@ -52,18 +52,25 @@ const publicLookup: LookupFunction = (hostname, options, callback) => {
   });
 };
 
+export type FetchInit = {
+  method?: 'GET' | 'POST';
+  headers?: Record<string, string>;
+  body?: string;
+};
+
 /** Lit une URL fournie par un tiers sans donner accès au réseau interne. */
-export async function fetchPublicText(url: string): Promise<string> {
+export async function fetchPublicText(url: string, init: FetchInit = {}): Promise<string> {
   let target = new URL(url);
   for (let redirects = 0; redirects <= MAX_REDIRECTS; redirects++) {
-    const response = await request(target);
+    const response = await request(target, redirects === 0 ? init : {});
     const status = response.statusCode ?? 0;
     if (status >= 300 && status < 400 && response.headers.location) {
       response.destroy();
+      // La requête suivante part sans `init` : un jeton ne doit pas suivre une redirection.
       target = new URL(response.headers.location, target);
       continue;
     }
-    if (status !== 200) {
+    if (status < 200 || status > 299) {
       response.destroy();
       throw new IngestionError(`${target.hostname} a répondu ${String(status)}.`, {
         retryable: status >= 500 || status === 429,
@@ -74,7 +81,10 @@ export async function fetchPublicText(url: string): Promise<string> {
   throw new IngestionError('Trop de redirections.');
 }
 
-function request(target: URL): Promise<IncomingMessage> {
+function request(
+  target: URL,
+  { method = 'GET', headers, body }: FetchInit,
+): Promise<IncomingMessage> {
   if (target.protocol !== 'http:' && target.protocol !== 'https:') {
     throw new IngestionError('Seules les adresses http et https sont acceptées.');
   }
@@ -83,19 +93,26 @@ function request(target: URL): Promise<IncomingMessage> {
   if (isIP(host) && !isPublicAddress(host)) {
     throw new IngestionError('Adresse refusée : elle ne mène pas à un site public.');
   }
-  const get = target.protocol === 'https:' ? httpsGet : httpGet;
+  const send = target.protocol === 'https:' ? httpsRequest : httpRequest;
   return new Promise((resolve, reject) => {
-    get(
+    send(
       target,
       {
+        method,
         lookup: publicLookup,
         signal: AbortSignal.timeout(TIMEOUT_MS),
-        headers: { 'user-agent': 'Mozilla/5.0 (compatible; job-aggregator)', accept: '*/*' },
+        headers: {
+          'user-agent': 'Mozilla/5.0 (compatible; job-aggregator)',
+          accept: '*/*',
+          ...headers,
+        },
       },
       resolve,
-    ).on('error', (error) => {
-      reject(toIngestionError(error, target));
-    });
+    )
+      .on('error', (error) => {
+        reject(toIngestionError(error, target));
+      })
+      .end(body);
   });
 }
 

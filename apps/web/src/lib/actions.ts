@@ -8,6 +8,8 @@ import {
   type MasterProfile,
   masterProfileViewSchema,
   type OfferContent,
+  type SyncResult,
+  syncResultSchema,
 } from '@shift/shared';
 import { refresh } from 'next/cache';
 import { redirect } from 'next/navigation';
@@ -61,6 +63,22 @@ export async function saveProfile(profile: MasterProfile): Promise<ActionState> 
     await api(`/profiles/${userId}`, masterProfileViewSchema, { method: 'PUT', body: profile });
     refresh();
   });
+}
+
+/** L'API attend la fin des collectes, 90 secondes au plus. */
+export async function syncOffers(): Promise<ActionState | SyncResult> {
+  try {
+    const result = await api('/jobs/sync', syncResultSchema, {
+      method: 'POST',
+      body: {},
+      timeoutMs: 100_000,
+    });
+    refresh();
+    return result;
+  } catch (error) {
+    if (error instanceof ApiError) return { error: error.message };
+    throw error;
+  }
 }
 
 export async function importFromUrl(_: ActionState, form: FormData): Promise<ActionState> {

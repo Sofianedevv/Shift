@@ -54,6 +54,15 @@ export class JobQueues {
     }
   }
 
+  /** Première collecte immédiate, puis à intervalle fixe ; un redémarrage garde l'échéance prévue. */
+  async scheduleSync(intervalHours: number): Promise<void> {
+    await this.ingestion.upsertJobScheduler(
+      'ingestion-scheduler',
+      { every: intervalHours * 3_600_000 },
+      { name: 'sync' },
+    );
+  }
+
   async ping(): Promise<void> {
     await withTimeout(this.ingestion.count(), REDIS_TIMEOUT_MS);
   }

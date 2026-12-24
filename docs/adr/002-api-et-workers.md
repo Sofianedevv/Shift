@@ -50,5 +50,6 @@ La base et Redis peuvent diverger dans deux cas. Une tâche planifiée du worker
 - L'interface doit représenter les états du traitement : `pending`, `running`, `succeeded` et `failed`. Ils sont distincts de l'état du document produit, qui peut être `rejected` alors que le traitement a réussi (ADR-003).
 - Le point d'entrée du worker est `apps/api/src/worker.ts`.
 - La génération et le rendu PDF renouvellent `updatedAt` chaque minute, qui tient lieu de `heartbeat_at` ; un traitement `running` muet depuis 5 minutes est repris. La collecte ne le renouvelle pas : ses délais réseau la limitent à moins de 2 minutes.
+- `POST /jobs/sync` fait exception au `202` : l'API crée une collecte par source, puis lit la base jusqu'à leur fin, 90 secondes au plus, pour rendre un bilan. Le worker fait toujours le travail.
 - Le pré-filtre n'a pas d'état en base : une offre sans résultat pour un profil est « à faire ». Il n'appelle aucun service externe et peut être relancé sans effet.
 - Le score suit la même règle, avec une prise en base (`claimedAt`) avant chaque appel payant. Seules les 30 offres les plus proches de chaque profil, parmi celles que le pré-filtre a retenues, sont soumises au modèle. Un refus définitif est enregistré et n'est pas retenté.

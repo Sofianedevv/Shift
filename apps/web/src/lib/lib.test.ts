@@ -2,6 +2,7 @@ import { masterProfileSchema } from '@shift/shared';
 import { describe, expect, it } from 'vitest';
 import { letterText, stageOf } from './application';
 import { parseFilters, toQuery } from './filters';
+import { describeSync } from './labels';
 import { emptyProfile, nextId, renameSkills } from './profile-draft';
 import { describeIssue, fieldErrors } from './validation';
 
@@ -22,6 +23,17 @@ describe('parseFilters', () => {
     const filter = { status: 'SENT', minScore: 0, page: 2 } as const;
     expect(parseFilters(toQuery(filter))).toEqual(filter);
   });
+});
+
+it.each([
+  [42, 60, '42 nouvelles offres ajoutées'],
+  [1, 1, '1 nouvelle offre ajoutée'],
+  [0, 60, 'Aucune nouvelle offre : celles des sources sont déjà connues'],
+  [0, 0, 'Aucune offre reçue'],
+])('annonce %i ajouts sur %i offres lues', (inserted, fetched, expected) => {
+  expect(describeSync({ fetched, inserted, skippedDuplicates: 0, errorsBySource: {} })).toBe(
+    expected,
+  );
 });
 
 describe('stageOf', () => {

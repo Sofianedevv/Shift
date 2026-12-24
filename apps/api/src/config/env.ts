@@ -19,6 +19,23 @@ const envSchema = z.object({
   LLM_MODEL: z.string().min(1).default('gpt-6.2-sol'),
   /** Relatif au dossier de lancement du worker. */
   PDF_DIR: z.string().min(1).default('storage/pdf'),
+  /** Clés vides : la source est ignorée avec un avertissement. */
+  FRANCE_TRAVAIL_CLIENT_ID: z.string().trim().default(''),
+  FRANCE_TRAVAIL_CLIENT_SECRET: z.string().trim().default(''),
+  ADZUNA_APP_ID: z.string().trim().default(''),
+  ADZUNA_APP_KEY: z.string().trim().default(''),
+  ADZUNA_COUNTRY: z
+    .string()
+    .regex(/^[a-z]{2}$/)
+    .default('fr'),
+  ARBEITNOW_ENABLED: z.stringbool().default(true),
+  /** Une recherche par mot-clé chez France Travail et Adzuna ; dix au plus, pour ménager leurs quotas. */
+  JOB_SEARCH_KEYWORDS: z
+    .string()
+    .transform((text) => text.split(',').flatMap((keyword) => keyword.trim() || []))
+    .pipe(z.array(z.string()).min(1).max(10))
+    .prefault('développeur'),
+  JOB_SYNC_INTERVAL_HOURS: z.coerce.number().int().min(1).max(168).default(4),
   JOB_SOURCES: jsonText.pipe(jobSourcesSchema).prefault('[]'),
 });
 

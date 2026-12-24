@@ -41,12 +41,14 @@ export {
   offerLanguageSchema,
   remoteModeSchema,
   startIngestionSchema,
+  syncResultSchema,
   type ImportedOffer,
   type ImportOffer,
   type IngestionRunView,
   type OfferContent,
   type OfferLanguage,
   type StartIngestion,
+  type SyncResult,
 } from './job-offer.js';
 export {
   createProfileSchema,

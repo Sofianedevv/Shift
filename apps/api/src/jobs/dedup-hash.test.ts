@@ -5,7 +5,6 @@ const offer = {
   title: 'Développeur Full-Stack',
   company: 'Société Générale',
   location: 'Paris',
-  contractType: 'CDI',
   descriptionRaw: 'Description du site A',
 } as const;
 
@@ -25,7 +24,6 @@ describe('dedupHash', () => {
     { title: 'Développeur Back-End' },
     { company: 'BNP Paribas' },
     { location: 'Lyon' },
-    { contractType: 'APPRENTICESHIP' },
   ] as const)('distingue une offre qui diffère par %o', (difference) => {
     expect(dedupHash({ ...offer, ...difference })).not.toBe(dedupHash(offer));
   });

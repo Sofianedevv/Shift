@@ -2,7 +2,7 @@ import { XMLParser } from 'fast-xml-parser';
 import type { JobSource } from '../../config/job-sources.js';
 import { IngestionError } from './ingestion-error.js';
 import type { FetchedOffers, JobSourceAdapter } from './job-source-adapter.js';
-import { mapOffer, valueAt } from './offer-mapping.js';
+import { mapOffer, mapOffers, parseJson, valueAt } from './offer-mapping.js';
 import { fetchPublicText } from './public-fetch.js';
 
 const xmlParser = new XMLParser({ ignoreAttributes: false, parseTagValue: false });
@@ -16,18 +16,13 @@ export class FeedAdapter implements JobSourceAdapter {
 
   async fetchOffers(): Promise<FetchedOffers> {
     const items = this.itemsOf(this.parse(await this.fetchText(this.source.url)));
-    const offers = items.flatMap((item) => mapOffer(item, this.source.fields) ?? []);
-    if (items.length > 0 && offers.length === 0) {
-      throw new IngestionError(
-        `Aucune offre lisible dans ${this.source.name} : vérifier les chemins de champs.`,
-      );
-    }
-    return { offers, rejectedCount: items.length - offers.length };
+    return mapOffers(this.source.name, items, (item) => mapOffer(item, this.source.fields));
   }
 
   private parse(text: string): unknown {
+    if (this.source.format === 'json') return parseJson(text, this.source.name);
     try {
-      return this.source.format === 'xml' ? xmlParser.parse(text) : JSON.parse(text);
+      return xmlParser.parse(text);
     } catch (cause) {
       throw new IngestionError(`Réponse illisible de ${this.source.name}.`, { cause });
     }

@@ -14,7 +14,7 @@ export class ApiError extends Error {
 
 const errorBodySchema = z.object({ message: z.string() });
 
-type Request = { method: 'POST' | 'PUT' | 'PATCH'; body: unknown };
+type Request = { method: 'POST' | 'PUT' | 'PATCH'; body: unknown; timeoutMs?: number };
 
 /** Appelle l'API depuis le serveur Next ; une réponse en erreur devient une `ApiError`. */
 export async function apiFetch(path: string, request?: Request): Promise<Response> {
@@ -22,7 +22,7 @@ export async function apiFetch(path: string, request?: Request): Promise<Respons
   try {
     response = await fetch(`${API_URL}${path}`, {
       cache: 'no-store',
-      signal: AbortSignal.timeout(15_000),
+      signal: AbortSignal.timeout(request?.timeoutMs ?? 15_000),
       ...(request && {
         method: request.method,
         headers: { 'content-type': 'application/json' },
