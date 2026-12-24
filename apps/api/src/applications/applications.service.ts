@@ -1,5 +1,8 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import {
   ConflictException,
+  Inject,
   Injectable,
   NotFoundException,
   UnprocessableEntityException,
@@ -10,17 +13,23 @@ import {
   contentIssuesSchema,
   type CreateApplication,
   masterProfileSchema,
+  type QueuedApplication,
+  type UpdateApplication,
 } from '@shift/shared';
+import { ENV } from '../config/config.module.js';
+import type { Env } from '../config/env.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { prefilter } from '../matching/prefilter.js';
 import { JobQueues } from '../queues/job-queues.service.js';
-import { asksForCoverLetter, snapshotOffer } from './offer-snapshot.js';
+import { asksForCoverLetter, offerSnapshotSchema, snapshotOffer } from './offer-snapshot.js';
+import { reviewContext, sendingKit } from './review-context.js';
 
 @Injectable()
 export class ApplicationsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly queues: JobQueues,
+    @Inject(ENV) private readonly env: Env,
   ) {}
 
   /** Ajoute une révision à la candidature de cette offre, créée au besoin. */
@@ -68,10 +77,11 @@ export class ApplicationsService {
     const revision = await this.prisma.applicationRevision.findFirst({
       where: { draftId: id },
       orderBy: { createdAt: 'desc' },
-      include: { draft: true, pdf: true },
+      include: { draft: true, pdf: true, masterProfile: true },
     });
     if (!revision) throw new NotFoundException('Candidature introuvable.');
     const { draft, pdf } = revision;
+    const content = applicationContentSchema.nullable().parse(revision.content);
     return {
       id: draft.id,
       jobOfferId: draft.jobOfferId,
@@ -81,8 +91,13 @@ export class ApplicationsService {
         status: revision.status,
         failureReason: revision.failureReason,
         verdict: revision.verdict,
-        content: applicationContentSchema.nullable().parse(revision.content),
+        content,
         issues: contentIssuesSchema.parse(revision.issues),
+        ...reviewContext(
+          content,
+          masterProfileSchema.parse(revision.masterProfile.content),
+          offerSnapshotSchema.parse(revision.offerSnapshot),
+        ),
         pdf: pdf && {
           status: pdf.status,
           failureReason: pdf.failureReason,
@@ -91,5 +106,74 @@ export class ApplicationsService {
         },
       },
     };
+  }
+
+  /** Dossiers validés, avec de quoi les envoyer ; les plus récents d'abord. */
+  async queue(userId: string): Promise<QueuedApplication[]> {
+    const drafts = await this.prisma.applicationDraft.findMany({
+      where: { userId, status: { in: ['READY_TO_SEND', 'SENT'] } },
+      orderBy: { updatedAt: 'desc' },
+      include: {
+        jobOffer: true,
+        revisions: {
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+          include: { masterProfile: true, pdf: true },
+        },
+      },
+    });
+    return drafts.flatMap(({ id, status, jobOffer, revisions: [revision] }) => {
+      if (!revision || (status !== 'READY_TO_SEND' && status !== 'SENT')) return [];
+      const { pdf } = revision;
+      const { title, company, applyUrl, applyEmail } = jobOffer;
+      return {
+        id,
+        status,
+        revisionId: revision.id,
+        offer: { id: jobOffer.id, title, company, applyUrl, applyEmail },
+        pdf: pdf?.fileName ? { fileName: pdf.fileName, pageCount: pdf.pageCount } : null,
+        ...sendingKit(masterProfileSchema.parse(revision.masterProfile.content), jobOffer),
+        coverLetter: applicationContentSchema.parse(revision.content).coverLetter,
+      };
+    });
+  }
+
+  /**
+   * Valide (`READY_TO_SEND`) puis marque envoyée (`SENT`) une révision précise. Refusé si une autre
+   * révision l'a remplacée, si les contrôles l'ont rejetée ou si son PDF manque (ADR-003).
+   */
+  async update(id: string, { status, revisionId }: UpdateApplication): Promise<ApplicationView> {
+    await this.prisma.$transaction(async (tx) => {
+      // Cette écriture verrouille la candidature, comme dans `create`.
+      const { count } = await tx.applicationDraft.updateMany({
+        where: { id, status: status === 'SENT' ? 'READY_TO_SEND' : 'PREPARING' },
+        data: { status },
+      });
+      if (count === 0) throw new ConflictException('Cette candidature a changé d’état.');
+      const latest = await tx.applicationRevision.findFirst({
+        where: { draftId: id },
+        orderBy: { createdAt: 'desc' },
+        include: { pdf: true },
+      });
+      if (latest?.id !== revisionId) {
+        throw new ConflictException('Une révision plus récente existe : relisez-la.');
+      }
+      if (latest.verdict !== 'ACCEPTED' || latest.pdf?.status !== 'SUCCEEDED') {
+        throw new ConflictException('Ce dossier n’a pas de PDF vérifié.');
+      }
+    });
+    return this.get(id);
+  }
+
+  /** PDF de la dernière révision. */
+  async pdf(id: string): Promise<{ fileName: string; file: Buffer }> {
+    const revision = await this.prisma.applicationRevision.findFirst({
+      where: { draftId: id },
+      orderBy: { createdAt: 'desc' },
+      include: { pdf: true },
+    });
+    const { fileName, path } = revision?.pdf ?? {};
+    if (!fileName || !path) throw new NotFoundException('PDF introuvable.');
+    return { fileName, file: await readFile(join(this.env.PDF_DIR, path)) };
   }
 }

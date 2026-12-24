@@ -61,12 +61,13 @@ export class MatchingService {
       if (offers.length === 0) return;
       await this.prisma.jobMatch.createMany({
         data: offers.map((offer) => {
-          const { passed, justification, gaps } = prefilter(profile, offer);
+          const { passed, justification, matchedSkills, gaps } = prefilter(profile, offer);
           return {
             masterProfileId: id,
             jobOfferId: offer.id,
             prefilterPassed: passed,
             justification,
+            matchedSkills,
             gaps,
           };
         }),

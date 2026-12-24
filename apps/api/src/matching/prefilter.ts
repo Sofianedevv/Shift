@@ -7,7 +7,12 @@ export type PrefilterOffer = Pick<
   'title' | 'location' | 'remoteMode' | 'contractType' | 'descriptionRaw' | 'stackTags'
 >;
 
-export type PrefilterResult = { passed: boolean; justification: string; gaps: string[] };
+export type PrefilterResult = {
+  passed: boolean;
+  justification: string;
+  matchedSkills: string[];
+  gaps: string[];
+};
 
 /**
  * N'écarte une offre que sur un critère explicite et une information connue : une donnée absente
@@ -50,16 +55,22 @@ export function prefilter(profile: MasterProfile, offer: PrefilterOffer): Prefil
   const knownFolded = new Set(known.map(fold));
   const gaps = offer.stackTags.filter((tag) => !knownFolded.has(fold(tag)));
 
-  if (refusals.length) {
-    return { passed: false, justification: `Écartée : ${refusals.join(' ; ')}.`, gaps };
-  }
   const offerText = [offer.title, offer.descriptionRaw, ...offer.stackTags].join('\n');
   const shared = known.filter((skill) => mentions(offerText, skill));
+  if (refusals.length) {
+    return {
+      passed: false,
+      justification: `Écartée : ${refusals.join(' ; ')}.`,
+      matchedSkills: shared,
+      gaps,
+    };
+  }
   return {
     passed: true,
     justification: shared.length
       ? `Critères respectés ; compétences communes : ${shared.join(', ')}.`
       : 'Critères respectés ; aucune compétence commune repérée.',
+    matchedSkills: shared,
     gaps,
   };
 }

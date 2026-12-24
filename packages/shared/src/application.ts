@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { httpUrlSchema, runStatusSchema } from './job-offer.js';
 
 const sentence = z.string().min(1).max(600);
 const sourceIds = z.array(z.string().min(1).max(200)).min(1).max(10);
@@ -70,25 +71,75 @@ export const createApplicationSchema = z.strictObject({
 
 export type CreateApplication = z.infer<typeof createApplicationSchema>;
 
-type RunStatus = 'PENDING' | 'RUNNING' | 'SUCCEEDED' | 'FAILED';
+export const applicationStatusSchema = z.enum([
+  'NEW',
+  'PREPARING',
+  'READY_TO_SEND',
+  'SENT',
+  'ARCHIVED',
+]);
+
+export type ApplicationStatus = z.infer<typeof applicationStatusSchema>;
+
+/** L'utilisateur valide, puis envoie, une révision précise (ADR-003). */
+export const updateApplicationSchema = z.strictObject({
+  status: applicationStatusSchema.extract(['READY_TO_SEND', 'SENT']),
+  revisionId: z.uuid(),
+});
+
+export type UpdateApplication = z.infer<typeof updateApplicationSchema>;
 
 /** `status` suit le traitement ; `verdict` dit si le contenu produit a passé les contrôles. */
-export type ApplicationView = {
-  id: string;
-  jobOfferId: string;
-  status: 'NEW' | 'PREPARING' | 'READY_TO_SEND' | 'SENT' | 'ARCHIVED';
-  revision: {
-    id: string;
-    status: RunStatus;
-    failureReason: string | null;
-    verdict: 'ACCEPTED' | 'REJECTED' | null;
-    content: ApplicationContent | null;
-    issues: ContentIssue[];
-    pdf: {
-      status: RunStatus;
-      failureReason: string | null;
-      fileName: string | null;
-      pageCount: number | null;
-    } | null;
-  };
-};
+export const applicationViewSchema = z.strictObject({
+  id: z.uuid(),
+  jobOfferId: z.uuid(),
+  status: applicationStatusSchema,
+  revision: z.strictObject({
+    id: z.uuid(),
+    status: runStatusSchema,
+    failureReason: z.string().nullable(),
+    verdict: z.enum(['ACCEPTED', 'REJECTED']).nullable(),
+    content: applicationContentSchema.nullable(),
+    issues: contentIssuesSchema,
+    /** Texte des faits et passages cités par `content` ; un identifiant inconnu en est absent. */
+    sources: z.record(z.string(), z.string()),
+    /** Titre et période des expériences et projets, lus dans le CV maître. */
+    headings: z.record(z.string(), z.strictObject({ title: z.string(), period: z.string() })),
+    pdf: z
+      .strictObject({
+        status: runStatusSchema,
+        failureReason: z.string().nullable(),
+        fileName: z.string().nullable(),
+        pageCount: z.number().nullable(),
+      })
+      .nullable(),
+  }),
+});
+
+export type ApplicationView = z.infer<typeof applicationViewSchema>;
+
+export const listApplicationsSchema = z.strictObject({ userId: z.uuid() });
+
+export type ListApplications = z.infer<typeof listApplicationsSchema>;
+
+/** Dossiers validés par l'utilisateur, à envoyer ou déjà envoyés. */
+export const applicationQueueSchema = z.array(
+  z.strictObject({
+    id: z.uuid(),
+    status: applicationStatusSchema.extract(['READY_TO_SEND', 'SENT']),
+    revisionId: z.uuid(),
+    offer: z.strictObject({
+      id: z.uuid(),
+      title: z.string(),
+      company: z.string().nullable(),
+      applyUrl: httpUrlSchema.nullable(),
+      applyEmail: z.string().nullable(),
+    }),
+    pdf: z.strictObject({ fileName: z.string(), pageCount: z.number().nullable() }).nullable(),
+    email: z.strictObject({ subject: z.string(), body: z.string() }),
+    answers: z.array(z.strictObject({ label: z.string(), value: z.string() })),
+    coverLetter: coverLetterSchema.nullable(),
+  }),
+);
+
+export type QueuedApplication = z.infer<typeof applicationQueueSchema>[number];

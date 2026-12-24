@@ -118,4 +118,14 @@ export const createProfileSchema = z.strictObject({
 
 export type CreateProfile = z.infer<typeof createProfileSchema>;
 
-export type MasterProfileView = { userId: string; version: number; profile: MasterProfile };
+export const findProfileSchema = createProfileSchema.pick({ email: true });
+
+export type FindProfile = z.infer<typeof findProfileSchema>;
+
+export const masterProfileViewSchema = z.strictObject({
+  userId: z.uuid(),
+  version: z.number(),
+  profile: masterProfileSchema,
+});
+
+export type MasterProfileView = z.infer<typeof masterProfileViewSchema>;
