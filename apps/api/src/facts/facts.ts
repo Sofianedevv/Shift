@@ -29,7 +29,7 @@ export function buildFacts(profile: MasterProfile): Map<string, string> {
   ) => {
     for (const { id, text, metrics } of achievements) {
       const figures = metrics.map(
-        ({ label, value, unit }) => `${label} : ${String(Math.abs(value))} ${unit ?? ''}`,
+        ({ label, value, unit }) => `${label} : ${String(value)} ${unit ?? ''}`,
       );
       facts.set(`${ownerId}.${id}`, [text, ...figures].join(' | '));
     }
