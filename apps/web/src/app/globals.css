@@ -1,0 +1,70 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-*: initial;
+  --color-page: #fafafa;
+  --color-card: #ffffff;
+  --color-raised: #f2f2f3;
+  --color-line: #e2e2e4;
+  --color-field: #8a8a90;
+  --color-ink: #171717;
+  --color-soft: #525252;
+  --color-muted: #6b6b6f;
+  /* Encre du relecteur : présent dans le CV maître, vérifié. */
+  --color-accent: #1d5c45;
+  --color-accent-wash: #e3efe9;
+  --color-missing: #85490a;
+  --color-missing-wash: #faecd6;
+  --color-danger: #b42318;
+  --font-sans: var(--font-instrument), system-ui, sans-serif;
+  --font-serif: var(--font-newsreader), Georgia, serif;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@layer base {
+  body {
+    @apply bg-page text-ink font-sans text-[15px] leading-[22px];
+  }
+  :focus-visible {
+    @apply outline-accent outline-2 outline-offset-2;
+  }
+  h1 {
+    @apply font-serif text-[32px] leading-[1.15] text-balance;
+  }
+  h2 {
+    @apply text-lg font-medium;
+  }
+}
+
+@layer components {
+  .button {
+    @apply border-line bg-card inline-flex h-9 cursor-pointer items-center justify-center rounded-lg border px-4 text-sm font-medium whitespace-nowrap transition-colors duration-150;
+    &:hover:not(:disabled) {
+      @apply bg-raised;
+    }
+    &:disabled {
+      @apply text-muted bg-raised border-line cursor-not-allowed;
+    }
+  }
+  .button-primary {
+    @apply bg-ink text-card border-ink;
+    &:hover:not(:disabled) {
+      @apply bg-soft;
+    }
+  }
+  .control {
+    @apply border-field bg-card w-full rounded-lg border px-3 py-2 text-sm;
+    &[aria-invalid='true'] {
+      @apply border-danger;
+    }
+  }
+  .panel {
+    @apply border-line bg-card rounded-xl border;
+  }
+  .link {
+    @apply decoration-field underline underline-offset-4;
+    &:hover {
+      @apply decoration-ink;
+    }
+  }
+}

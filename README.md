@@ -2,7 +2,7 @@
 
 Agrégateur d'offres d'emploi : correspondance sémantique, adaptation de CV et de lettre de motivation à partir de faits vérifiés, file « Prêt à envoyer » validée par l'utilisateur.
 
-> État : collecte des offres, CV maître, pré-filtre, score de correspondance, adaptation du CV et de la lettre, export PDF du CV. L'interface, la relecture et l'envoi ne sont pas encore développés.
+> État : collecte des offres, CV maître, pré-filtre, score de correspondance, adaptation du CV et de la lettre, export PDF du CV, interface de relecture et de suivi. La modification manuelle d'une phrase et l'envoi automatique ne sont pas développés.
 
 ## Démarrer
 
@@ -21,24 +21,43 @@ pnpm dev
 - Web : http://localhost:3100
 - API : http://localhost:3101/health
 
+Si `API_PORT` change, indiquer l'adresse au web dans `apps/web/.env.local` : `API_URL=http://127.0.0.1:<port>`.
+
 `pnpm dev` lance aussi le worker, qui lit les files Redis (ADR-002).
 
 Renseigner `OPENAI_API_KEY` dans `.env` pour les embeddings, le score et la rédaction. Dès lors, le worker envoie à OpenAI les offres retenues par le pré-filtre et les faits du CV maître, sans les coordonnées ; ces appels sont payants. Sans clé, seuls la collecte et le pré-filtre fonctionnent.
 
+## Interface
+
+| Page         | Rôle                                                                              |
+| ------------ | --------------------------------------------------------------------------------- |
+| `/profile`   | Ouvre ou crée le CV maître à partir d'une adresse e-mail, puis l'édite            |
+| `/jobs`      | Offres classées et filtrables ; import par adresse ou par texte                   |
+| `/jobs/[id]` | Offre annotée face au CV adapté, chaque phrase à côté de ses sources ; validation |
+| `/queue`     | Dossiers validés : PDF, message et réponses à copier, passage à « envoyée »       |
+
+Le navigateur ne parle qu'à Next, qui appelle l'API. Next n'écoute lui aussi que sur `127.0.0.1`.
+
 ## API
 
-| Route                      | Effet                                                                                      |
-| -------------------------- | ------------------------------------------------------------------------------------------ |
-| `GET /health`              | État de PostgreSQL et Redis ; `503` si l'un manque                                         |
-| `POST /profiles`           | Crée un utilisateur et son CV maître                                                       |
-| `GET /profiles/:userId`    | Dernière version du CV maître                                                              |
-| `PUT /profiles/:userId`    | Ajoute une version                                                                         |
-| `DELETE /profiles/:userId` | Efface l'utilisateur et ses versions ; `409` s'il a des candidatures                       |
-| `POST /jobs/import`        | Importe une offre : `{"type":"text","offer":…}` ou `{"type":"url","url":…}`                |
-| `POST /jobs/ingestions`    | Lance la collecte d'une source : `{"source":"nom"}`                                        |
-| `GET /jobs/ingestions/:id` | Suivi d'une collecte ou d'un import par URL                                                |
-| `POST /applications`       | Adapte le CV à une offre : `{"userId":…,"jobOfferId":…}` ; `422` si le pré-filtre l'écarte |
-| `GET /applications/:id`    | État, contenu, alertes et PDF de la dernière révision                                      |
+| Route                        | Effet                                                                                                                    |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `GET /health`                | État de PostgreSQL et Redis ; `503` si l'un manque                                                                       |
+| `POST /profiles`             | Crée un utilisateur et son CV maître                                                                                     |
+| `POST /profiles/lookup`      | Retrouve un profil : `{"email":…}`                                                                                       |
+| `GET /profiles/:userId`      | Dernière version du CV maître                                                                                            |
+| `PUT /profiles/:userId`      | Ajoute une version                                                                                                       |
+| `DELETE /profiles/:userId`   | Efface l'utilisateur et ses versions ; `409` s'il a des candidatures                                                     |
+| `GET /jobs?userId=…`         | Offres classées ; filtres `status`, `minScore`, `remote`, `stack`, `page`                                                |
+| `GET /jobs/:id?userId=…`     | Offre annotée                                                                                                            |
+| `POST /jobs/import`          | Importe une offre : `{"type":"text","offer":…}` ou `{"type":"url","url":…}`                                              |
+| `POST /jobs/ingestions`      | Lance la collecte d'une source : `{"source":"nom"}`                                                                      |
+| `GET /jobs/ingestions/:id`   | Suivi d'une collecte ou d'un import par URL                                                                              |
+| `POST /applications`         | Adapte le CV à une offre : `{"userId":…,"jobOfferId":…}` ; `422` si le pré-filtre l'écarte                               |
+| `GET /applications?userId=…` | Dossiers validés ou envoyés                                                                                              |
+| `PATCH /applications/:id`    | Valide ou marque envoyée une révision : `{"status":…,"revisionId":…}` ; `409` si elle est remplacée, refusée ou sans PDF |
+| `GET /applications/:id/pdf`  | PDF de la dernière révision                                                                                              |
+| `GET /applications/:id`      | État, contenu, alertes et PDF de la dernière révision                                                                    |
 
 `"forceCoverLetter": true` demande une lettre même si l'offre n'en réclame pas.
 

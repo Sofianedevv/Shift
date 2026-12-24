@@ -1,0 +1,51 @@
+'use client';
+
+import { createProfileSchema } from '@shift/shared';
+import { type SubmitEvent, useState, useTransition } from 'react';
+import { openProfile } from '../lib/actions';
+import { describeIssue } from '../lib/validation';
+import { ProfileEditor } from './profile-editor';
+import { emptyProfile } from '../lib/profile-draft';
+import { TextField } from './text-field';
+
+/** Retrouve un profil existant par son adresse, ou ouvre un CV maître vide. */
+export function ProfileGate() {
+  const [email, setEmail] = useState('');
+  const [error, setError] = useState<string>();
+  const [missing, setMissing] = useState(false);
+  const [pending, startTransition] = useTransition();
+
+  function submit(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const result = createProfileSchema.shape.email.safeParse(email, { error: describeIssue });
+    setError(result.error?.issues[0]?.message);
+    if (!result.success) return;
+    startTransition(async () => {
+      const outcome = await openProfile(result.data);
+      if (outcome === 'missing') {
+        setEmail(result.data);
+        setMissing(true);
+      } else setError(outcome?.error);
+    });
+  }
+
+  if (missing) return <ProfileEditor initial={emptyProfile(email)} accountEmail={email} />;
+  return (
+    <form noValidate onSubmit={submit} className="panel mt-8 grid max-w-xl gap-4 p-6">
+      <TextField
+        label="Votre adresse e-mail"
+        type="email"
+        autoComplete="email"
+        value={email}
+        onChange={(event) => {
+          setEmail(event.target.value);
+        }}
+        hint="Rouvre votre CV maître, ou en commence un nouveau"
+        error={error}
+      />
+      <button type="submit" disabled={pending} className="button button-primary justify-self-start">
+        {pending ? 'Recherche…' : 'Continuer'}
+      </button>
+    </form>
+  );
+}
