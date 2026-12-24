@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs';
-import type { MasterProfile, TailoredResume } from '@shift/shared';
-import { formatPeriod } from '../facts/facts.js';
+import { byMostRecent, formatPeriod, type MasterProfile, type TailoredResume } from '@shift/shared';
 
 /** À changer avec le gabarit ou son style : chaque PDF enregistre la version utilisée. */
 export const TEMPLATE_VERSION = '1';
@@ -64,10 +63,6 @@ function entry(title: string, meta: string, bullets: { text: string }[], stack: 
     stack.length ? `<p class="meta">Technologies : ${escape(stack.join(', '))}</p>` : '',
     '</article>',
   ].join('');
-}
-
-function byMostRecent(a: { startDate: string }, b: { startDate: string }): number {
-  return b.startDate.localeCompare(a.startDate);
 }
 
 /**

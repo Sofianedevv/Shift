@@ -29,36 +29,38 @@ Renseigner `OPENAI_API_KEY` dans `.env` pour les embeddings, le score et la réd
 
 ## Interface
 
-| Page         | Rôle                                                                              |
-| ------------ | --------------------------------------------------------------------------------- |
-| `/profile`   | Ouvre ou crée le CV maître à partir d'une adresse e-mail, puis l'édite            |
-| `/jobs`      | Offres classées et filtrables ; import par adresse ou par texte                   |
-| `/jobs/[id]` | Offre annotée face au CV adapté, chaque phrase à côté de ses sources ; validation |
-| `/queue`     | Dossiers validés : PDF, message et réponses à copier, passage à « envoyée »       |
+| Page         | Rôle                                                                                                  |
+| ------------ | ----------------------------------------------------------------------------------------------------- |
+| `/profile`   | Ouvre ou crée le CV maître à partir d'une adresse e-mail, puis l'édite ; import direct d'un CV en PDF |
+| `/jobs`      | Offres classées et filtrables ; import par adresse ou par texte                                       |
+| `/jobs/[id]` | Offre annotée face au CV adapté, chaque phrase à côté de ses sources ; validation                     |
+| `/queue`     | Dossiers validés : PDF, message et réponses à copier, passage à « envoyée »                           |
 
 Le navigateur ne parle qu'à Next, qui appelle l'API. Next n'écoute lui aussi que sur `127.0.0.1`.
 
 ## API
 
-| Route                        | Effet                                                                                                                    |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `GET /health`                | État de PostgreSQL et Redis ; `503` si l'un manque                                                                       |
-| `POST /profiles`             | Crée un utilisateur et son CV maître                                                                                     |
-| `POST /profiles/lookup`      | Retrouve un profil : `{"email":…}`                                                                                       |
-| `GET /profiles/:userId`      | Dernière version du CV maître                                                                                            |
-| `PUT /profiles/:userId`      | Ajoute une version                                                                                                       |
-| `DELETE /profiles/:userId`   | Efface l'utilisateur et ses versions ; `409` s'il a des candidatures                                                     |
-| `GET /jobs?userId=…`         | Offres classées ; filtres `status`, `minScore`, `remote`, `stack`, `page`                                                |
-| `GET /jobs/:id?userId=…`     | Offre annotée                                                                                                            |
-| `POST /jobs/import`          | Importe une offre : `{"type":"text","offer":…}` ou `{"type":"url","url":…}`                                              |
-| `POST /jobs/sync`            | Collecte toutes les sources et rend `{fetched, inserted, skippedDuplicates, errorsBySource}` ; `429` avant une minute    |
-| `POST /jobs/ingestions`      | Lance la collecte d'une source : `{"source":"nom"}`                                                                      |
-| `GET /jobs/ingestions/:id`   | Suivi d'une collecte ou d'un import par URL                                                                              |
-| `POST /applications`         | Adapte le CV à une offre : `{"userId":…,"jobOfferId":…}` ; `422` si le pré-filtre l'écarte                               |
-| `GET /applications?userId=…` | Dossiers validés ou envoyés                                                                                              |
-| `PATCH /applications/:id`    | Valide ou marque envoyée une révision : `{"status":…,"revisionId":…}` ; `409` si elle est remplacée, refusée ou sans PDF |
-| `GET /applications/:id/pdf`  | PDF de la dernière révision                                                                                              |
-| `GET /applications/:id`      | État, contenu, alertes et PDF de la dernière révision                                                                    |
+| Route                              | Effet                                                                                                                    |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `GET /health`                      | État de PostgreSQL et Redis ; `503` si l'un manque                                                                       |
+| `POST /profiles`                   | Crée un utilisateur et son CV maître                                                                                     |
+| `POST /profiles/lookup`            | Retrouve un profil : `{"email":…}`                                                                                       |
+| `POST /profiles/resume-imports`    | Lit un CV : corps PDF brut en `application/pdf`, 5 Mo au plus                                                            |
+| `GET /profiles/resume-imports/:id` | Suivi, puis brouillon de profil ; effacé après une heure                                                                 |
+| `GET /profiles/:userId`            | Dernière version du CV maître                                                                                            |
+| `PUT /profiles/:userId`            | Ajoute une version                                                                                                       |
+| `DELETE /profiles/:userId`         | Efface l'utilisateur et ses versions ; `409` s'il a des candidatures                                                     |
+| `GET /jobs?userId=…`               | Offres classées ; filtres `status`, `minScore`, `remote`, `stack`, `page`                                                |
+| `GET /jobs/:id?userId=…`           | Offre annotée                                                                                                            |
+| `POST /jobs/import`                | Importe une offre : `{"type":"text","offer":…}` ou `{"type":"url","url":…}`                                              |
+| `POST /jobs/sync`                  | Collecte toutes les sources et rend `{fetched, inserted, skippedDuplicates, errorsBySource}` ; `429` avant une minute    |
+| `POST /jobs/ingestions`            | Lance la collecte d'une source : `{"source":"nom"}`                                                                      |
+| `GET /jobs/ingestions/:id`         | Suivi d'une collecte ou d'un import par URL                                                                              |
+| `POST /applications`               | Adapte le CV à une offre : `{"userId":…,"jobOfferId":…}` ; `422` si le pré-filtre l'écarte                               |
+| `GET /applications?userId=…`       | Dossiers validés ou envoyés                                                                                              |
+| `PATCH /applications/:id`          | Valide ou marque envoyée une révision : `{"status":…,"revisionId":…}` ; `409` si elle est remplacée, refusée ou sans PDF |
+| `GET /applications/:id/pdf`        | PDF de la dernière révision                                                                                              |
+| `GET /applications/:id`            | État, contenu, alertes et PDF de la dernière révision                                                                    |
 
 `"forceCoverLetter": true` demande une lettre même si l'offre n'en réclame pas.
 

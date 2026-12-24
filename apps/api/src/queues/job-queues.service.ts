@@ -7,6 +7,7 @@ import {
   MATCHING_QUEUE,
   MAX_ATTEMPTS,
   PDF_QUEUE,
+  RESUME_QUEUE,
 } from './queue-names.js';
 import { withTimeout } from './with-timeout.js';
 
@@ -22,8 +23,9 @@ export class JobQueues {
     @InjectQueue(MATCHING_QUEUE) private readonly matching: Queue,
     @InjectQueue(GENERATION_QUEUE) private readonly generation: Queue,
     @InjectQueue(PDF_QUEUE) private readonly pdf: Queue,
+    @InjectQueue(RESUME_QUEUE) private readonly resume: Queue,
   ) {
-    for (const queue of [ingestion, matching, generation, pdf]) {
+    for (const queue of [ingestion, matching, generation, pdf, resume]) {
       queue.on('error', (err) => {
         this.logger.error({ err, queue: queue.name, msg: 'Connexion Redis en erreur' });
       });
@@ -47,9 +49,13 @@ export class JobQueues {
     await this.addOrLeaveToSweep(this.pdf, 'run', { runId: renderId }, renderId);
   }
 
+  async requestResumeExtraction(importId: string): Promise<void> {
+    await this.addOrLeaveToSweep(this.resume, 'run', { runId: importId }, importId);
+  }
+
   /** Reprend les traitements que l'arrêt d'un worker ou de Redis a laissés de côté (ADR-002). */
   async scheduleSweep(): Promise<void> {
-    for (const queue of [this.ingestion, this.generation, this.pdf]) {
+    for (const queue of [this.ingestion, this.generation, this.pdf, this.resume]) {
       await queue.upsertJobScheduler('sweep', { every: SWEEP_INTERVAL_MS }, { name: 'sweep' });
     }
   }

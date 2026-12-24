@@ -1,17 +1,4 @@
-import type { MasterProfile } from '@shift/shared';
-import { MONTHS } from './lexicon.js';
-
-type Period = { startDate: string; endDate: string | null };
-
-/** `2023-01` → `janvier 2023`. */
-function formatMonth(month: string): string {
-  const [year = '', number = ''] = month.split('-');
-  return `${MONTHS[Number(number) - 1] ?? ''} ${year}`;
-}
-
-export function formatPeriod({ startDate, endDate }: Period): string {
-  return `${formatMonth(startDate)} – ${endDate === null ? 'aujourd’hui' : formatMonth(endDate)}`;
-}
+import { formatPeriod, type MasterProfile } from '@shift/shared';
 
 function withStack(text: string, stack: string[]): string {
   return stack.length ? `${text}. Technologies : ${stack.join(', ')}` : text;

@@ -19,14 +19,15 @@ type Request = { method: 'POST' | 'PUT' | 'PATCH'; body: unknown; timeoutMs?: nu
 /** Appelle l'API depuis le serveur Next ; une réponse en erreur devient une `ApiError`. */
 export async function apiFetch(path: string, request?: Request): Promise<Response> {
   let response: Response;
+  const file = request?.body instanceof Blob ? request.body : null;
   try {
     response = await fetch(`${API_URL}${path}`, {
       cache: 'no-store',
       signal: AbortSignal.timeout(request?.timeoutMs ?? 15_000),
       ...(request && {
         method: request.method,
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(request.body),
+        headers: { 'content-type': file?.type ?? 'application/json' },
+        body: file ?? JSON.stringify(request.body),
       }),
     });
   } catch (cause) {

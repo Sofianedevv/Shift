@@ -6,6 +6,7 @@ import { JobsModule } from './jobs/jobs.module.js';
 import { LoggingModule } from './logging/logging.module.js';
 import { MatchingModule } from './matching/matching.module.js';
 import { PdfModule } from './pdf/pdf.module.js';
+import { ResumeExtractionModule } from './profile/resume-extraction.module.js';
 import { QueuesModule, redisConnection } from './queues/queues.module.js';
 
 @Module({
@@ -18,6 +19,7 @@ import { QueuesModule, redisConnection } from './queues/queues.module.js';
     MatchingModule,
     GenerationModule,
     PdfModule,
+    ResumeExtractionModule,
   ],
   providers: [IngestionProcessor],
 })

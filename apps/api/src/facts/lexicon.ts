@@ -3,7 +3,7 @@ import type { MasterProfile } from '@shift/shared';
 /** Un terme est la liste de ses écritures équivalentes. */
 export type Term = readonly string[];
 
-export const MONTHS = [
+const MONTHS = [
   'janvier',
   'février',
   'mars',

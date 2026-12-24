@@ -1,4 +1,4 @@
-import type { MasterProfile } from '@shift/shared';
+import { type MasterProfile, masterProfileSchema, type ResumeDraft } from '@shift/shared';
 
 export type Experience = MasterProfile['experiences'][number];
 export type Project = MasterProfile['projects'][number];
@@ -45,4 +45,87 @@ export function renameSkills(profile: MasterProfile, names: string[]): MasterPro
     skills.push({ id, name });
   }
   return skills;
+}
+
+/** Complète le profil avec un CV lu ; ce qui est déjà saisi n'est ni remplacé ni retiré. */
+export function mergeResume(profile: MasterProfile, draft: ResumeDraft): MasterProfile {
+  const { contact } = profile;
+  const taken = factsOf(profile);
+  /** Ajoute ce que le profil n'a pas ; deux éléments semblables du même CV sont gardés. */
+  const append = <T extends object>(
+    known: (T & { id: string })[],
+    found: T[],
+    prefix: string,
+    keyOf: (item: T) => string,
+  ): (T & { id: string })[] => {
+    const keys = new Set(known.map((item) => keyOf(item).toLowerCase()));
+    const added = found
+      .filter((item) => !keys.has(keyOf(item).toLowerCase()))
+      .map((item) => {
+        const fact = { ...item, id: nextId(prefix, taken) };
+        taken.push(fact);
+        return fact;
+      });
+    return [...known, ...added];
+  };
+  const withAchievements = <T extends { achievements: string[] }>(item: T) => ({
+    ...item,
+    achievements: item.achievements.map((text, index): Achievement => ({
+      id: `achievement-${String(index + 1)}`,
+      text,
+      metrics: [],
+    })),
+  });
+
+  return {
+    ...profile,
+    contact: {
+      fullName: contact.fullName || draft.contact.fullName,
+      email: contact.email || draft.contact.email,
+      phone: contact.phone ?? draft.contact.phone,
+      location: contact.location ?? draft.contact.location,
+      links: [...new Set([...contact.links, ...draft.contact.links])],
+    },
+    experiences: append<Omit<Experience, 'id'>>(
+      profile.experiences,
+      draft.experiences.map(withAchievements),
+      'exp',
+      ({ title, company }) => `${title}|${company}`,
+    ),
+    projects: append<Omit<Project, 'id'>>(
+      profile.projects,
+      draft.projects.map(withAchievements),
+      'project',
+      ({ name }) => name,
+    ),
+    skills: append(
+      profile.skills,
+      draft.skills.map((name) => ({ name })),
+      'skill',
+      ({ name }) => name,
+    ),
+    education: append<Omit<MasterProfile['education'][number], 'id'>>(
+      profile.education,
+      draft.education,
+      'edu',
+      ({ degree, school }) => `${degree}|${school}`,
+    ),
+    languages: append<Omit<MasterProfile['languages'][number], 'id'>>(
+      profile.languages,
+      draft.languages,
+      'lang',
+      ({ name }) => name,
+    ),
+  };
+}
+
+/** Retire les éléments auxquels il manque un champ obligatoire. */
+export function completeOnly(profile: MasterProfile): MasterProfile {
+  const { experiences, projects, education } = masterProfileSchema.shape;
+  const complete = {
+    experiences: profile.experiences.filter((x) => experiences.unwrap().safeParse(x).success),
+    projects: profile.projects.filter((x) => projects.unwrap().safeParse(x).success),
+    education: profile.education.filter((x) => education.unwrap().safeParse(x).success),
+  };
+  return { ...profile, ...complete };
 }

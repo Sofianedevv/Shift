@@ -11,9 +11,11 @@ Un LLM qui adapte un CV peut ajouter une compétence demandée par l'offre, arro
 
 ### 1. Le CV maître est la seule source de faits sur le candidat
 
-Le CV maître est un document JSON validé par un schéma Zod, saisi ou confirmé par l'utilisateur. Chaque fait (expérience, réalisation, compétence, diplôme) a un identifiant stable. Chaque modification crée une nouvelle version ; une génération est liée à une version précise.
+Le CV maître est un document JSON validé par un schéma Zod, saisi par l'utilisateur ou importé de son CV à sa demande. Chaque fait (expérience, réalisation, compétence, diplôme) a un identifiant stable. Chaque modification crée une nouvelle version ; une génération est liée à une version précise.
 
 L'offre utilisée est elle aussi figée : sa copie est découpée en paragraphes numérotés (`offer.p-3`) et conservée avec la génération.
+
+Un CV en PDF peut remplir ce document. Le code en lit les coordonnées et les retire du texte, puis le modèle range le reste dans les champs. Toute valeur absente du texte du CV est retirée et signalée ; un mois absent n'est jamais deviné, l'année seule est gardée. Le résultat est enregistré aussitôt, sans relecture préalable, par choix de l'utilisateur ; un élément auquel il manque un champ obligatoire n'est pas enregistré et reste signalé dans le formulaire. Un nom ou une adresse de forme inhabituelle peut échapper au retrait et parvenir au modèle. Ce contrôle ne voit pas une valeur exacte rangée dans le mauvais champ.
 
 ### 2. Le modèle rédige, il ne remplit pas les champs factuels
 

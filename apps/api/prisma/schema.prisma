@@ -205,3 +205,20 @@ model IngestionRun {
 
   @@index([status, updatedAt])
 }
+
+/// Lecture d'un CV importé. Données personnelles : la ligne est effacée une heure après sa création.
+model ResumeImport {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  /// Texte du CV ; vidé dès que la lecture réussit.
+  text          String
+  status        RunStatus @default(PENDING)
+  token         String?   @db.Uuid
+  attempts      Int       @default(0)
+  failureReason String?
+  /// Conforme à `resumeDraftSchema` de @shift/shared.
+  draft         Json?
+  createdAt     DateTime  @default(now()) @db.Timestamptz
+  updatedAt     DateTime  @updatedAt @db.Timestamptz
+
+  @@index([status, updatedAt])
+}

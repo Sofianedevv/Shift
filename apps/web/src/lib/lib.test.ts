@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { letterText, stageOf } from './application';
 import { parseFilters, toQuery } from './filters';
 import { describeSync } from './labels';
-import { emptyProfile, nextId, renameSkills } from './profile-draft';
+import { completeOnly, emptyProfile, mergeResume, nextId, renameSkills } from './profile-draft';
 import { describeIssue, fieldErrors } from './validation';
 
 describe('parseFilters', () => {
@@ -108,4 +108,55 @@ it('décrit les erreurs par champ, en français', () => {
     'contact.email': 'Adresse e-mail invalide',
     'education.0.endDate': 'la fin précède le début',
   });
+});
+
+it('mergeResume complète le profil sans rien remplacer', () => {
+  const blank = emptyProfile('compte@exemple.fr');
+  const experience = {
+    title: 'Dev',
+    company: 'Acme',
+    location: null,
+    startDate: '2020-01',
+    endDate: null,
+    achievements: ['Mission'],
+    stack: [],
+  };
+  const draft = {
+    contact: {
+      fullName: 'Camille Martin',
+      email: 'cv@exemple.fr',
+      phone: null,
+      location: 'Lyon',
+      links: [],
+    },
+    experiences: [experience, { ...experience, startDate: '2022-01' }],
+    projects: [],
+    skills: ['React', 'Go'],
+    education: [],
+    languages: [],
+    notes: [],
+  };
+  const known = {
+    ...blank,
+    contact: { ...blank.contact, location: 'Paris' },
+    skills: [{ id: 'skill-1', name: 'react' }],
+  };
+
+  const merged = mergeResume(known, draft);
+  expect(merged.contact).toMatchObject({
+    fullName: 'Camille Martin',
+    email: 'compte@exemple.fr',
+    location: 'Paris',
+  });
+  expect(merged.skills).toEqual([
+    { id: 'skill-1', name: 'react' },
+    { id: 'skill-2', name: 'Go' },
+  ]);
+  expect(merged.experiences.map(({ id }) => id)).toEqual(['exp-1', 'exp-2']);
+  expect(masterProfileSchema.safeParse(merged).success).toBe(true);
+  const [first] = merged.experiences;
+  const broken = { ...merged, experiences: first ? [first, { ...first, startDate: '' }] : [] };
+  expect(completeOnly(broken).experiences).toEqual([first]);
+  // Un second import du même CV n'ajoute rien.
+  expect(mergeResume(merged, draft)).toEqual(merged);
 });

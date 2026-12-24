@@ -78,10 +78,16 @@ describe('masterProfileSchema', () => {
     expect(errorsOf({ ...validProfile(), skills: [{ id, name: 'Go' }] })).toContain('skills');
   });
 
-  it.each(['2022-12', '2023-13', '2024'])('refuse la date de fin %s', (endDate) => {
+  it.each(['2022-12', '2022', '2023-13', '23'])('refuse la date de fin %s', (endDate) => {
     const profile = validProfile();
     profile.experiences = profile.experiences.map((item) => ({ ...item, endDate }));
     expect(errorsOf(profile)).toContain('endDate');
+  });
+
+  it.each(['2023', '2024'])('accepte l’année seule %s comme fin', (endDate) => {
+    const profile = validProfile();
+    profile.experiences = profile.experiences.map((item) => ({ ...item, endDate }));
+    expect(errorsOf(profile)).toBe('');
   });
 
   it('refuse une métrique qui n’est pas un nombre', () => {

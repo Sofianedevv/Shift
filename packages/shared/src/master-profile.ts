@@ -6,18 +6,30 @@ const longText = z.string().trim().min(1).max(2_000);
 const httpUrl = z.url({ protocol: /^https?$/ });
 // Sans point : le point sépare les niveaux d'un identifiant de source (`exp-2.achievement-1`, ADR-003).
 const factId = z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'identifiant attendu : exp-1');
-const month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'date attendue : AAAA-MM');
+/** Année seule quand le mois n'est pas connu : il n'est jamais supposé. */
+const date = z.string().regex(/^\d{4}(-(0[1-9]|1[0-2]))?$/, 'date attendue : AAAA-MM, ou AAAA');
 
-const period = { startDate: month, endDate: month.nullable() };
+const period = { startDate: date, endDate: date.nullable() };
 
-function endsAfterStart(value: { startDate: string; endDate: string | null }): boolean {
-  return value.endDate === null || value.endDate >= value.startDate;
+function endsAfterStart({
+  startDate,
+  endDate,
+}: {
+  startDate: string | null;
+  endDate: string | null;
+}): boolean {
+  if (startDate === null || endDate === null) return true;
+  // « 2021 » et « 2021-03 » ne se comparent que par leur année.
+  const precision = Math.min(startDate.length, endDate.length);
+  return endDate.slice(0, precision) >= startDate.slice(0, precision);
 }
 const periodError = { path: ['endDate'], message: 'la fin précède le début' };
 
 function hasUniqueIds(facts: { id: string }[]): boolean {
   return new Set(facts.map((fact) => fact.id)).size === facts.length;
 }
+
+export const languageLevelSchema = z.enum(['A1', 'A2', 'B1', 'B2', 'C1', 'C2', 'NATIVE']);
 
 const achievements = z
   .array(
@@ -74,7 +86,14 @@ export const masterProfileSchema = z
     education: z
       .array(
         z
-          .strictObject({ id: factId, school: text, degree: text, ...period })
+          .strictObject({
+            id: factId,
+            school: text,
+            degree: text,
+            /** Nul si seule la date d'obtention est connue. */
+            startDate: date.nullable(),
+            endDate: date.nullable(),
+          })
           .refine(endsAfterStart, periodError),
       )
       .max(50),
@@ -83,7 +102,7 @@ export const masterProfileSchema = z
         z.strictObject({
           id: factId,
           name: text,
-          level: z.enum(['A1', 'A2', 'B1', 'B2', 'C1', 'C2', 'NATIVE']),
+          level: languageLevelSchema,
         }),
       )
       .max(50),

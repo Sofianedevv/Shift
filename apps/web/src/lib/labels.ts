@@ -1,4 +1,4 @@
-import type { JobDetail, JobFilter, SyncResult } from '@shift/shared';
+import type { JobDetail, JobFilter, MasterProfile, OfferLanguage, SyncResult } from '@shift/shared';
 
 export const STATUS_LABELS: Record<JobDetail['status'], string> = {
   NEW: 'À étudier',
@@ -30,6 +30,23 @@ export const CONTRACT_LABELS: Record<JobDetail['contractType'], string> = {
   INTERNSHIP: 'Stage',
   APPRENTICESHIP: 'Alternance',
   UNKNOWN: 'Non précisé',
+};
+
+export const LEVEL_LABELS: Record<MasterProfile['languages'][number]['level'], string> = {
+  A1: 'A1',
+  A2: 'A2',
+  B1: 'B1',
+  B2: 'B2',
+  C1: 'C1',
+  C2: 'C2',
+  NATIVE: 'Langue maternelle',
+};
+
+export const OFFER_LANGUAGE_LABELS: Record<OfferLanguage, string> = {
+  fr: 'Français',
+  en: 'Anglais',
+  de: 'Allemand',
+  es: 'Espagnol',
 };
 
 /** « Paris · CDI · Hybride », sans les champs inconnus. */
