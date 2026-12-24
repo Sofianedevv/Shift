@@ -1,6 +1,6 @@
 # ADR-002 : API synchrone et workers asynchrones
 
-- Statut : accepté ; mise en œuvre avec le premier traitement long
+- Statut : accepté ; mis en œuvre pour la collecte d'offres
 - Date : 2026-12-24
 
 ## Contexte
@@ -48,4 +48,6 @@ La base et Redis peuvent diverger dans deux cas. Une tâche planifiée du worker
 
 - Deux processus à déployer et à surveiller, plus Redis.
 - L'interface doit représenter les états du traitement : `pending`, `running`, `succeeded` et `failed`. Ils sont distincts de l'état du document produit, qui peut être `rejected` alors que le traitement a réussi (ADR-003).
-- Le point d'entrée du worker n'existe pas encore : il sera créé avec la première file, pour ne pas livrer un processus vide.
+- Le point d'entrée du worker est `apps/api/src/worker.ts`.
+- La collecte n'a pas de `heartbeat_at` : ses délais réseau la limitent à moins de 2 minutes, et un traitement `running` depuis 5 minutes est repris. Le premier traitement plus long devra ajouter ce renouvellement.
+- Le pré-filtre n'a pas d'état en base : une offre sans résultat pour un profil est « à faire ». Il n'appelle aucun service externe et peut être relancé sans effet.

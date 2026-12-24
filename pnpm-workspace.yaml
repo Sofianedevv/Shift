@@ -2,6 +2,13 @@ packages:
   - 'apps/*'
   - 'packages/*'
 
+allowBuilds:
+  # Télécharge le moteur de migration.
+  '@prisma/engines': true
+  # Contrôle de version de Node et accélération native facultative : inutiles.
+  prisma: false
+  msgpackr-extract: false
+
 catalog:
   '@types/node': ^22.20.8
   # typescript-eslint et eslint-config-next exigent TypeScript < 6.1.

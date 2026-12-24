@@ -1,0 +1,119 @@
+import { z } from 'zod';
+import { contractTypeSchema, remoteModeSchema } from './job-offer.js';
+
+const text = z.string().trim().min(1).max(300);
+const longText = z.string().trim().min(1).max(2_000);
+const httpUrl = z.url({ protocol: /^https?$/ });
+// Sans point : le point sépare les niveaux d'un identifiant de source (`exp-2.achievement-1`, ADR-003).
+const factId = z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'identifiant attendu : exp-1');
+const month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'date attendue : AAAA-MM');
+
+const period = { startDate: month, endDate: month.nullable() };
+
+function endsAfterStart(value: { startDate: string; endDate: string | null }): boolean {
+  return value.endDate === null || value.endDate >= value.startDate;
+}
+const periodError = { path: ['endDate'], message: 'la fin précède le début' };
+
+function hasUniqueIds(facts: { id: string }[]): boolean {
+  return new Set(facts.map((fact) => fact.id)).size === facts.length;
+}
+
+const achievements = z
+  .array(
+    z.strictObject({
+      id: factId,
+      text: longText,
+      metrics: z
+        .array(z.strictObject({ label: text, value: z.number(), unit: text.nullable() }))
+        .max(20),
+    }),
+  )
+  .max(50)
+  .refine(hasUniqueIds, 'identifiants de réalisation en double');
+
+const stack = z.array(text).max(100);
+
+export const masterProfileSchema = z
+  .strictObject({
+    contact: z.strictObject({
+      fullName: text,
+      email: z.email(),
+      phone: text.nullable(),
+      location: text.nullable(),
+      links: z.array(httpUrl).max(20),
+    }),
+    experiences: z
+      .array(
+        z
+          .strictObject({
+            id: factId,
+            company: text,
+            title: text,
+            location: text.nullable(),
+            ...period,
+            achievements,
+            stack,
+          })
+          .refine(endsAfterStart, periodError),
+      )
+      .max(100),
+    projects: z
+      .array(
+        z.strictObject({
+          id: factId,
+          name: text,
+          description: longText,
+          url: httpUrl.nullable(),
+          achievements,
+          stack,
+        }),
+      )
+      .max(100),
+    skills: z.array(z.strictObject({ id: factId, name: text })).max(200),
+    education: z
+      .array(
+        z
+          .strictObject({ id: factId, school: text, degree: text, ...period })
+          .refine(endsAfterStart, periodError),
+      )
+      .max(50),
+    languages: z
+      .array(
+        z.strictObject({
+          id: factId,
+          name: text,
+          level: z.enum(['A1', 'A2', 'B1', 'B2', 'C1', 'C2', 'NATIVE']),
+        }),
+      )
+      .max(50),
+    /** Critères du pré-filtre. Une liste vide n'écarte aucune offre. */
+    searchCriteria: z.strictObject({
+      contractTypes: z.array(contractTypeSchema.exclude(['UNKNOWN'])),
+      remoteModes: z.array(remoteModeSchema.exclude(['UNKNOWN'])),
+      locations: z.array(text).max(50),
+      excludedTitleKeywords: z.array(text).max(50),
+    }),
+  })
+  .refine(
+    (profile) =>
+      hasUniqueIds([
+        ...profile.experiences,
+        ...profile.projects,
+        ...profile.skills,
+        ...profile.education,
+        ...profile.languages,
+      ]),
+    'chaque fait doit avoir un identifiant unique dans tout le profil',
+  );
+
+export type MasterProfile = z.infer<typeof masterProfileSchema>;
+
+export const createProfileSchema = z.strictObject({
+  email: z.email().toLowerCase(),
+  profile: masterProfileSchema,
+});
+
+export type CreateProfile = z.infer<typeof createProfileSchema>;
+
+export type MasterProfileView = { userId: string; version: number; profile: MasterProfile };

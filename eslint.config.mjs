@@ -5,7 +5,13 @@ import { defineConfig, globalIgnores } from 'eslint/config';
 import tseslint from 'typescript-eslint';
 
 export default defineConfig([
-  globalIgnores(['**/dist/**', '**/.next/**', '**/next-env.d.ts']),
+  globalIgnores([
+    '**/dist/**',
+    '**/dist-worker/**',
+    '**/generated/**',
+    '**/.next/**',
+    '**/next-env.d.ts',
+  ]),
   js.configs.recommended,
   {
     files: ['apps/web/**/*.{ts,tsx}'],

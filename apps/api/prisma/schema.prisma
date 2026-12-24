@@ -1,0 +1,146 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum RemoteMode {
+  ONSITE
+  HYBRID
+  REMOTE
+  UNKNOWN
+}
+
+enum ContractType {
+  CDI
+  CDD
+  FREELANCE
+  INTERNSHIP
+  APPRENTICESHIP
+  UNKNOWN
+}
+
+enum RunStatus {
+  PENDING
+  RUNNING
+  SUCCEEDED
+  FAILED
+}
+
+enum DraftStatus {
+  NEW
+  PREPARING
+  READY_TO_SEND
+  SENT
+  ARCHIVED
+}
+
+model User {
+  id        String             @id @default(uuid(7)) @db.Uuid
+  email     String             @unique
+  createdAt DateTime           @default(now()) @db.Timestamptz
+  profiles  MasterProfile[]
+  drafts    ApplicationDraft[]
+}
+
+/// Une ligne est une version immuable : une modification du CV maître en ajoute une (ADR-003).
+model MasterProfile {
+  id        String             @id @default(uuid(7)) @db.Uuid
+  userId    String             @db.Uuid
+  version   Int
+  /// Conforme à `masterProfileSchema` de @shift/shared.
+  content   Json
+  createdAt DateTime           @default(now()) @db.Timestamptz
+  user      User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  matches   JobMatch[]
+  drafts    ApplicationDraft[]
+
+  @@unique([userId, version])
+}
+
+model JobOffer {
+  id             String                 @id @default(uuid(7)) @db.Uuid
+  source         String
+  externalId     String?
+  title          String
+  company        String?
+  location       String?
+  remoteMode     RemoteMode
+  contractType   ContractType
+  applyUrl       String?
+  applyEmail     String?
+  descriptionRaw String
+  stackTags      String[]
+  /// shortcut: dimension libre, donc sans index HNSW ; la fixer avec le choix du modèle d'embedding.
+  embedding      Unsupported("vector")?
+  dedupHash      String                 @unique
+  createdAt      DateTime               @default(now()) @db.Timestamptz
+  matches        JobMatch[]
+  drafts         ApplicationDraft[]
+
+  @@unique([source, externalId])
+}
+
+model JobMatch {
+  id              String        @id @default(uuid(7)) @db.Uuid
+  masterProfileId String        @db.Uuid
+  jobOfferId      String        @db.Uuid
+  /// Nul tant que la correspondance sémantique n'a pas été calculée.
+  score           Float?
+  prefilterPassed Boolean
+  justification   String
+  gaps            String[]
+  createdAt       DateTime      @default(now()) @db.Timestamptz
+  masterProfile   MasterProfile @relation(fields: [masterProfileId], references: [id], onDelete: Cascade)
+  jobOffer        JobOffer      @relation(fields: [jobOfferId], references: [id], onDelete: Cascade)
+
+  @@unique([masterProfileId, jobOfferId])
+  @@index([jobOfferId])
+}
+
+model ApplicationDraft {
+  id               String        @id @default(uuid(7)) @db.Uuid
+  userId           String        @db.Uuid
+  masterProfileId  String        @db.Uuid
+  jobOfferId       String        @db.Uuid
+  status           DraftStatus   @default(NEW)
+  tailoredResume   Json?
+  coverLetter      String?
+  pdfPath          String?
+  prefilledAnswers Json?
+  createdAt        DateTime      @default(now()) @db.Timestamptz
+  updatedAt        DateTime      @updatedAt @db.Timestamptz
+  // Restrict : une candidature ne disparaît jamais avec un profil ou une offre.
+  user             User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  masterProfile    MasterProfile @relation(fields: [masterProfileId], references: [id], onDelete: Restrict)
+  jobOffer         JobOffer      @relation(fields: [jobOfferId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, jobOfferId])
+  @@index([masterProfileId])
+  @@index([jobOfferId])
+}
+
+/// Suivi d'une collecte, lu par l'interface à la place de Redis (ADR-002).
+model IngestionRun {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  source         String
+  /// Page à importer ; nul pour une source configurée.
+  url            String?
+  status         RunStatus @default(PENDING)
+  /// Jeton de la prise en cours : seul son détenteur écrit le résultat.
+  token          String?   @db.Uuid
+  attempts       Int       @default(0)
+  failureReason  String?
+  createdCount   Int       @default(0)
+  duplicateCount Int       @default(0)
+  rejectedCount  Int       @default(0)
+  createdAt      DateTime  @default(now()) @db.Timestamptz
+  updatedAt      DateTime  @updatedAt @db.Timestamptz
+
+  @@index([status, updatedAt])
+}

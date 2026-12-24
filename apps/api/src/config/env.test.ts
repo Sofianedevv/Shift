@@ -1,13 +1,42 @@
 import { describe, expect, it } from 'vitest';
 import { parseEnv } from './env.js';
 
+const required = {
+  DATABASE_URL: 'postgresql://u:p@127.0.0.1:5434/shift',
+  REDIS_URL: 'redis://127.0.0.1:6380',
+};
+
 describe('parseEnv', () => {
-  it('applique le port par défaut et convertit les valeurs', () => {
-    expect(parseEnv({})).toEqual({ API_PORT: 3101 });
-    expect(parseEnv({ API_PORT: '4000' })).toEqual({ API_PORT: 4000 });
+  it('applique les valeurs par défaut et convertit les valeurs', () => {
+    expect(parseEnv(required)).toEqual({ ...required, API_PORT: 3101, JOB_SOURCES: [] });
+    expect(parseEnv({ ...required, API_PORT: '4000' }).API_PORT).toBe(4000);
   });
 
   it.each(['', 'abc', '70000'])('refuse le port "%s" en nommant la variable', (port) => {
-    expect(() => parseEnv({ API_PORT: port })).toThrow(/API_PORT/);
+    expect(() => parseEnv({ ...required, API_PORT: port })).toThrow(/API_PORT/);
+  });
+
+  it.each(['DATABASE_URL', 'REDIS_URL'])('exige %s', (name) => {
+    expect(() => parseEnv({ ...required, [name]: undefined })).toThrow(new RegExp(name));
+  });
+
+  it('complète une source RSS avec les chemins usuels', () => {
+    const sources = [
+      { name: 'flux', format: 'xml', url: 'https://exemple.fr/rss', fields: { company: 'author' } },
+    ];
+    expect(parseEnv({ ...required, JOB_SOURCES: JSON.stringify(sources) }).JOB_SOURCES).toEqual([
+      expect.objectContaining({
+        itemsPath: 'rss.channel.item',
+        fields: expect.objectContaining({ title: 'title', company: 'author' }) as unknown,
+      }),
+    ]);
+  });
+
+  it.each([
+    '{',
+    '[{"name":"api","format":"json","url":"https://exemple.fr"}]',
+    '[{"name":"manual-url","format":"xml","url":"https://exemple.fr"}]',
+  ])('refuse les sources %s', (sources) => {
+    expect(() => parseEnv({ ...required, JOB_SOURCES: sources })).toThrow(/JOB_SOURCES/);
   });
 });
