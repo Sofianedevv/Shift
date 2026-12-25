@@ -20,7 +20,8 @@ import { refresh } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { api, ApiError, apiFetch } from './api';
-import { requireUserId, storeUserId } from './session';
+import { requireUserId, storeTheme, storeUserId } from './session';
+import { type Theme, themeSchema } from './theme';
 
 export type ActionState = { error: string } | null;
 
@@ -61,6 +62,11 @@ export async function openProfile(email: string): Promise<ActionState | 'missing
   }
   refresh();
   return null;
+}
+
+export async function saveTheme(theme: Theme): Promise<void> {
+  await storeTheme(themeSchema.parse(theme));
+  refresh();
 }
 
 export async function createProfile(input: CreateProfile): Promise<ActionState> {

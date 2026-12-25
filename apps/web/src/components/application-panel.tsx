@@ -95,7 +95,7 @@ function DocumentTab({
       href={{ pathname: `/jobs/${job.id}`, query: document && { document } }}
       scroll={false}
       aria-current={current ? 'page' : undefined}
-      className="text-soft hover:text-ink aria-[current=page]:border-ink aria-[current=page]:text-ink -mb-px flex h-10 items-center border-b-2 border-transparent font-medium transition-colors"
+      className="text-soft hover:text-ink aria-[current=page]:border-accent aria-[current=page]:text-accent -mb-px flex h-10 items-center border-b-2 border-transparent font-medium transition-colors"
     >
       {label}
     </Link>
@@ -133,7 +133,11 @@ function Prepare({
     >
       {mode !== 'IMPORTED' && !job.asksForCoverLetter && (
         <label className="flex gap-2">
-          <input type="checkbox" name="coverLetter" className="accent-ink mt-0.5 size-4 shrink-0" />
+          <input
+            type="checkbox"
+            name="coverLetter"
+            className="accent-accent mt-0.5 size-4 shrink-0"
+          />
           Rédiger aussi une lettre, que l’offre ne demande pas
         </label>
       )}

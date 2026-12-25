@@ -296,6 +296,9 @@ test('affiche chaque page sans débordement ni erreur, en grand et en petit', as
     for (const name of ['jobs', 'queue', 'profile']) {
       await page.goto(`/${name}`, { waitUntil: 'networkidle' });
       await capture(`${name}-${size}`);
+      await page.emulateMedia({ colorScheme: 'dark' });
+      await capture(`${name}-${size}-dark`);
+      await page.emulateMedia({ colorScheme: 'light' });
     }
   }
   await page.goto('/jobs');

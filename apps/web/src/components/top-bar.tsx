@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Icon } from './ui/icon';
+import { LogoMark } from './ui/logo';
 
 /** Barre de la vue : son titre, ou un lien de retour quand la page porte elle-même son `<h1>`. */
 export function TopBar({
@@ -16,6 +17,7 @@ export function TopBar({
 }) {
   return (
     <header className="border-line bg-page sticky top-0 z-10 flex shrink-0 flex-wrap items-center gap-x-3 border-b pr-4 pl-13 lg:px-6">
+      <LogoMark className="lg:hidden" />
       {back ? (
         <Link
           href={back}
