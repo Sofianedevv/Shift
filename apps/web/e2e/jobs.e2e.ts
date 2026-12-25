@@ -72,6 +72,20 @@ test('repart du haut de la liste à chaque filtre', async ({ page, request }) =>
   expect(await scrolled()).toBe(0);
 });
 
+test('change d’étape juste après une sélection, même si la page tarde', async ({
+  page,
+  request,
+}) => {
+  await openFeed(page, request);
+  await page.route(/_rsc=/, async (route) => {
+    await new Promise((done) => setTimeout(done, 1_000));
+    await route.continue();
+  });
+  await row(page, MIDDLE).click();
+  await openStage(page, 'Écartées');
+  await expect(page).toHaveURL(/status=DISCARDED$/);
+});
+
 test('garde, passe et annule sans quitter la liste', async ({ page, request }) => {
   await openFeed(page, request);
   const panel = detail(page);

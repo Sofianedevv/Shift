@@ -84,12 +84,18 @@ export function OfferBoard({
   // Safari limite les écritures dans l'historique : la flèche tenue enfoncée n'en fait qu'une.
   useEffect(() => {
     if (!isWide || cursor === null) return;
-    const timer = setTimeout(() => {
-      window.history.replaceState(null, '', addressOf(cursor));
-    }, 300);
-    return () => {
+    const stop = () => {
       clearTimeout(timer);
+      document.removeEventListener('click', write, true);
     };
+    const write = () => {
+      stop();
+      window.history.replaceState(null, '', addressOf(cursor));
+    };
+    const timer = setTimeout(write, 300);
+    // Écrite pendant un changement de page, l'adresse l'annulerait : un clic l'écrit avant de partir.
+    document.addEventListener('click', write, true);
+    return stop;
   }, [cursor, isWide]);
 
   const selectedId = selected?.id;
