@@ -23,6 +23,19 @@ export function emptyProfile(email: string): MasterProfile {
   };
 }
 
+/** Ce qui manque à une recherche, en phrases affichables ; le télétravail seul dispense de ville. */
+export function searchGaps({
+  contractTypes,
+  locations,
+  remoteModes,
+}: MasterProfile['searchCriteria']): string[] {
+  const remoteOnly = remoteModes.length === 1 && remoteModes[0] === 'REMOTE';
+  return [
+    ...(contractTypes.length === 0 ? ['Choisissez au moins un contrat.'] : []),
+    ...(locations.length === 0 && !remoteOnly ? ['Indiquez au moins une ville.'] : []),
+  ];
+}
+
 /** Premier identifiant libre : `exp-1`, `exp-2`… */
 export function nextId(prefix: string, taken: { id: string }[]): string {
   const ids = new Set(taken.map(({ id }) => id));

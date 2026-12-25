@@ -1,6 +1,6 @@
 import { byMostRecent, formatPeriod, type MasterProfile } from '@shift/shared';
 import type { ReactNode } from 'react';
-import { CONTRACT_LABELS, LEVEL_LABELS, OFFER_LANGUAGE_LABELS, REMOTE_LABELS } from '../lib/labels';
+import { LEVEL_LABELS, OFFER_LANGUAGE_LABELS } from '../lib/labels';
 import type { Achievement } from '../lib/profile-draft';
 
 /** Fiche de lecture du CV maître enregistré. */
@@ -8,10 +8,12 @@ export function ProfileSummary({
   profile,
   actions,
   aside,
+  search,
 }: {
   profile: MasterProfile;
   actions: ReactNode;
   aside: ReactNode;
+  search: ReactNode;
 }) {
   const { contact, searchCriteria } = profile;
   return (
@@ -32,6 +34,8 @@ export function ProfileSummary({
         </div>
         {actions}
       </header>
+
+      {search}
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="grid gap-6">
@@ -100,22 +104,13 @@ export function ProfileSummary({
               ))}
             </dl>
           </Block>
-          <Block title="Critères de recherche">
+          <Block title="Autres critères">
             <dl className="grid gap-3 text-sm">
               <Criterion
                 label="Intitulés visés"
                 items={searchCriteria.targetTitles}
                 none="Ceux des expériences"
               />
-              <Criterion
-                label="Contrats"
-                items={searchCriteria.contractTypes.map((type) => CONTRACT_LABELS[type])}
-              />
-              <Criterion
-                label="Lieu de travail"
-                items={searchCriteria.remoteModes.map((mode) => REMOTE_LABELS[mode])}
-              />
-              <Criterion label="Lieux acceptés" items={searchCriteria.locations} />
               <Criterion
                 label="Langue de l’offre"
                 items={searchCriteria.languages.map((code) => OFFER_LANGUAGE_LABELS[code])}

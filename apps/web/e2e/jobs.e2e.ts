@@ -189,3 +189,34 @@ test('ouvre l’offre au clic, puis revient à une pile à jour', async ({ page,
   await page.goBack();
   await expect(card(page)).toHaveText(MIDDLE);
 });
+
+test('choisit contrats et villes dans le profil, ce qui filtre les offres', async ({
+  page,
+  request,
+}) => {
+  await openFeed(page, request);
+  await page.getByRole('link', { name: 'CV maître' }).click();
+  const search = page.getByRole('form', { name: 'Votre recherche' });
+  await expect(search.getByLabel('CDI')).toBeChecked();
+
+  await search.getByRole('button', { name: 'Retirer Lyon' }).click();
+  await search.getByRole('button', { name: 'Enregistrer ma recherche' }).click();
+  await expect(search.getByRole('alert')).toHaveText('Indiquez au moins une ville.');
+
+  await search.getByLabel('Stage').check();
+  await search.getByLabel('Alternance').check();
+  await search.getByLabel('Villes où travailler').fill('Marseille');
+  await search.getByRole('button', { name: 'Enregistrer ma recherche' }).click();
+  await expect(search.getByRole('button', { name: 'Enregistrer ma recherche' })).toBeDisabled();
+  await page.reload();
+  for (const label of ['CDI', 'Stage', 'Alternance']) {
+    await expect(search.getByLabel(label)).toBeChecked();
+  }
+  await expect(search.getByRole('list', { name: 'Villes choisies' })).toContainText('Marseille');
+
+  // Les trois offres sont à Lyon.
+  await expect(async () => {
+    await page.goto('/jobs/list?status=DISCARDED');
+    await expect(titles(page)).toHaveCount(3, { timeout: 500 });
+  }).toPass();
+});

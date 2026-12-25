@@ -3,7 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { letterText, stageOf } from './application';
 import { parseFilters, toQuery } from './filters';
 import { describeSync } from './labels';
-import { completeOnly, emptyProfile, mergeResume, nextId, renameSkills } from './profile-draft';
+import {
+  completeOnly,
+  emptyProfile,
+  mergeResume,
+  nextId,
+  renameSkills,
+  searchGaps,
+} from './profile-draft';
 import { describeIssue, fieldErrors } from './validation';
 
 describe('parseFilters', () => {
@@ -161,4 +168,15 @@ it('mergeResume complète le profil sans rien remplacer', () => {
   expect(completeOnly(broken).experiences).toEqual([first]);
   // Un second import du même CV n'ajoute rien.
   expect(mergeResume(merged, draft)).toEqual(merged);
+});
+
+it('exige un contrat et une ville, sauf en télétravail seul', () => {
+  const { searchCriteria } = emptyProfile('a@b.fr');
+  expect(searchGaps(searchCriteria)).toHaveLength(2);
+  const complete = { ...searchCriteria, contractTypes: ['CDI' as const], locations: ['Lyon'] };
+  expect(searchGaps(complete)).toEqual([]);
+  expect(searchGaps({ ...complete, locations: [], remoteModes: ['REMOTE'] })).toEqual([]);
+  expect(
+    searchGaps({ ...complete, locations: [], remoteModes: ['REMOTE', 'HYBRID'] }),
+  ).toHaveLength(1);
 });
