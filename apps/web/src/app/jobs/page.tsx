@@ -50,7 +50,7 @@ export default async function JobsPage({ searchParams }: PageProps<'/jobs'>) {
       </div>
       {(importing || feed.pendingCount > 0) && <AutoRefresh />}
       {run && <ImportStatus run={run} />}
-      <JobFilters filter={filter} tags={feed.tags} filtered={filtered} />
+      <JobFilters filter={filter} tags={feed.tags} places={feed.places} filtered={filtered} />
       {feed.items.length > 0 ? (
         <>
           <ul className="panel divide-line mt-6 divide-y overflow-hidden">
@@ -73,7 +73,7 @@ function EmptyFeed({ filtered }: { filtered: boolean }) {
   if (filtered) {
     return (
       <Notice title="Aucune offre ne correspond à ces filtres">
-        <p>Une offre sans score est masquée dès qu’un score minimum est fixé.</p>
+        <p>Baissez le score minimum ou retirez un critère pour élargir la liste.</p>
         <Link href="/jobs" className="button mt-4">
           Effacer les filtres
         </Link>

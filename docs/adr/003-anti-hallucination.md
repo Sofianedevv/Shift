@@ -60,6 +60,8 @@ L'écran de relecture affiche chaque phrase à côté des faits cités. Les phra
 - Chaque contenu est une **révision immuable**. Toute modification en crée une nouvelle et annule la validation précédente.
 - Une phrase modifiée à la main est marquée comme telle : l'utilisateur en devient l'auteur. Les contrôles s'exécutent encore dessus, mais affichent des avertissements au lieu de bloquer. Corriger toutes les phrases en cause fait donc sortir un document de `rejected`.
 - La liste **« Prêt à envoyer »** contient les révisions validées par l'utilisateur dont le PDF a été produit (ADR-004). Ce n'est pas une file BullMQ.
+- **CV importé optimisé** : le modèle ne rend que des textes de remplacement pour des zones que le code a repérées (titre, accroche, réalisations). Nom, coordonnées, employeurs, intitulés de poste occupés, dates et diplômes ne sont pas des zones. Chaque réécriture passe les contrôles ci-dessus ; le texte d'origine de la zone compte aussi comme source. Une réalisation ne cite qu'elle-même et son expérience ou projet. Le titre doit citer des technologies communes à l'offre et au profil. Les compétences sont réordonnées par le code, sans modèle. Une réécriture encore refusée après trois générations est abandonnée : l'original reste, et l'écran le signale. Le document est rejeté si aucune réécriture ne passe ou si la lettre est refusée.
+- L'utilisateur peut aussi envoyer le CV qu'il a importé, tel quel. Cette révision n'a ni texte généré ni verdict : la choisir vaut validation. Elle garde son fichier, même si le CV du profil est remplacé ensuite.
 - L'envoi exige une action explicite, et il est refusé si le PDF ne correspond pas à la révision validée.
 
 ## Ce que ce contrôle ne détecte pas
@@ -75,7 +77,17 @@ La relecture de l'étape 5 couvre ces cas. Un jeu d'exemples piégés, exécuté
 
 ## Score de correspondance
 
-L'explication du score vient aussi d'un LLM. Les compétences citées comme acquises doivent figurer dans le CV maître, celles qui manquent dans l'offre, et chaque nom ou nombre de l'explication dans l'un des deux. Après deux relances infructueuses, le score est refusé. Ce contrôle ne voit pas une technologie de l'offre attribuée au candidat dans l'explication.
+Le score ne vient pas d'un LLM : du code le calcule pour toutes les offres, et chaque critère affiche son motif. Les compétences acquises viennent du CV maître, celles qui manquent d'une liste de technologies cherchée dans le texte de l'offre ; une technologie absente de cette liste n'est donc pas signalée comme manquante.
+
+| Critère     | Points | Calcul                                                                                      |
+| ----------- | ------ | ------------------------------------------------------------------------------------------- |
+| Compétences | 45     | Part des technologies citées que le CV couvre (70 %), similarité des embeddings (30 %)      |
+| Rôle        | 20     | Mots des intitulés visés, ou à défaut des postes occupés, que reprend l'intitulé de l'offre |
+| Expérience  | 15     | Années demandées par le texte, ou niveau de l'intitulé, face aux années du CV               |
+| Lieu        | 10     | Mode de travail (5) et lieu (5)                                                             |
+| Contrat     | 10     | Contrat recherché ; 0 si la langue ou un mot exclu de l'intitulé élimine l'offre            |
+
+Sans embedding, la part des technologies compte seule. Une offre qui ne cite aucune technologie n'obtient qu'environ un cinquième de cette part : la similarité seule rapprocherait un CV de toute offre écrite dans la même langue.
 
 ## Fournisseur
 

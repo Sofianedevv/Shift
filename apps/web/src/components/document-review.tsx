@@ -49,6 +49,53 @@ function Section({ title, meta, children }: { title: string; meta?: string; chil
   );
 }
 
+const ZONE_TITLES = {
+  headline: 'Titre',
+  summary: 'Accroche',
+  achievement: 'Réalisations',
+  skills: 'Compétences, celles de l’offre d’abord',
+};
+
+/** Réécritures du CV importé : le nouveau texte, puis l'ancien et les faits cités dans la marge. */
+export function EditsReview({
+  edits,
+  revision,
+}: {
+  edits: NonNullable<NonNullable<Revision['content']>['edits']>;
+  revision: Revision;
+}) {
+  return (['headline', 'summary', 'achievement', 'skills'] as const).map((kind) => {
+    const group = edits.filter((edit) => edit.kind === kind);
+    if (group.length === 0) return null;
+    return (
+      <Section key={kind} title={ZONE_TITLES[kind]}>
+        {group.map(({ zoneId, text, before, sourceIds }) => (
+          <div
+            key={zoneId}
+            className="grid gap-x-6 gap-y-2 py-3 sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]"
+          >
+            <p>{text}</p>
+            <div className="border-accent text-soft grid content-start gap-2 border-l pl-3 text-[13px] leading-5">
+              <p>
+                <span className="text-muted">Avant : </span>
+                {before}
+              </p>
+              {sourceIds
+                .filter((id) => id !== zoneId)
+                .map((id) => (
+                  <p key={id}>
+                    <span className="text-muted">Source : </span>
+                    {revision.sources[id]}
+                  </p>
+                ))}
+            </div>
+          </div>
+        ))}
+      </Section>
+    );
+  });
+}
+
 export function ResumeReview({ resume, revision }: { resume: TailoredResume; revision: Revision }) {
   const entries = [
     ...resume.experiences.map(({ experienceId, bullets }) => ({ id: experienceId, bullets })),

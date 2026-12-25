@@ -2,6 +2,7 @@
 
 import {
   applicationViewSchema,
+  type CreateApplication,
   type CreateProfile,
   importedOfferSchema,
   ingestionRunViewSchema,
@@ -13,11 +14,12 @@ import {
   type ResumeImportView,
   type SyncResult,
   syncResultSchema,
+  type TriageDecision,
 } from '@shift/shared';
 import { refresh } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
-import { api, ApiError, type apiFetch } from './api';
+import { api, ApiError, apiFetch } from './api';
 import { requireUserId, storeUserId } from './session';
 
 export type ActionState = { error: string } | null;
@@ -96,14 +98,45 @@ export async function syncOffers(): Promise<ActionState | SyncResult> {
   }
 }
 
+/** Garde ou passe une offre ; `null` annule. */
+export async function triageOffer(
+  jobOfferId: string,
+  decision: TriageDecision | null,
+): Promise<ActionState> {
+  const userId = await requireUserId();
+  const id = z.uuid().parse(jobOfferId);
+  return attempt(async () => {
+    await apiFetch(`/jobs/${id}/triage`, { method: 'PUT', body: { userId, decision } });
+    refresh();
+  });
+}
+
+/** Le PDF choisi dans le formulaire, ou le motif de son refus. */
+function resumeFile(form: FormData): File | string {
+  const file = form.get('resume');
+  if (!(file instanceof File) || file.type !== 'application/pdf') {
+    return 'Choisissez un fichier PDF.';
+  }
+  return file.size > RESUME_MAX_BYTES ? 'Ce fichier dépasse 5 Mo.' : file;
+}
+
+/** Conserve le CV sur le profil, à la place du précédent. */
+export async function keepResume(form: FormData): Promise<ActionState> {
+  const userId = await requireUserId();
+  const file = resumeFile(form);
+  if (typeof file === 'string') return { error: file };
+  return attempt(async () => {
+    const query = new URLSearchParams({ fileName: file.name });
+    await apiFetch(`/profiles/${userId}/resume?${query.toString()}`, { method: 'PUT', body: file });
+    refresh();
+  });
+}
+
 export async function startResumeImport(
   form: FormData,
 ): Promise<NonNullable<ActionState> | ResumeImportView> {
-  const file = form.get('resume');
-  if (!(file instanceof File) || file.type !== 'application/pdf') {
-    return { error: 'Choisissez un fichier PDF.' };
-  }
-  if (file.size > RESUME_MAX_BYTES) return { error: 'Ce fichier dépasse 5 Mo.' };
+  const file = resumeFile(form);
+  if (typeof file === 'string') return { error: file };
   return resumeImport('/profiles/resume-imports', { method: 'POST', body: file });
 }
 
@@ -136,6 +169,7 @@ export async function importFromText(offer: OfferContent): Promise<ActionState> 
 
 export async function prepareApplication(
   jobOfferId: string,
+  resume: CreateApplication['resume'],
   _: ActionState,
   form: FormData,
 ): Promise<ActionState> {
@@ -143,7 +177,12 @@ export async function prepareApplication(
   return attempt(async () => {
     await api('/applications', applicationViewSchema, {
       method: 'POST',
-      body: { userId, jobOfferId, forceCoverLetter: form.get('coverLetter') === 'on' },
+      body: {
+        userId,
+        jobOfferId,
+        resume,
+        forceCoverLetter: form.get('coverLetter') === 'on',
+      },
     });
     refresh();
   });

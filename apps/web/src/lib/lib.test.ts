@@ -43,6 +43,7 @@ describe('stageOf', () => {
     status: 'PENDING',
     failureReason: null,
     verdict: null,
+    resumeMode: 'OPTIMIZED',
     content: null,
     issues: [],
     sources: {},
@@ -65,6 +66,7 @@ describe('stageOf', () => {
       { ...accepted, pdf: { ...pdf, status: 'FAILED', failureReason: '3 pages.' } },
       { kind: 'failed', reason: '3 pages.' },
     ],
+    ['CV importé', { ...revision, status: 'SUCCEEDED', resumeMode: 'IMPORTED' }, { kind: 'ready' }],
     ['prêt', { ...accepted, pdf: { ...pdf, status: 'SUCCEEDED' } }, { kind: 'ready' }],
   ] as const)('%s', (_, value, expected) => {
     expect(stageOf({ ...value, issues: [] })).toEqual(expected);

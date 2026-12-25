@@ -32,8 +32,10 @@ export function ProfileGate({ view }: { view: MasterProfileView | null }) {
     });
   }
 
-  if (view) return <ProfileEditor initial={view.profile} version={view.version} />;
-  if (missing) return <ProfileEditor initial={emptyProfile(email)} accountEmail={email} />;
+  if (view)
+    return <ProfileEditor initial={view.profile} version={view.version} resume={view.resume} />;
+  if (missing)
+    return <ProfileEditor initial={emptyProfile(email)} resume={null} accountEmail={email} />;
   return (
     <form noValidate onSubmit={submit} className="panel mt-8 grid max-w-xl gap-4 p-6">
       <TextField

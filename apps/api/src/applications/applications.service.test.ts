@@ -5,7 +5,12 @@ import type { PrismaService } from '../database/prisma.service.js';
 import type { JobQueues } from '../queues/job-queues.service.js';
 import { ApplicationsService } from './applications.service.js';
 
-const accepted = { id: 'rev-2', verdict: 'ACCEPTED', pdf: { status: 'SUCCEEDED' } };
+const accepted = {
+  id: 'rev-2',
+  verdict: 'ACCEPTED',
+  pdf: { status: 'SUCCEEDED' },
+  resumeMode: 'TAILORED',
+};
 
 /** `status` est celui de la candidature en base ; une exception annule la transaction. */
 function serviceWith(status: string, latest: object) {
@@ -40,6 +45,13 @@ it('valide puis envoie la dernière révision vérifiée', async () => {
   const { service, draft } = serviceWith('PREPARING', accepted);
   await service.update('id', { status: 'READY_TO_SEND', revisionId: 'rev-2' });
   expect(draft.status).toBe('READY_TO_SEND');
+  await service.update('id', { status: 'SENT', revisionId: 'rev-2' });
+  expect(draft.status).toBe('SENT');
+});
+
+it('envoie le CV importé, sans verdict ni PDF produit', async () => {
+  const imported = { id: 'rev-2', verdict: null, pdf: null, resumeMode: 'IMPORTED' };
+  const { service, draft } = serviceWith('READY_TO_SEND', imported);
   await service.update('id', { status: 'SENT', revisionId: 'rev-2' });
   expect(draft.status).toBe('SENT');
 });

@@ -1,4 +1,12 @@
-import type { JobDetail, JobFilter, MasterProfile, OfferLanguage, SyncResult } from '@shift/shared';
+import type {
+  JobDetail,
+  JobFilter,
+  MasterProfile,
+  MatchBreakdown,
+  MatchLabel,
+  OfferLanguage,
+  SyncResult,
+} from '@shift/shared';
 
 export const STATUS_LABELS: Record<JobDetail['status'], string> = {
   NEW: 'À étudier',
@@ -10,10 +18,27 @@ export const STATUS_LABELS: Record<JobDetail['status'], string> = {
 
 export const STATUS_FILTER_LABELS: Record<NonNullable<JobFilter['status']>, string> = {
   NEW: STATUS_LABELS.NEW,
+  KEPT: 'Gardées',
   PREPARING: STATUS_LABELS.PREPARING,
   READY_TO_SEND: STATUS_LABELS.READY_TO_SEND,
   SENT: STATUS_LABELS.SENT,
+  PASSED: 'Passées',
   DISCARDED: 'Écartées par vos critères',
+};
+
+export const MATCH_LABELS: Record<MatchLabel, string> = {
+  EXCELLENT: 'Excellente',
+  GOOD: 'Bonne',
+  PARTIAL: 'Partielle',
+  LOW: 'Faible',
+};
+
+export const CRITERION_LABELS: Record<keyof MatchBreakdown['breakdown'], string> = {
+  skills: 'Compétences',
+  role: 'Rôle',
+  experience: 'Expérience',
+  location: 'Lieu',
+  contract: 'Contrat',
 };
 
 export const REMOTE_LABELS: Record<JobDetail['remoteMode'], string> = {

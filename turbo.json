@@ -12,6 +12,7 @@
     },
     "typecheck": { "dependsOn": ["^build", "db:generate"] },
     "test": { "dependsOn": ["^build", "db:generate"] },
+    "test:e2e": { "dependsOn": ["build", "@shift/api#build"], "cache": false },
     "db:generate": {
       "inputs": ["prisma/**", "prisma.config.ts", "package.json"],
       "outputs": ["src/generated/**"]

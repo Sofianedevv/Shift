@@ -12,12 +12,35 @@ export class ResumeImportService {
     private readonly queues: JobQueues,
   ) {}
 
-  /** Le fichier n'est pas conservé, seulement son texte. */
+  /** Seul le texte sert à la lecture ; `keep` conserve le fichier. */
   async start(file: Uint8Array): Promise<ResumeImportView> {
     const text = await readResumePdf(file);
     const { id, status } = await this.prisma.resumeImport.create({ data: { text } });
     await this.queues.requestResumeExtraction(id);
     return { id, status, failureReason: null, draft: null };
+  }
+
+  /** Remplace le CV importé. L'ancien fichier reste si une candidature l'utilise. */
+  async keep(userId: string, fileName: string, file: Uint8Array): Promise<void> {
+    await readResumePdf(file);
+    await this.prisma.$transaction(async (tx) => {
+      const { id } = await tx.resumeFile.create({
+        data: { userId, fileName, content: new Uint8Array(file) },
+        select: { id: true },
+      });
+      await tx.resumeFile.deleteMany({
+        where: { userId, id: { not: id }, revisions: { none: {} } },
+      });
+    });
+  }
+
+  async file(userId: string): Promise<{ fileName: string; content: Uint8Array }> {
+    const file = await this.prisma.resumeFile.findFirst({
+      where: { userId },
+      orderBy: { createdAt: 'desc' },
+    });
+    if (!file) throw new NotFoundException('Aucun CV importé.');
+    return file;
   }
 
   async get(id: string): Promise<ResumeImportView> {

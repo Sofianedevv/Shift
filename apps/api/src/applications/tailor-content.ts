@@ -1,15 +1,14 @@
 import {
-  type ApplicationContent,
-  applicationContentSchema,
   type ContentIssue,
   coverLetterSchema,
   type MasterProfile,
+  tailoredResumeSchema,
 } from '@shift/shared';
 import { z } from 'zod';
 import { generateChecked } from '../ai/generate-checked.js';
 import type { LlmProvider } from '../ai/llm.provider.js';
 import { buildFacts } from '../facts/facts.js';
-import { checkContent } from './check-content.js';
+import { checkContent, type TailoredContent } from './check-content.js';
 import type { OfferSnapshot } from './offer-snapshot.js';
 
 /** À changer avec les consignes : chaque révision enregistre la version utilisée. */
@@ -30,7 +29,7 @@ l'expérience (exp-1) exige de citer aussi ce fait, en plus de la réalisation (
 - resume.skillIds : identifiants des compétences utiles, les plus demandées d'abord.
 Le CV doit tenir sur deux pages.`;
 
-const LETTER_INSTRUCTIONS = `
+export const LETTER_INSTRUCTIONS = `
 - coverLetter : trois à cinq paragraphes de phrases courtes. Type de chaque phrase :
   « claim » parle du candidat et cite « facts » ; « offer » parle de l'offre, cite ses paragraphes et
   n'emploie jamais la première personne ; « connective » est une formule de la liste imposée.`;
@@ -40,13 +39,14 @@ export function tailorContent(
   profile: MasterProfile,
   offer: OfferSnapshot,
   withCoverLetter: boolean,
-): Promise<{ output: ApplicationContent; issues: ContentIssue[] }> {
+): Promise<{ output: TailoredContent; issues: ContentIssue[] }> {
   const facts = [...buildFacts(profile)].map(([id, text]) => ({ id, text }));
-  return generateChecked<ApplicationContent>(
+  return generateChecked<TailoredContent>(
     llm,
     {
       name: 'application_content',
-      schema: applicationContentSchema.extend({
+      schema: z.strictObject({
+        resume: tailoredResumeSchema,
         coverLetter: withCoverLetter ? coverLetterSchema : z.null(),
       }),
       instructions: withCoverLetter

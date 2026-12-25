@@ -34,13 +34,21 @@ export class ApplicationsService {
 
   /** Ajoute une révision à la candidature de cette offre, créée au besoin. */
   async create(request: CreateApplication): Promise<ApplicationView> {
-    const { userId, jobOfferId, forceCoverLetter } = request;
-    const [profile, offer] = await Promise.all([
+    const { userId, jobOfferId, resume, forceCoverLetter } = request;
+    const [profile, offer, resumeFile] = await Promise.all([
       this.prisma.masterProfile.findFirst({ where: { userId }, orderBy: { version: 'desc' } }),
       this.prisma.jobOffer.findUnique({ where: { id: jobOfferId } }),
+      resume !== 'TAILORED'
+        ? this.prisma.resumeFile.findFirst({
+            where: { userId },
+            orderBy: { createdAt: 'desc' },
+            select: { id: true },
+          })
+        : null,
     ]);
     if (!profile) throw new NotFoundException('Profil introuvable.');
     if (!offer) throw new NotFoundException('Offre introuvable.');
+    if (resume !== 'TAILORED' && !resumeFile) throw new NotFoundException('Aucun CV importé.');
     const { passed, justification } = prefilter(masterProfileSchema.parse(profile.content), offer);
     if (!passed) throw new UnprocessableEntityException(justification);
     const offerSnapshot = snapshotOffer(offer);
@@ -57,18 +65,26 @@ export class ApplicationsService {
         where: { draftId: draft.id, status: { in: ['PENDING', 'RUNNING'] } },
       });
       if (active > 0) throw new ConflictException('Une génération est déjà en cours.');
-      // Une nouvelle révision annule la validation de la précédente (ADR-003).
-      await tx.applicationDraft.update({ where: { id: draft.id }, data: { status: 'PREPARING' } });
+      // Une nouvelle révision annule la validation de la précédente. Choisir son propre CV vaut
+      // validation : aucun texte généré n'est à relire (ADR-003).
+      await tx.applicationDraft.update({
+        where: { id: draft.id },
+        data: { status: resume === 'IMPORTED' ? 'READY_TO_SEND' : 'PREPARING' },
+      });
       return tx.applicationRevision.create({
         data: {
           draftId: draft.id,
           masterProfileId: profile.id,
           offerSnapshot,
-          withCoverLetter: forceCoverLetter || asksForCoverLetter(offerSnapshot),
+          resumeMode: resume,
+          resumeFileId: resumeFile?.id ?? null,
+          ...(resume === 'IMPORTED'
+            ? { status: 'SUCCEEDED', withCoverLetter: false }
+            : { withCoverLetter: forceCoverLetter || asksForCoverLetter(offerSnapshot) }),
         },
       });
     });
-    await this.queues.requestGeneration(revision.id);
+    if (resume !== 'IMPORTED') await this.queues.requestGeneration(revision.id);
     return this.get(revision.draftId);
   }
 
@@ -77,10 +93,15 @@ export class ApplicationsService {
     const revision = await this.prisma.applicationRevision.findFirst({
       where: { draftId: id },
       orderBy: { createdAt: 'desc' },
-      include: { draft: true, pdf: true, masterProfile: true },
+      include: {
+        draft: true,
+        pdf: true,
+        masterProfile: true,
+        resumeFile: { select: { fileName: true } },
+      },
     });
     if (!revision) throw new NotFoundException('Candidature introuvable.');
-    const { draft, pdf } = revision;
+    const { draft, pdf, resumeFile } = revision;
     const content = applicationContentSchema.nullable().parse(revision.content);
     return {
       id: draft.id,
@@ -91,6 +112,7 @@ export class ApplicationsService {
         status: revision.status,
         failureReason: revision.failureReason,
         verdict: revision.verdict,
+        resumeMode: revision.resumeMode,
         content,
         issues: contentIssuesSchema.parse(revision.issues),
         ...reviewContext(
@@ -98,12 +120,20 @@ export class ApplicationsService {
           masterProfileSchema.parse(revision.masterProfile.content),
           offerSnapshotSchema.parse(revision.offerSnapshot),
         ),
-        pdf: pdf && {
-          status: pdf.status,
-          failureReason: pdf.failureReason,
-          fileName: pdf.fileName,
-          pageCount: pdf.pageCount,
-        },
+        pdf:
+          revision.resumeMode === 'IMPORTED' && resumeFile
+            ? {
+                status: 'SUCCEEDED',
+                failureReason: null,
+                fileName: resumeFile.fileName,
+                pageCount: null,
+              }
+            : pdf && {
+                status: pdf.status,
+                failureReason: pdf.failureReason,
+                fileName: pdf.fileName,
+                pageCount: pdf.pageCount,
+              },
       },
     };
   }
@@ -118,22 +148,28 @@ export class ApplicationsService {
         revisions: {
           orderBy: { createdAt: 'desc' },
           take: 1,
-          include: { masterProfile: true, pdf: true },
+          include: {
+            masterProfile: true,
+            pdf: true,
+            resumeFile: { select: { fileName: true } },
+          },
         },
       },
     });
     return drafts.flatMap(({ id, status, jobOffer, revisions: [revision] }) => {
       if (!revision || (status !== 'READY_TO_SEND' && status !== 'SENT')) return [];
-      const { pdf } = revision;
+      const { pdf, resumeFile } = revision;
+      const fileName = revision.resumeMode === 'IMPORTED' ? resumeFile?.fileName : pdf?.fileName;
       const { title, company, applyUrl, applyEmail } = jobOffer;
       return {
         id,
         status,
         revisionId: revision.id,
         offer: { id: jobOffer.id, title, company, applyUrl, applyEmail },
-        pdf: pdf?.fileName ? { fileName: pdf.fileName, pageCount: pdf.pageCount } : null,
+        pdf: fileName ? { fileName, pageCount: pdf?.pageCount ?? null } : null,
         ...sendingKit(masterProfileSchema.parse(revision.masterProfile.content), jobOffer),
-        coverLetter: applicationContentSchema.parse(revision.content).coverLetter,
+        coverLetter:
+          applicationContentSchema.nullable().parse(revision.content)?.coverLetter ?? null,
       };
     });
   }
@@ -158,7 +194,8 @@ export class ApplicationsService {
       if (latest?.id !== revisionId) {
         throw new ConflictException('Une révision plus récente existe : relisez-la.');
       }
-      if (latest.verdict !== 'ACCEPTED' || latest.pdf?.status !== 'SUCCEEDED') {
+      const checked = latest.verdict === 'ACCEPTED' && latest.pdf?.status === 'SUCCEEDED';
+      if (latest.resumeMode !== 'IMPORTED' && !checked) {
         throw new ConflictException('Ce dossier n’a pas de PDF vérifié.');
       }
     });
@@ -166,12 +203,15 @@ export class ApplicationsService {
   }
 
   /** PDF de la dernière révision. */
-  async pdf(id: string): Promise<{ fileName: string; file: Buffer }> {
+  async pdf(id: string): Promise<{ fileName: string; file: Uint8Array }> {
     const revision = await this.prisma.applicationRevision.findFirst({
       where: { draftId: id },
       orderBy: { createdAt: 'desc' },
-      include: { pdf: true },
+      include: { pdf: true, resumeFile: true },
     });
+    if (revision?.resumeMode === 'IMPORTED' && revision.resumeFile) {
+      return { fileName: revision.resumeFile.fileName, file: revision.resumeFile.content };
+    }
     const { fileName, path } = revision?.pdf ?? {};
     if (!fileName || !path) throw new NotFoundException('PDF introuvable.');
     return { fileName, file: await readFile(join(this.env.PDF_DIR, path)) };

@@ -20,12 +20,17 @@ export class ProfileService {
       data: { email, profiles: { create: { version: 1, content: profile } } },
     });
     await this.queues.requestMatching();
-    return { userId: user.id, version: 1, profile };
+    return { userId: user.id, version: 1, profile, resume: null };
   }
 
   async get(userId: string): Promise<MasterProfileView> {
     const { version, content } = await this.latest(userId);
-    return { userId, version, profile: masterProfileSchema.parse(content) };
+    return {
+      userId,
+      version,
+      profile: masterProfileSchema.parse(content),
+      resume: await this.resumeOf(userId),
+    };
   }
 
   async findByEmail(email: string): Promise<MasterProfileView> {
@@ -39,12 +44,21 @@ export class ProfileService {
     const version = (await this.latest(userId)).version + 1;
     await this.prisma.masterProfile.create({ data: { userId, version, content: profile } });
     await this.queues.requestMatching();
-    return { userId, version, profile };
+    return { userId, version, profile, resume: await this.resumeOf(userId) };
   }
 
   /** Efface l'utilisateur et toutes ses versions ; refusé (409) s'il a des candidatures. */
   async remove(userId: string): Promise<void> {
     await this.prisma.user.delete({ where: { id: userId } });
+  }
+
+  private async resumeOf(userId: string): Promise<MasterProfileView['resume']> {
+    const file = await this.prisma.resumeFile.findFirst({
+      where: { userId },
+      orderBy: { createdAt: 'desc' },
+      select: { fileName: true, createdAt: true },
+    });
+    return file && { fileName: file.fileName, importedAt: file.createdAt.toISOString() };
   }
 
   private async latest(userId: string) {

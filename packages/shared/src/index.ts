@@ -17,6 +17,7 @@ export {
   type CreateApplication,
   type ListApplications,
   type QueuedApplication,
+  type ResumeMode,
   type TailoredResume,
   type UpdateApplication,
 } from './application.js';
@@ -30,6 +31,7 @@ export {
   type JobFeed,
   type JobFilter,
   type ListJobs,
+  type Place,
   type TextSegment,
 } from './job-feed.js';
 export {
@@ -50,6 +52,14 @@ export {
   type StartIngestion,
   type SyncResult,
 } from './job-offer.js';
+export {
+  matchBreakdownSchema,
+  triageOfferSchema,
+  type MatchBreakdown,
+  type MatchLabel,
+  type TriageDecision,
+  type TriageOffer,
+} from './match.js';
 export {
   createProfileSchema,
   findProfileSchema,

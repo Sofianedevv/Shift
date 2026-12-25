@@ -1,8 +1,13 @@
 'use client';
 
-import { type MasterProfile, masterProfileSchema, type ResumeDraft } from '@shift/shared';
+import {
+  type MasterProfile,
+  masterProfileSchema,
+  type MasterProfileView,
+  type ResumeDraft,
+} from '@shift/shared';
 import { type ReactNode, useEffect, useMemo, useRef, useState, useTransition } from 'react';
-import { type ActionState, createProfile, saveProfile } from '../lib/actions';
+import { type ActionState, createProfile, keepResume, saveProfile } from '../lib/actions';
 import { CONTRACT_LABELS, LEVEL_LABELS, OFFER_LANGUAGE_LABELS, REMOTE_LABELS } from '../lib/labels';
 import {
   type Achievement,
@@ -25,7 +30,7 @@ import {
   ValidationContext,
 } from './profile-fields';
 import { ProfileSummary } from './profile-summary';
-import { type ImportOutcome, ImportReport, ResumeImport } from './resume-import';
+import { type ImportOutcome, ImportReport, readResume, ResumeImport } from './resume-import';
 import { SelectField } from './select-field';
 
 const DATE_HINT = '2021-03, ou 2021';
@@ -35,10 +40,12 @@ const GRID = 'grid gap-4 sm:grid-cols-2';
 export function ProfileEditor({
   initial,
   version,
+  resume,
   accountEmail,
 }: {
   initial: MasterProfile;
   version?: number;
+  resume: MasterProfileView['resume'];
   /** Présent pour un nouveau compte, que le premier enregistrement crée. */
   accountEmail?: string;
 }) {
@@ -47,6 +54,8 @@ export function ProfileEditor({
   // Un profil enregistré se lit ; le formulaire ne s'ouvre qu'à la demande.
   const [editing, setEditing] = useState(version === undefined);
   const [outcome, setOutcome] = useState<ImportOutcome | null>(null);
+  /** CV d'un nouveau compte, à conserver dès que ce compte existe. */
+  const [waitingResume, setWaitingResume] = useState<FormData | null>(null);
   const [showAll, setShowAll] = useState(false);
   // Les listes gardent leur texte brut : un CV importé doit recréer les champs.
   const [imports, setImports] = useState(0);
@@ -82,10 +91,30 @@ export function ProfileEditor({
     if (showAll) form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
   }, [showAll]);
 
-  const persist = (data: MasterProfile) =>
-    accountEmail === undefined
-      ? saveProfile(data)
-      : createProfile({ email: accountEmail, profile: data });
+  async function persist(data: MasterProfile, file = waitingResume): Promise<ActionState> {
+    if (accountEmail === undefined) return saveProfile(data);
+    const failure = await createProfile({ email: accountEmail, profile: data });
+    if (failure || !file) return failure;
+    const lost = await keepResume(file);
+    return lost && { error: `Profil créé, mais votre CV n’a pas été conservé. ${lost.error}` };
+  }
+
+  /** Le fichier est conservé avant sa lecture : un échec du modèle ne le perd pas. */
+  async function importFile(file: FormData): Promise<ImportOutcome> {
+    if (accountEmail === undefined) {
+      const failure = await keepResume(file);
+      if (failure) return { ...failure, notes: [] };
+    } else setWaitingResume(file);
+    const draft = await readResume(file);
+    if (typeof draft !== 'string') return importDraft(draft, file);
+    return {
+      error:
+        accountEmail === undefined
+          ? `Votre CV est conservé, mais le profil n’a pas été rempli. ${draft}`
+          : draft,
+      notes: [],
+    };
+  }
 
   function backToTop() {
     top.current?.scrollIntoView();
@@ -124,13 +153,13 @@ export function ProfileEditor({
   }
 
   /** Enregistre aussitôt ce que le CV donne en entier ; le reste attend dans le formulaire. */
-  async function importDraft(draft: ResumeDraft): Promise<ImportOutcome> {
+  async function importDraft(draft: ResumeDraft, file: FormData): Promise<ImportOutcome> {
     const merged = mergeResume(profile, draft);
     const complete = completeOnly(merged);
     const missing = factsOf(merged).length - factsOf(complete).length;
     const parsed = masterProfileSchema.safeParse(complete, { error: describeIssue });
     const failure = parsed.success
-      ? await persist(parsed.data)
+      ? await persist(parsed.data, file)
       : { error: 'Complétez les champs signalés ci-dessous, puis enregistrez.' };
     setProfile(merged);
     setImports((count) => count + 1);
@@ -144,16 +173,14 @@ export function ProfileEditor({
 
   const resumeImport = (
     <ResumeImport
+      resume={resume}
       pending={importing}
-      startTransition={startImport}
-      onStart={() => {
+      onSubmit={(file) => {
         setOutcome(null);
-      }}
-      onResult={async (result) => {
-        setOutcome(
-          typeof result === 'string' ? { error: result, notes: [] } : await importDraft(result),
-        );
-        backToTop();
+        startImport(async () => {
+          setOutcome(await importFile(file));
+          backToTop();
+        });
       }}
     />
   );
@@ -492,6 +519,17 @@ export function ProfileEditor({
               }}
             />
             <div className={GRID}>
+              <ListField
+                path="searchCriteria.targetTitles"
+                className="sm:col-span-2"
+                label="Intitulés visés"
+                hint="Séparés par des virgules ; vide, ceux de vos expériences servent au score"
+                separator=","
+                items={searchCriteria.targetTitles}
+                onChange={(targetTitles) => {
+                  setCriteria({ targetTitles });
+                }}
+              />
               <ListField
                 path="searchCriteria.locations"
                 label="Lieux acceptés"

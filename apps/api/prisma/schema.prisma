@@ -38,6 +38,20 @@ enum RevisionVerdict {
   REJECTED
 }
 
+enum ResumeMode {
+  /// CV composé dans le gabarit de Shift.
+  TAILORED
+  /// CV importé, réécrit sur place.
+  OPTIMIZED
+  /// CV importé, tel quel : ni génération, ni verdict, ni `PdfRender`.
+  IMPORTED
+}
+
+enum TriageDecision {
+  KEPT
+  PASSED
+}
+
 enum DraftStatus {
   NEW
   PREPARING
@@ -52,6 +66,22 @@ model User {
   createdAt DateTime           @default(now()) @db.Timestamptz
   profiles  MasterProfile[]
   drafts    ApplicationDraft[]
+  resumes   ResumeFile[]
+  triages   OfferTriage[]
+}
+
+/// CV en PDF tel que l'utilisateur l'a importé. Le plus récent sert aux candidatures ; un ancien n'est
+/// gardé que si une candidature l'utilise.
+model ResumeFile {
+  id        String                @id @default(uuid(7)) @db.Uuid
+  userId    String                @db.Uuid
+  fileName  String
+  content   Bytes
+  createdAt DateTime              @default(now()) @db.Timestamptz
+  user      User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  revisions ApplicationRevision[]
+
+  @@index([userId, createdAt])
 }
 
 /// Une ligne est une version immuable : une modification du CV maître en ajoute une (ADR-003).
@@ -90,6 +120,7 @@ model JobOffer {
   createdAt      DateTime                     @default(now()) @db.Timestamptz
   matches        JobMatch[]
   drafts         ApplicationDraft[]
+  triages        OfferTriage[]
 
   @@unique([source, externalId])
 }
@@ -98,22 +129,34 @@ model JobMatch {
   id              String        @id @default(uuid(7)) @db.Uuid
   masterProfileId String        @db.Uuid
   jobOfferId      String        @db.Uuid
-  /// Nul tant que la correspondance sémantique n'a pas été calculée.
-  score           Float?
   prefilterPassed Boolean
-  /// Motif du pré-filtre, puis explication du score une fois celui-ci calculé.
+  /// Motif du pré-filtre.
   justification   String
+  /// Copies de `breakdown`, pour trier et filtrer.
+  score           Int
   matchedSkills   String[]      @default([])
   gaps            String[]
-  /// Prise en cours du calcul du score, pour ne pas payer deux fois le même appel.
-  claimedAt       DateTime?     @db.Timestamptz
-  /// Échec définitif du calcul du score : l'offre n'est plus soumise au modèle.
-  failureReason   String?
+  /// Conforme à `matchBreakdownSchema` de @shift/shared.
+  breakdown       Json
+  /// Similarité cosinus entre l'offre et le profil ; nulle tant que le score s'en passe.
+  similarity      Float?
   createdAt       DateTime      @default(now()) @db.Timestamptz
   masterProfile   MasterProfile @relation(fields: [masterProfileId], references: [id], onDelete: Cascade)
   jobOffer        JobOffer      @relation(fields: [jobOfferId], references: [id], onDelete: Cascade)
 
   @@unique([masterProfileId, jobOfferId])
+  @@index([jobOfferId])
+}
+
+/// Tri d'une offre par l'utilisateur ; survit aux versions du CV maître.
+model OfferTriage {
+  userId     String         @db.Uuid
+  jobOfferId String         @db.Uuid
+  decision   TriageDecision
+  user       User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  jobOffer   JobOffer       @relation(fields: [jobOfferId], references: [id], onDelete: Cascade)
+
+  @@id([userId, jobOfferId])
   @@index([jobOfferId])
 }
 
@@ -142,6 +185,9 @@ model ApplicationRevision {
   /// Copie de l'offre en paragraphes numérotés, conforme à `offerSnapshotSchema`.
   offerSnapshot   Json
   withCoverLetter Boolean
+  resumeMode      ResumeMode       @default(TAILORED)
+  /// CV importé de départ, sauf pour `TAILORED`.
+  resumeFileId    String?          @db.Uuid
   status          RunStatus        @default(PENDING)
   token           String?          @db.Uuid
   attempts        Int              @default(0)
@@ -157,10 +203,12 @@ model ApplicationRevision {
   updatedAt       DateTime         @updatedAt @db.Timestamptz
   draft           ApplicationDraft @relation(fields: [draftId], references: [id], onDelete: Cascade)
   masterProfile   MasterProfile    @relation(fields: [masterProfileId], references: [id], onDelete: Restrict)
+  resumeFile      ResumeFile?      @relation(fields: [resumeFileId], references: [id], onDelete: Restrict)
   pdf             PdfRender?
 
   @@index([draftId])
   @@index([masterProfileId])
+  @@index([resumeFileId])
   @@index([status, updatedAt])
 }
 
@@ -177,7 +225,7 @@ model PdfRender {
   path            String?
   pageCount       Int?
   templateVersion String?
-  /// SHA-256 du HTML imprimé.
+  /// SHA-256 du HTML imprimé, ou des réécritures du CV importé.
   inputHash       String?
   createdAt       DateTime            @default(now()) @db.Timestamptz
   updatedAt       DateTime            @updatedAt @db.Timestamptz

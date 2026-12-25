@@ -15,16 +15,20 @@ export function reviewContext(
   offer: OfferSnapshot,
 ): Pick<ApplicationView['revision'], 'sources' | 'headings'> {
   if (content === null) return { sources: {}, headings: {} };
-  const { resume, coverLetter } = content;
+  const { resume, edits, coverLetter } = content;
   const known = new Map([
     ...buildFacts(profile),
     ...offer.paragraphs.map(({ id, text }) => [id, text] as const),
+    ...(edits ?? []).map(({ zoneId, before }) => [zoneId, before] as const),
   ]);
   const cited = new Set([
-    ...resume.skillIds,
+    ...(resume?.skillIds ?? []),
     ...[
-      ...resume.summary,
-      ...[...resume.experiences, ...resume.projects].flatMap(({ bullets }) => bullets),
+      ...(resume?.summary ?? []),
+      ...[...(resume?.experiences ?? []), ...(resume?.projects ?? [])].flatMap(
+        ({ bullets }) => bullets,
+      ),
+      ...(edits ?? []),
       ...(coverLetter?.flat().filter((sentence) => sentence.kind !== 'connective') ?? []),
     ].flatMap(({ sourceIds }) => sourceIds),
   ]);

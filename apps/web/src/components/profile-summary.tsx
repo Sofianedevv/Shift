@@ -80,6 +80,7 @@ export function ProfileSummary({
         </div>
 
         <div className="grid gap-6">
+          {aside}
           <Block title="Compétences" empty={profile.skills.length === 0}>
             <ul className="flex flex-wrap gap-2 text-sm">
               {profile.skills.map(({ id, name }) => (
@@ -102,6 +103,11 @@ export function ProfileSummary({
           <Block title="Critères de recherche">
             <dl className="grid gap-3 text-sm">
               <Criterion
+                label="Intitulés visés"
+                items={searchCriteria.targetTitles}
+                none="Ceux des expériences"
+              />
+              <Criterion
                 label="Contrats"
                 items={searchCriteria.contractTypes.map((type) => CONTRACT_LABELS[type])}
               />
@@ -122,7 +128,6 @@ export function ProfileSummary({
               />
             </dl>
           </Block>
-          {aside}
         </div>
       </div>
     </div>

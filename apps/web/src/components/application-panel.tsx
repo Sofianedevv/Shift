@@ -1,19 +1,23 @@
-import type { ApplicationView, JobDetail } from '@shift/shared';
+import type { ApplicationView, JobDetail, ResumeMode } from '@shift/shared';
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { changeStatus, prepareApplication } from '../lib/actions';
 import { letterText, stageOf } from '../lib/application';
 import { ActionForm } from './action-form';
 import { AutoRefresh } from './auto-refresh';
 import { CopyButton } from './copy-button';
-import { LetterReview, ResumeReview } from './document-review';
+import { EditsReview, LetterReview, ResumeReview } from './document-review';
 
 export function ApplicationPanel({
   job,
   application,
+  resumeName,
   showLetter,
 }: {
   job: JobDetail;
   application: ApplicationView | null;
+  /** Nom du CV importé, s'il y en a un. */
+  resumeName: string | null;
   showLetter: boolean;
 }) {
   const revision = application?.revision;
@@ -21,25 +25,21 @@ export function ApplicationPanel({
   const accepted = revision?.verdict === 'ACCEPTED';
   return (
     <section aria-labelledby="application" className="panel p-6">
-      <h2 id="application">Votre dossier</h2>
+      <h2 id="application" className="scroll-mt-6">
+        Votre dossier
+      </h2>
       <div className="mt-4 grid gap-4">
         {application ? (
-          <Progress job={job} application={application} />
+          <Progress job={job} application={application} resumeName={resumeName} />
         ) : (
-          <>
-            <p className="text-soft">
-              Le CV est rédigé à partir de votre CV maître. Chaque phrase cite ses sources, puis un
-              contrôle automatique vérifie les nombres et les noms.
-            </p>
-            <Prepare job={job} label="Préparer le dossier" primary />
-          </>
+          <Prepare job={job} resumeName={resumeName} />
         )}
       </div>
       {revision?.content && (
         <>
           {letter && (
             <nav aria-label="Documents" className="border-line mt-6 flex gap-6 border-b text-sm">
-              <DocumentTab job={job} current={!showLetter} label="CV adapté" />
+              <DocumentTab job={job} current={!showLetter} label="CV" />
               <DocumentTab job={job} current={showLetter} label="Lettre" document="letter" />
             </nav>
           )}
@@ -53,7 +53,14 @@ export function ApplicationPanel({
               <LetterReview letter={letter} revision={revision} />
             </>
           ) : (
-            <ResumeReview resume={revision.content.resume} revision={revision} />
+            <>
+              {revision.content.edits && (
+                <EditsReview edits={revision.content.edits} revision={revision} />
+              )}
+              {revision.content.resume && (
+                <ResumeReview resume={revision.content.resume} revision={revision} />
+              )}
+            </>
           )}
         </>
       )}
@@ -84,15 +91,14 @@ function DocumentTab({
   );
 }
 
+/** Choix du CV à envoyer : le CV importé, optimisé ou tel quel, ou un autre CV. */
 function Prepare({
   job,
-  label,
-  primary = false,
+  resumeName,
   confirmation,
 }: {
   job: JobDetail;
-  label: string;
-  primary?: boolean;
+  resumeName: string | null;
   confirmation?: string;
 }) {
   if (job.match?.discarded) {
@@ -103,17 +109,15 @@ function Prepare({
       </p>
     );
   }
-  return (
+  const generate = (mode: ResumeMode, label: string, primary: boolean) => (
     <ActionForm
-      action={prepareApplication.bind(null, job.id)}
+      action={prepareApplication.bind(null, job.id, mode)}
       submitLabel={label}
       pendingLabel="Mise en file…"
       primary={primary}
       {...(confirmation !== undefined && { confirmation })}
     >
-      {job.asksForCoverLetter ? (
-        <p className="text-sm">Cette offre demande une lettre : elle sera rédigée aussi.</p>
-      ) : (
+      {mode !== 'IMPORTED' && !job.asksForCoverLetter && (
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" name="coverLetter" className="accent-accent size-4" />
           Rédiger aussi une lettre, que l’offre ne demande pas
@@ -121,9 +125,89 @@ function Prepare({
       )}
     </ActionForm>
   );
+  return (
+    <div className="grid gap-4">
+      {job.asksForCoverLetter && (
+        <p className="text-sm">
+          Cette offre demande une lettre : elle est rédigée aussi, sauf si vous envoyez votre CV tel
+          quel.
+        </p>
+      )}
+      {resumeName === null ? (
+        <Choice title="Optimiser mon CV pour cette offre">
+          <p>
+            Aucun CV conservé.{' '}
+            <Link href="/profile" className="link">
+              Importez-le dans votre profil
+            </Link>{' '}
+            pour l’optimiser ou l’envoyer tel quel.
+          </p>
+        </Choice>
+      ) : (
+        <>
+          <Choice
+            title="Optimiser mon CV pour cette offre"
+            action={generate('OPTIMIZED', 'Optimiser mon CV', true)}
+          >
+            <p>
+              L’IA réécrit le titre, l’accroche et les réalisations de{' '}
+              <a href="/profile/resume" target="_blank" rel="noreferrer" className="link">
+                {resumeName}
+              </a>{' '}
+              pour viser ce poste. Votre mise en page ne change pas, et seules les technologies de
+              votre profil sont citées. Vous relisez chaque changement avant de valider.
+            </p>
+          </Choice>
+          <Choice
+            title="Envoyer mon CV tel quel"
+            action={generate('IMPORTED', 'Utiliser ce CV', false)}
+          >
+            <p>Sans IA. Le dossier est prêt à envoyer aussitôt.</p>
+          </Choice>
+        </>
+      )}
+      <Choice
+        title="Créer un autre CV"
+        action={generate('TAILORED', 'Créer un nouveau CV', resumeName === null)}
+      >
+        <p>
+          L’IA compose un document différent à partir de votre profil, dans la mise en page de
+          Shift.
+        </p>
+      </Choice>
+    </div>
+  );
 }
 
-function Progress({ job, application }: { job: JobDetail; application: ApplicationView }) {
+function Choice({
+  title,
+  action,
+  children,
+}: {
+  title: string;
+  action?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <section className="border-line grid gap-3 rounded-lg border p-4">
+      <div>
+        <h3 className="font-medium">{title}</h3>
+        <div className="text-soft mt-1 text-sm wrap-anywhere">{children}</div>
+      </div>
+      {action}
+    </section>
+  );
+}
+
+function Progress({
+  job,
+  application,
+  resumeName,
+}: {
+  job: JobDetail;
+  application: ApplicationView;
+  resumeName: string | null;
+}) {
   const { id, status, revision } = application;
   const stage = stageOf(revision);
   if (stage.kind === 'working') {
@@ -143,7 +227,7 @@ function Progress({ job, application }: { job: JobDetail; application: Applicati
         <p role="alert" className="text-danger">
           La préparation a échoué : {stage.reason}
         </p>
-        <Prepare job={job} label="Réessayer" primary />
+        <Prepare job={job} resumeName={resumeName} />
       </>
     );
   }
@@ -163,7 +247,7 @@ function Progress({ job, application }: { job: JobDetail; application: Applicati
             ))}
           </ul>
         </div>
-        <Prepare job={job} label="Préparer à nouveau" primary />
+        <Prepare job={job} resumeName={resumeName} />
       </>
     );
   }
@@ -171,12 +255,31 @@ function Progress({ job, application }: { job: JobDetail; application: Applicati
     <>
       <div>
         <p className="text-accent font-medium">
-          Contrôle réussi : nombres et noms retrouvés dans les sources citées
+          {revision.resumeMode === 'IMPORTED'
+            ? 'Votre CV importé, tel quel'
+            : 'Contrôle réussi : nombres et noms retrouvés dans les sources citées'}
         </p>
-        <p className="text-soft mt-1 text-sm">
-          Une exagération sans chiffre ni nom lui échappe. Relisez chaque phrase face à sa source.
+        <p className="text-soft mt-1 text-sm wrap-anywhere">
+          {revision.resumeMode === 'IMPORTED'
+            ? revision.pdf?.fileName
+            : 'Une exagération sans chiffre ni nom lui échappe. Relisez chaque phrase face à sa source.'}
         </p>
       </div>
+      {revision.issues.length > 0 && (
+        <details className="text-sm">
+          <summary className="text-missing cursor-pointer">
+            Certaines réécritures ont été refusées : votre texte d’origine est resté en place
+          </summary>
+          <ul className="mt-2 grid gap-2">
+            {revision.issues.map(({ text, reason }, index) => (
+              <li key={index}>
+                {text}
+                <span className="text-soft block">{reason}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       <div className="flex flex-wrap items-start gap-3">
         {status === 'PREPARING' && (
           <ActionForm
@@ -199,12 +302,14 @@ function Progress({ job, application }: { job: JobDetail; application: Applicati
         <p className="text-soft text-sm">Candidature envoyée. Le dossier n’est plus modifiable.</p>
       ) : (
         <details className="text-sm">
-          <summary className="text-soft cursor-pointer">Préparer une nouvelle version</summary>
+          <summary className="text-soft cursor-pointer">
+            Changer de CV ou préparer une nouvelle version
+          </summary>
           <div className="mt-3">
             <Prepare
               job={job}
-              label="Préparer à nouveau"
-              confirmation="La nouvelle version remplacera celle-ci, qu’il faudra valider de nouveau. Continuer ?"
+              resumeName={resumeName}
+              confirmation="Ce choix remplacera le dossier actuel. Continuer ?"
             />
           </div>
         </details>

@@ -1,38 +1,40 @@
-import { Injectable, Logger } from '@nestjs/common';
-import { type MasterProfile, masterProfileSchema } from '@shift/shared';
+import { Injectable } from '@nestjs/common';
+import { type MasterProfile, masterProfileSchema, type MatchBreakdown } from '@shift/shared';
 import { LlmProvider } from '../ai/llm.provider.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { buildFacts } from '../facts/facts.js';
-import { RunError } from '../queues/run-error.js';
 import { prefilter } from './prefilter.js';
-import { offerText, scoreOffer } from './score-offer.js';
+import { type ScorableOffer, scoreMatch } from './score-match.js';
 
 const BATCH_SIZE = 200;
 const EMBEDDING_BATCH_SIZE = 32;
 // shortcut: seul le début d'un texte très long compte dans son embedding (limite de 8 192 jetons) ;
 // découper en passages si le classement en souffre.
 const EMBEDDING_MAX_CHARS = 16_000;
-/** Seules les offres les plus proches de chaque profil sont soumises au modèle payant. */
-const SHORTLIST_SIZE = 30;
-/** Supérieur à la durée maximale d'un score : trois générations, délais et relance réseau compris. */
-const CLAIM_EXPIRES_MS = 15 * 60_000;
 
 function toVector(embedding: number[]): string {
   return `[${embedding.join(',')}]`;
 }
 
+function offerText({ title, company, descriptionRaw, stackTags }: ScorableOffer): string {
+  return [title, company ?? '', stackTags.join(', '), descriptionRaw].join('\n');
+}
+
+function scoreColumns(breakdown: MatchBreakdown) {
+  const { matched, missing } = breakdown.breakdown.skills;
+  return { score: breakdown.totalScore, matchedSkills: matched, gaps: missing, breakdown };
+}
+
 @Injectable()
 export class MatchingService {
-  private readonly logger = new Logger(MatchingService.name);
-
   constructor(
     private readonly prisma: PrismaService,
     private readonly llm: LlmProvider,
   ) {}
 
   /**
-   * Pour la dernière version de chaque profil : pré-filtre, embeddings, puis score des offres les
-   * plus proches. Ce qui manque en base est « à faire » : relancer ce calcul répare un oubli.
+   * Pour la dernière version de chaque profil : pré-filtre et score, embeddings, puis score affiné
+   * par la similarité. Ce qui manque en base est « à faire » : relancer ce calcul répare un oubli.
    */
   async matchPending(): Promise<void> {
     const rows = await this.prisma.masterProfile.findMany({
@@ -43,16 +45,16 @@ export class MatchingService {
       id,
       profile: masterProfileSchema.parse(content),
     }));
-    // Tous les pré-filtres d'abord : une panne du fournisseur ne doit pas les bloquer.
-    for (const { id, profile } of profiles) await this.prefilterPending(id, profile);
+    // Toutes les offres sont notées d'abord : une panne du fournisseur ne doit pas bloquer le tri.
+    for (const { id, profile } of profiles) await this.scorePending(id, profile);
     await this.embedOffers();
     for (const { id, profile } of profiles) {
       await this.embedProfile(id, profile);
-      await this.scoreShortlist(id, profile);
+      await this.refineScores(id, profile);
     }
   }
 
-  private async prefilterPending(id: string, profile: MasterProfile): Promise<void> {
+  private async scorePending(id: string, profile: MasterProfile): Promise<void> {
     for (;;) {
       const offers = await this.prisma.jobOffer.findMany({
         where: { matches: { none: { masterProfileId: id } } },
@@ -61,14 +63,13 @@ export class MatchingService {
       if (offers.length === 0) return;
       await this.prisma.jobMatch.createMany({
         data: offers.map((offer) => {
-          const { passed, justification, matchedSkills, gaps } = prefilter(profile, offer);
+          const { passed, justification } = prefilter(profile, offer);
           return {
             masterProfileId: id,
             jobOfferId: offer.id,
             prefilterPassed: passed,
             justification,
-            matchedSkills,
-            gaps,
+            ...scoreColumns(scoreMatch(profile, offer, null, new Date())),
           };
         }),
         skipDuplicates: true,
@@ -113,48 +114,35 @@ export class MatchingService {
       WHERE "id" = ${id}::uuid`;
   }
 
-  private async scoreShortlist(profileId: string, profile: MasterProfile): Promise<void> {
-    const shortlist = await this.prisma.$queryRaw<{ id: string; jobOfferId: string }[]>`
-      SELECT "id", "jobOfferId" FROM (
-        SELECT m."id", m."jobOfferId", m."score", m."failureReason"
+  /** Reprend le score des offres dont la similarité avec le profil est devenue calculable. */
+  private async refineScores(profileId: string, profile: MasterProfile): Promise<void> {
+    for (;;) {
+      const pending = await this.prisma.$queryRaw<
+        { id: string; jobOfferId: string; similarity: number }[]
+      >`
+        SELECT m."id", m."jobOfferId", 1 - (o."embedding" <=> p."embedding") AS "similarity"
         FROM "JobMatch" m
         JOIN "JobOffer" o ON o."id" = m."jobOfferId"
         JOIN "MasterProfile" p ON p."id" = m."masterProfileId"
-        WHERE p."id" = ${profileId}::uuid AND m."prefilterPassed"
+        WHERE p."id" = ${profileId}::uuid AND m."prefilterPassed" AND m."similarity" IS NULL
           AND o."embedding" IS NOT NULL AND p."embedding" IS NOT NULL
-        ORDER BY o."embedding" <=> p."embedding"
-        LIMIT ${SHORTLIST_SIZE}
-      ) nearest
-      WHERE "score" IS NULL AND "failureReason" IS NULL`;
-    for (const { id, jobOfferId } of shortlist) await this.score(id, jobOfferId, profile);
-  }
-
-  private async score(id: string, jobOfferId: string, profile: MasterProfile): Promise<void> {
-    const expired = new Date(Date.now() - CLAIM_EXPIRES_MS);
-    const claimed = await this.prisma.jobMatch.updateMany({
-      where: { id, score: null, OR: [{ claimedAt: null }, { claimedAt: { lt: expired } }] },
-      data: { claimedAt: new Date() },
-    });
-    if (claimed.count === 0) return;
-    try {
-      const offer = await this.prisma.jobOffer.findUniqueOrThrow({ where: { id: jobOfferId } });
-      const { score, matchedSkills, missingSkills, rationale } = await scoreOffer(
-        this.llm,
-        profile,
-        offer,
-      );
-      await this.prisma.jobMatch.update({
-        where: { id },
-        data: { score, matchedSkills, gaps: missingSkills, justification: rationale },
+        LIMIT ${BATCH_SIZE}`;
+      if (pending.length === 0) return;
+      const offers = await this.prisma.jobOffer.findMany({
+        where: { id: { in: pending.map(({ jobOfferId }) => jobOfferId) } },
       });
-    } catch (err) {
-      if (err instanceof RunError && !err.retryable) {
-        this.logger.error({ err, matchId: id, msg: 'Score impossible' });
-        await this.prisma.jobMatch.update({ where: { id }, data: { failureReason: err.message } });
-        return;
-      }
-      await this.prisma.jobMatch.update({ where: { id }, data: { claimedAt: null } });
-      throw err;
+      const offerById = new Map(offers.map((offer) => [offer.id, offer]));
+      await this.prisma.$transaction(
+        pending.flatMap(({ id, jobOfferId, similarity }) => {
+          const offer = offerById.get(jobOfferId);
+          if (!offer) return [];
+          const breakdown = scoreMatch(profile, offer, similarity, new Date());
+          return this.prisma.jobMatch.update({
+            where: { id },
+            data: { similarity, ...scoreColumns(breakdown) },
+          });
+        }),
+      );
     }
   }
 }

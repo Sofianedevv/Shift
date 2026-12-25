@@ -1,4 +1,4 @@
-import { applicationViewSchema, jobDetailSchema } from '@shift/shared';
+import { applicationViewSchema, jobDetailSchema, masterProfileViewSchema } from '@shift/shared';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -7,6 +7,8 @@ import { AnnotatedOffer } from '../../../components/annotated-offer';
 import { ApplicationPanel } from '../../../components/application-panel';
 import { AutoRefresh } from '../../../components/auto-refresh';
 import { Score } from '../../../components/score';
+import { ScoreBreakdown } from '../../../components/score-breakdown';
+import { TriageActions } from '../../../components/triage-actions';
 import { api, apiOrNull } from '../../../lib/api';
 import { offerFacts } from '../../../lib/labels';
 import { requireUserId } from '../../../lib/session';
@@ -19,10 +21,12 @@ export default async function JobPage({ params, searchParams }: PageProps<'/jobs
   if (id === undefined) notFound();
   const job = await apiOrNull(`/jobs/${id}?userId=${userId}`, jobDetailSchema);
   if (!job) notFound();
-  const application =
+  const [application, { resume }] = await Promise.all([
     job.applicationId === null
       ? null
-      : await api(`/applications/${job.applicationId}`, applicationViewSchema);
+      : api(`/applications/${job.applicationId}`, applicationViewSchema),
+    api(`/profiles/${userId}`, masterProfileViewSchema),
+  ]);
   const { document } = await searchParams;
 
   return (
@@ -37,19 +41,34 @@ export default async function JobPage({ params, searchParams }: PageProps<'/jobs
             {job.company ?? 'Entreprise non précisée'}
             <span className="text-muted"> {offerFacts(job)}</span>
           </p>
-          <p className="text-soft mt-3">
-            {job.match?.justification ?? 'Offre en cours de lecture.'}
-          </p>
-          {job.match?.scoreFailure != null && (
-            <p className="text-danger mt-1 text-sm">Score refusé : {job.match.scoreFailure}</p>
+          {job.match?.discarded && (
+            <p className="text-missing mt-3 text-sm">{job.match.justification}</p>
+          )}
+          {job.match?.discarded === false && job.status === 'NEW' && (
+            <div className="mt-4">
+              <TriageActions jobId={job.id} title={job.title} triage={job.triage} />
+            </div>
           )}
         </div>
         <Score match={job.match} />
       </header>
       {job.match === null && <AutoRefresh />}
-      <div className="mt-8 grid items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+      {job.match && (
+        <section aria-labelledby="score" className="panel mt-8 p-6">
+          <h2 id="score">Détail du score</h2>
+          <div className="mt-4">
+            <ScoreBreakdown breakdown={job.match.breakdown} />
+          </div>
+        </section>
+      )}
+      <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <AnnotatedOffer job={job} />
-        <ApplicationPanel job={job} application={application} showLetter={document === 'letter'} />
+        <ApplicationPanel
+          job={job}
+          application={application}
+          resumeName={resume?.fileName ?? null}
+          showLetter={document === 'letter'}
+        />
       </div>
     </>
   );

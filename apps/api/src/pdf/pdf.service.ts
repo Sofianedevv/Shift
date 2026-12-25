@@ -2,7 +2,12 @@ import { createHash } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Inject, Injectable } from '@nestjs/common';
-import { applicationContentSchema, masterProfileSchema } from '@shift/shared';
+import {
+  type ApplicationContent,
+  applicationContentSchema,
+  type MasterProfile,
+  masterProfileSchema,
+} from '@shift/shared';
 import { ENV } from '../config/config.module.js';
 import type { Env } from '../config/env.js';
 import { PrismaService } from '../database/prisma.service.js';
@@ -11,6 +16,7 @@ import { RunError } from '../queues/run-error.js';
 import { executeRun, recoverRuns } from '../queues/run-lifecycle.js';
 import { resumeFileName } from './file-name.js';
 import { PdfRenderer } from './pdf-renderer.js';
+import { ResumeEditor } from './resume-editor.js';
 import { renderResumeHtml, TEMPLATE_VERSION } from './resume-template.js';
 
 const MAX_PAGES = 2;
@@ -36,19 +42,21 @@ export class PdfService {
     const { revision } = await this.prisma.pdfRender.findUniqueOrThrow({
       where: { id },
       include: {
-        revision: { include: { masterProfile: true, draft: { include: { jobOffer: true } } } },
+        revision: {
+          include: {
+            masterProfile: true,
+            resumeFile: true,
+            draft: { include: { jobOffer: true } },
+          },
+        },
       },
     });
-    const html = renderResumeHtml(
-      masterProfileSchema.parse(revision.masterProfile.content),
-      applicationContentSchema.parse(revision.content).resume,
-    );
-    const { pdf, pageCount } = await this.renderer.print(html);
-    if (pageCount > MAX_PAGES) {
-      throw new RunError(
-        `Le CV occupe ${String(pageCount)} pages, pour ${String(MAX_PAGES)} au plus.`,
-      );
-    }
+    const profile = masterProfileSchema.parse(revision.masterProfile.content);
+    const content = applicationContentSchema.parse(revision.content);
+    const { pdf, pageCount, templateVersion, inputHash } =
+      content.edits && revision.resumeFile
+        ? await editImported(revision.resumeFile.content, profile, content.edits)
+        : await this.compose(profile, content);
 
     // Un dossier par révision : deux candidats peuvent viser le même poste.
     const { company, title } = revision.draft.jobOffer;
@@ -64,9 +72,44 @@ export class PdfService {
         fileName,
         path,
         pageCount,
-        templateVersion: TEMPLATE_VERSION,
-        inputHash: createHash('sha256').update(html).digest('hex'),
+        templateVersion,
+        inputHash,
       },
     });
   }
+
+  private async compose(profile: MasterProfile, { resume }: ApplicationContent) {
+    if (!resume) throw new RunError('Le contenu du CV manque.');
+    const html = renderResumeHtml(profile, resume);
+    const { pdf, pageCount } = await this.renderer.print(html);
+    if (pageCount > MAX_PAGES) {
+      throw new RunError(
+        `Le CV occupe ${String(pageCount)} pages, pour ${String(MAX_PAGES)} au plus.`,
+      );
+    }
+    return { pdf, pageCount, templateVersion: TEMPLATE_VERSION, inputHash: hash(html) };
+  }
+}
+
+/** Le CV importé garde sa présentation, donc aussi son nombre de pages. */
+async function editImported(
+  file: Uint8Array,
+  profile: MasterProfile,
+  edits: NonNullable<ApplicationContent['edits']>,
+) {
+  const editor = await ResumeEditor.open(file, profile);
+  try {
+    return {
+      pdf: editor.apply(edits),
+      pageCount: editor.pageCount,
+      templateVersion: null,
+      inputHash: hash(JSON.stringify(edits)),
+    };
+  } finally {
+    editor.close();
+  }
+}
+
+function hash(input: string): string {
+  return createHash('sha256').update(input).digest('hex');
 }

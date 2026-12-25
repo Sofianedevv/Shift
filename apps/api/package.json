@@ -17,6 +17,7 @@
     "db:migrate": "prisma migrate deploy"
   },
   "dependencies": {
+    "@embedpdf/pdfium": "2.15.1",
     "@nestjs/bullmq": "^12.1.0",
     "@nestjs/common": "^12.7.6",
     "@nestjs/core": "^12.7.6",
@@ -40,6 +41,7 @@
   "devDependencies": {
     "@nestjs/cli": "^12.1.0",
     "@nestjs/testing": "^12.7.6",
+    "@types/emscripten": "^1.41.6",
     "@types/node": "catalog:",
     "prisma": "7.10.1",
     "typescript": "catalog:",

@@ -20,6 +20,7 @@ import {
   updateApplicationSchema,
 } from '@shift/shared';
 import { z } from 'zod';
+import { pdfDisposition } from '../pdf/disposition.js';
 import { ApplicationsService } from './applications.service.js';
 
 @Controller('applications')
@@ -54,7 +55,7 @@ export class ApplicationsController {
     const { fileName, file } = await this.applications.pdf(id);
     return new StreamableFile(file, {
       type: 'application/pdf',
-      disposition: `attachment; filename="${fileName}"`,
+      disposition: pdfDisposition('attachment', fileName),
     });
   }
 

@@ -25,16 +25,20 @@ Si `API_PORT` change, indiquer l'adresse au web dans `apps/web/.env.local` : `AP
 
 `pnpm dev` lance aussi le worker, qui lit les files Redis (ADR-002).
 
-Renseigner `OPENAI_API_KEY` dans `.env` pour les embeddings, le score et la rédaction. Dès lors, le worker envoie à OpenAI les offres retenues par le pré-filtre et les faits du CV maître, sans les coordonnées ; ces appels sont payants. Sans clé, seuls la collecte et le pré-filtre fonctionnent.
+Renseigner `OPENAI_API_KEY` dans `.env` pour les embeddings et la rédaction. Dès lors, le worker envoie à OpenAI les offres retenues par le pré-filtre et les faits du CV maître, sans les coordonnées ; ces appels sont payants. Sans clé, la collecte et le score fonctionnent, sans similarité sémantique.
+
+## Tests
+
+`pnpm test` lance les tests unitaires. `pnpm test:e2e` construit l'application et la pilote dans Chromium, avec PostgreSQL et Redis démarrés ; il utilise sa propre base `shift_e2e` et n'appelle ni OpenAI ni les sources d'offres.
 
 ## Interface
 
-| Page         | Rôle                                                                                                  |
-| ------------ | ----------------------------------------------------------------------------------------------------- |
-| `/profile`   | Ouvre ou crée le CV maître à partir d'une adresse e-mail, puis l'édite ; import direct d'un CV en PDF |
-| `/jobs`      | Offres classées et filtrables ; import par adresse ou par texte                                       |
-| `/jobs/[id]` | Offre annotée face au CV adapté, chaque phrase à côté de ses sources ; validation                     |
-| `/queue`     | Dossiers validés : PDF, message et réponses à copier, passage à « envoyée »                           |
+| Page         | Rôle                                                                                                                 |
+| ------------ | -------------------------------------------------------------------------------------------------------------------- |
+| `/profile`   | Ouvre ou crée le CV maître à partir d'une adresse e-mail, puis l'édite ; import d'un CV en PDF, conservé tel quel    |
+| `/jobs`      | Offres classées par score, détail des critères, tri « Garder / Passer / Préparer » ; import par adresse ou par texte |
+| `/jobs/[id]` | Offre annotée ; CV importé optimisé ou tel quel, ou autre CV ; relecture phrase par phrase                           |
+| `/queue`     | Dossiers validés : PDF, message et réponses à copier, passage à « envoyée »                                          |
 
 Le navigateur ne parle qu'à Next, qui appelle l'API. Next n'écoute lui aussi que sur `127.0.0.1`.
 
@@ -49,9 +53,12 @@ Le navigateur ne parle qu'à Next, qui appelle l'API. Next n'écoute lui aussi q
 | `GET /profiles/resume-imports/:id` | Suivi, puis brouillon de profil ; effacé après une heure                                                                 |
 | `GET /profiles/:userId`            | Dernière version du CV maître                                                                                            |
 | `PUT /profiles/:userId`            | Ajoute une version                                                                                                       |
+| `PUT /profiles/:userId/resume`     | Conserve un CV à la place du précédent : `?fileName=…`, corps PDF brut                                                   |
+| `GET /profiles/:userId/resume`     | CV conservé, en PDF                                                                                                      |
 | `DELETE /profiles/:userId`         | Efface l'utilisateur et ses versions ; `409` s'il a des candidatures                                                     |
-| `GET /jobs?userId=…`               | Offres classées ; filtres `status`, `minScore`, `remote`, `stack`, `page`                                                |
+| `GET /jobs?userId=…`               | Offres classées ; filtres `status`, `minScore`, `remote`, `stack`, `place`, `page`                                       |
 | `GET /jobs/:id?userId=…`           | Offre annotée                                                                                                            |
+| `PUT /jobs/:id/triage`             | Garde ou passe une offre : `{"userId":…,"decision":"KEPT"}`, `"PASSED"` ou `null`                                        |
 | `POST /jobs/import`                | Importe une offre : `{"type":"text","offer":…}` ou `{"type":"url","url":…}`                                              |
 | `POST /jobs/sync`                  | Collecte toutes les sources et rend `{fetched, inserted, skippedDuplicates, errorsBySource}` ; `429` avant une minute    |
 | `POST /jobs/ingestions`            | Lance la collecte d'une source : `{"source":"nom"}`                                                                      |
@@ -62,7 +69,7 @@ Le navigateur ne parle qu'à Next, qui appelle l'API. Next n'écoute lui aussi q
 | `GET /applications/:id/pdf`        | PDF de la dernière révision                                                                                              |
 | `GET /applications/:id`            | État, contenu, alertes et PDF de la dernière révision                                                                    |
 
-`"forceCoverLetter": true` demande une lettre même si l'offre n'en réclame pas.
+`resume` choisit le CV : `"OPTIMIZED"` réécrit le CV importé pour l'offre en gardant sa mise en page, `"IMPORTED"` l'envoie tel quel, sans génération, et `"TAILORED"` (par défaut) en compose un autre. `"forceCoverLetter": true` demande une lettre même si l'offre n'en réclame pas.
 
 L'API n'authentifie pas encore les utilisateurs : elle n'écoute que sur `127.0.0.1`.
 
@@ -78,7 +85,7 @@ L'import par URL lit les pages qui décrivent leur offre au format schema.org `J
 | `greenhouse-…`, `lever-…`, `ashby-…` | Une par entreprise de `apps/api/src/jobs/config/ats-sources.json` |
 | Flux RSS ou JSON                     | `JOB_SOURCES`                                                     |
 
-Une source sans clé est ignorée avec un avertissement au démarrage. Le worker les collecte toutes à son premier lancement, puis toutes les `JOB_SYNC_INTERVAL_HOURS` heures. `pnpm seed` lance une collecte sans démarrer l'application.
+Une source sans clé est ignorée avec un avertissement au démarrage. Le worker les collecte toutes à son premier lancement, puis toutes les `JOB_SYNC_INTERVAL_HOURS` heures ; `0` arrête cette collecte automatique. `pnpm seed` lance une collecte sans démarrer l'application.
 
 Adzuna ne fournit qu'un extrait de chaque description : le score de ces offres repose sur moins d'éléments.
 
@@ -108,3 +115,7 @@ Adzuna ne fournit qu'un extrait de chaque description : le score de ces offres r
 - [ADR-002 : API synchrone et workers asynchrones](docs/adr/002-api-et-workers.md)
 - [ADR-003 : stratégie anti-hallucination](docs/adr/003-anti-hallucination.md)
 - [ADR-004 : génération PDF déterministe](docs/adr/004-pdf-deterministe.md)
+
+## Données tierces
+
+Les filtres par pays, région et ville s'appuient sur [GeoNames](https://www.geonames.org/) (licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), réduit par `apps/api/assets/build-places.mjs` dans `apps/api/assets/places.tsv`.

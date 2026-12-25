@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Query, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, Put, Query, Res } from '@nestjs/common';
 import {
   type ImportedOffer,
   type ImportOffer,
@@ -11,6 +11,8 @@ import {
   type StartIngestion,
   startIngestionSchema,
   type SyncResult,
+  type TriageOffer,
+  triageOfferSchema,
 } from '@shift/shared';
 import type { ServerResponse } from 'node:http';
 import { z } from 'zod';
@@ -57,6 +59,15 @@ export class JobsController {
     @Query('userId', { schema: z.uuid() }) userId: string,
   ): Promise<JobDetail> {
     return this.feed.detail(id, userId);
+  }
+
+  @Put(':id/triage')
+  @HttpCode(204)
+  triage(
+    @Param('id', { schema: z.uuid() }) id: string,
+    @Body({ schema: triageOfferSchema }) body: TriageOffer,
+  ): Promise<void> {
+    return this.feed.triage(id, body);
   }
 
   /** Un texte est enregistré aussitôt (201) ; une URL est lue par le worker (202). */
