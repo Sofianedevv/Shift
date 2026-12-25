@@ -10,6 +10,15 @@ import { type GenerationRequest, LlmProvider } from './llm.provider.js';
 const EMBEDDING_MODEL = 'text-embedding-3-small';
 const EMBEDDING_DIMENSIONS = 1536;
 
+/** Sans la `SyntaxError` d'origine : son message cite la réponse, donc le CV. */
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new RunError('La réponse du modèle n’est pas du JSON.');
+  }
+}
+
 @Injectable()
 export class OpenAiProvider extends LlmProvider {
   readonly model: string;
@@ -51,7 +60,7 @@ export class OpenAiProvider extends LlmProvider {
     if (response.status !== 'completed' || response.output_text === '') {
       throw new RunError('Le modèle n’a pas rendu de réponse complète.');
     }
-    const result = schema.safeParse(JSON.parse(response.output_text));
+    const result = schema.safeParse(parseJson(response.output_text));
     if (!result.success) throw new RunError('La réponse du modèle ne respecte pas le format.');
     return result.data;
   }

@@ -22,11 +22,13 @@
     "@nestjs/common": "^12.7.6",
     "@nestjs/core": "^12.7.6",
     "@nestjs/platform-express": "^12.7.6",
+    "@nestjs/throttler": "^6.8.0",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "@shift/shared": "workspace:*",
     "bullmq": "^6.9.0",
     "fast-xml-parser": "^5.12.1",
+    "helmet": "^9.0.0",
     "ioredis": "^6.2.0",
     "nestjs-pino": "^5.3.2",
     "openai": "^7.82.0",
@@ -34,6 +36,7 @@
     "pino": "^10.4.0",
     "pino-http": "^11.0.0",
     "playwright": "1.66.1",
+    "prisma": "7.10.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
     "zod": "catalog:"
@@ -43,7 +46,6 @@
     "@nestjs/testing": "^12.7.6",
     "@types/emscripten": "^1.41.6",
     "@types/node": "catalog:",
-    "prisma": "7.10.1",
     "typescript": "catalog:",
     "vitest": "^5.1.2"
   }

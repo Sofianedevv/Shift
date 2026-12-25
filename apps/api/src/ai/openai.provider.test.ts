@@ -56,6 +56,14 @@ it.each([
   await expect(setup(200, body).generate(answer)).rejects.toMatchObject({ retryable: false });
 });
 
+it('ne cite pas une réponse illisible, qui peut contenir le CV', async () => {
+  const failure = setup(200, reply('Camille Test')).generate(answer);
+  await expect(failure).rejects.toMatchObject({
+    name: 'RunError',
+    message: expect.not.stringContaining('Camille') as unknown,
+  });
+});
+
 it.each([
   [400, false],
   [401, true],

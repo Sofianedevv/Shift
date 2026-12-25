@@ -1,6 +1,6 @@
 # ADR-004 : Génération PDF déterministe
 
-- Statut : accepté ; mis en œuvre pour le CV, hors image Docker, aperçu web et tests visuels
+- Statut : accepté ; mis en œuvre pour le CV, hors aperçu web et tests visuels
 - Date : 2026-12-24
 
 ## Contexte
@@ -17,7 +17,7 @@ Les mêmes données, le même gabarit et la même image d'exécution donnent le 
 
 ### Moyens
 
-- **Environnement figé** : version exacte de Playwright, et image Docker de la même version. Une version différente ne trouverait pas son navigateur.
+- **Environnement figé** : version exacte de Playwright, qui installe elle-même son Chromium dans l’image Docker du worker.
 - **Polices embarquées** dans le dépôt et intégrées au HTML. Le rendu attend leur chargement ; un test vérifie qu'elles figurent dans le PDF, y compris avec JavaScript désactivé dans la page.
 - **Aucune variable cachée** : le gabarit ne lit ni l'heure, ni la langue du système. Une date affichée est une donnée d'entrée.
 - **Format fixé par le CSS** : `@page { size: A4 }` avec `preferCSSPageSize: true`, et `printBackground: true`.

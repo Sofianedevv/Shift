@@ -1,122 +1,113 @@
 # Shift
 
-Agrégateur d'offres d'emploi : correspondance sémantique, adaptation de CV et de lettre de motivation à partir de faits vérifiés, file « Prêt à envoyer » validée par l'utilisateur.
+[![CI](https://github.com/Sofianedevv/Shift/actions/workflows/ci.yml/badge.svg)](https://github.com/Sofianedevv/Shift/actions/workflows/ci.yml)
 
-> État : collecte des offres, profil, pré-filtre, score de correspondance, adaptation du CV et de la lettre, export PDF du CV, interface de relecture et de suivi. La modification manuelle d'une phrase et l'envoi automatique ne sont pas développés.
+Shift collecte des offres d'emploi, les note face à un profil, puis adapte le CV et la lettre de motivation à l'offre choisie. Un LLM rédige ; du code refuse les nombres, technologies et noms qu'il ne retrouve pas dans les sources citées ; l'utilisateur relit et valide. Rien n'est envoyé à sa place.
 
-## Démarrer
+**Pile** : TypeScript strict, Next.js 16, NestJS 12, PostgreSQL et pgvector, Redis et BullMQ, Prisma 7, Zod 4, Playwright, Turborepo.
 
-Prérequis : Node.js 22.14 ou plus récent, Corepack, Docker.
+## Lancer
+
+Avec Docker et Git seulement :
 
 ```bash
-corepack enable
-pnpm install
+git clone https://github.com/Sofianedevv/Shift.git && cd Shift
+cp .env.example .env
+docker compose --profile app up --build --wait
+```
+
+Ouvrir http://localhost:3100, créer un profil (saisie ou CV en PDF), trier les offres, puis en ouvrir une pour adapter le CV. Le worker collecte aussitôt de vraies offres auprès des sources qui ne demandent pas de clé.
+
+La collecte et le score fonctionnent sans clé OpenAI. La rédaction et la similarité sémantique demandent `OPENAI_API_KEY` dans `.env` : ces appels sont payants. Ils transmettent à OpenAI les offres qui respectent les critères de recherche, les faits du profil et le texte d'un CV importé. Du code en retire d'abord les coordonnées, mais peut manquer une forme inhabituelle.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  B[Navigateur] --> W[Web<br/>Next.js]
+  W -->|HTTP, schémas Zod partagés| A[API<br/>NestJS]
+  A -->|écrit l'état| P[(PostgreSQL<br/>pgvector)]
+  A -->|identifiants seulement| R[(Redis<br/>BullMQ)]
+  R --> K[Worker<br/>NestJS]
+  K -->|écrit les résultats| P
+  K --> S[Sources d'offres]
+  K --> O[OpenAI]
+  K --> C[Chromium<br/>PDF]
+```
+
+L'API confie tout travail long au worker. Le worker, second point d'entrée du même code, collecte, note, rédige et imprime. L'interface lit l'avancement dans PostgreSQL, seule source de vérité.
+
+## Choix techniques
+
+| Choix                                              | Pourquoi                                                                                                                                                                                          |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Monorepo, schémas Zod dans `packages/shared`       | Un seul contrat valide les entrées de l'API et type le web ([ADR-001](docs/adr/001-monorepo.md))                                                                                                  |
+| API et worker séparés, reliés par BullMQ           | Un LLM lent ou un pic de collecte ne ralentit pas les requêtes. Un job interrompu est repris, et seule la dernière exécution peut écrire son résultat ([ADR-002](docs/adr/002-api-et-workers.md)) |
+| Score calculé par du code, sans LLM                | Chaque critère affiche son motif. Gratuit sans clé ; avec une clé, des embeddings affinent le critère « Compétences » ([ADR-003](docs/adr/003-anti-hallucination.md#score-de-correspondance))     |
+| pgvector plutôt qu'une base vectorielle dédiée     | Offres et embeddings restent dans la même base et les mêmes requêtes                                                                                                                              |
+| CV composé, imprimé par Chromium depuis un gabarit | Même contenu, même mise en page, texte lisible par un logiciel de tri de CV ([ADR-004](docs/adr/004-pdf-deterministe.md))                                                                         |
+
+## Garde-fou contre les hallucinations
+
+Demander à un LLM de ne rien inventer ne garantit rien. Shift traite donc sa réponse comme une donnée non fiable, qu'il compose un nouveau CV ou réécrive des passages du CV importé :
+
+1. **Des faits numérotés.** Le modèle reçoit le profil sous forme de faits identifiés. Dans le CV, les champs employeur, dates et diplômes ne sont pas remplis par le modèle.
+2. **Des phrases sourcées.** Chaque phrase sur le candidat cite les faits qui la justifient.
+3. **Un contrôle par du code.** Un nombre, une technologie ou un nom absent des faits cités fait refuser la réponse.
+4. **Deux relances au plus.** Le modèle reçoit la liste de ses erreurs. S'il échoue encore, un CV composé par Shift est rejeté ; dans un CV importé, chaque passage refusé garde son texte d'origine, et le dossier est rejeté si rien n'est accepté.
+5. **Une validation humaine.** L'utilisateur relit chaque phrase à côté de sa source. Seule une révision validée entre dans « Prêt à envoyer ». Choisir d'envoyer son propre CV tel quel vaut validation.
+
+Exemple : l'offre demande Kafka, que le profil ne contient pas.
+
+| Réponse du modèle, source `exp-1`                         | Verdict                          |
+| --------------------------------------------------------- | -------------------------------- |
+| « Développement de services TypeScript avec **Kafka**. »  | Refusée, renvoyée au modèle      |
+| « Développement de services TypeScript avec PostgreSQL. » | Acceptée, soumise à la relecture |
+
+Ce scénario est [testé de bout en bout](apps/web/e2e/jobs.e2e.ts). **Limite connue** : une exagération sans chiffre ni nom (« a participé à » devenu « a dirigé ») échappe au contrôle ; la relecture sert à la repérer. L'[ADR-003](docs/adr/003-anti-hallucination.md#ce-que-ce-contrôle-ne-détecte-pas) liste les autres cas.
+
+## Qualité et sécurité
+
+- **CI** : format, lint typé, types, tests unitaires, build, puis tests E2E dans Chromium avec de vrais PostgreSQL et Redis. Un échec E2E publie la trace et la capture d'écran.
+- **Entrées** : Zod valide les requêtes HTTP, les jobs, les réponses des services externes et du LLM, et les variables d'environnement au démarrage.
+- **HTTP** : Helmet et limite de débit sur l'API, en-têtes de sécurité sur le web.
+- **Données personnelles** : ni CV ni coordonnées dans les journaux ou dans Redis.
+
+## Développer
+
+Prérequis : Node.js 22.14, Corepack, Docker.
+
+```bash
+corepack enable && pnpm install
 pnpm --filter @shift/api exec playwright install --only-shell chromium
 cp .env.example .env
-pnpm infra:up
-pnpm db:migrate
+pnpm infra:up && pnpm db:migrate
 pnpm dev
 ```
 
-- Web : http://localhost:3100
-- API : http://localhost:3101/health
+`pnpm test` lance les tests unitaires, `pnpm test:e2e` les tests E2E. Ces derniers utilisent leur propre base et n'appellent ni OpenAI ni les sources d'offres.
 
-Si `API_PORT` change, indiquer l'adresse au web dans `apps/web/.env.local` : `API_URL=http://127.0.0.1:<port>`.
+Pages, routes et sources de collecte : [référence](docs/reference.md).
 
-`pnpm dev` lance aussi le worker, qui lit les files Redis (ADR-002).
+## Déployer
 
-Renseigner `OPENAI_API_KEY` dans `.env` pour les embeddings et la rédaction. Dès lors, le worker envoie à OpenAI les offres retenues par le pré-filtre et les faits du profil, sans les coordonnées ; ces appels sont payants. Sans clé, la collecte et le score fonctionnent, sans similarité sémantique.
+Après une CI réussie sur `main`, [`deploy.yml`](.github/workflows/deploy.yml) publie trois images sur GHCR : `shift-api`, `shift-worker` et `shift-web`. Il ne met aucun serveur à jour. Sur un serveur, avec `docker-compose.yml` et un `.env` dont `POSTGRES_PASSWORD` est changé (lettres et chiffres seulement) :
 
-## Tests
-
-`pnpm test` lance les tests unitaires. `pnpm test:e2e` construit l'application et la pilote dans Chromium, avec PostgreSQL et Redis démarrés ; il utilise sa propre base `shift_e2e` et n'appelle ni OpenAI ni les sources d'offres.
-
-## Interface
-
-| Page         | Rôle                                                                                                                                                           |
-| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/profile`   | Ouvre ou crée le profil à partir d'une adresse e-mail, puis l'édite ; contrats et villes recherchés en tête de page ; import d'un CV en PDF, conservé tel quel |
-| `/jobs`      | Offres à trier, en pile de cartes : à droite ou cœur pour garder, à gauche ou croix pour passer, clic pour ouvrir                                              |
-| `/jobs/list` | Toutes les offres classées par score, avec filtres et détail des critères                                                                                      |
-| `/saved`     | Offres gardées, dossiers en préparation et offres où l'on a déjà postulé                                                                                       |
-| `/jobs/[id]` | Offre annotée ; CV importé optimisé ou tel quel, ou autre CV ; relecture phrase par phrase                                                                     |
-| `/queue`     | Dossiers validés : PDF, message et réponses à copier, passage à « envoyée »                                                                                    |
-
-Le navigateur ne parle qu'à Next, qui appelle l'API. Next n'écoute lui aussi que sur `127.0.0.1`.
-
-## API
-
-| Route                              | Effet                                                                                                                    |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `GET /health`                      | État de PostgreSQL et Redis ; `503` si l'un manque                                                                       |
-| `POST /profiles`                   | Crée un utilisateur et son profil                                                                                        |
-| `POST /profiles/lookup`            | Retrouve un profil : `{"email":…}`                                                                                       |
-| `POST /profiles/resume-imports`    | Lit un CV : corps PDF brut en `application/pdf`, 5 Mo au plus                                                            |
-| `GET /profiles/resume-imports/:id` | Suivi, puis brouillon de profil ; effacé après une heure                                                                 |
-| `GET /profiles/:userId`            | Dernière version du profil                                                                                               |
-| `PUT /profiles/:userId`            | Ajoute une version                                                                                                       |
-| `PUT /profiles/:userId/resume`     | Conserve un CV à la place du précédent : `?fileName=…`, corps PDF brut                                                   |
-| `GET /profiles/:userId/resume`     | CV conservé, en PDF                                                                                                      |
-| `DELETE /profiles/:userId`         | Efface l'utilisateur et ses versions ; `409` s'il a des candidatures                                                     |
-| `GET /jobs?userId=…`               | Offres classées ; filtres `status`, `minScore`, `remote`, `stack`, `place`, `page`                                       |
-| `GET /jobs/:id?userId=…`           | Offre annotée                                                                                                            |
-| `PUT /jobs/:id/triage`             | Trie une offre : `{"userId":…,"decision":"KEPT"}`, `"PASSED"`, `"APPLIED"` (déjà postulé) ou `null`                      |
-| `POST /jobs/import`                | Importe une offre : `{"type":"text","offer":…}` ou `{"type":"url","url":…}`                                              |
-| `POST /jobs/sync`                  | Collecte toutes les sources et rend `{fetched, inserted, skippedDuplicates, errorsBySource}` ; `429` avant une minute    |
-| `POST /jobs/ingestions`            | Lance la collecte d'une source : `{"source":"nom"}`                                                                      |
-| `GET /jobs/ingestions/:id`         | Suivi d'une collecte ou d'un import par URL                                                                              |
-| `POST /applications`               | Adapte le CV à une offre : `{"userId":…,"jobOfferId":…}` ; `422` si le pré-filtre l'écarte                               |
-| `GET /applications?userId=…`       | Dossiers validés ou envoyés                                                                                              |
-| `PATCH /applications/:id`          | Valide ou marque envoyée une révision : `{"status":…,"revisionId":…}` ; `409` si elle est remplacée, refusée ou sans PDF |
-| `GET /applications/:id/pdf`        | PDF de la dernière révision                                                                                              |
-| `GET /applications/:id`            | État, contenu, alertes et PDF de la dernière révision                                                                    |
-
-`resume` choisit le CV : `"OPTIMIZED"` réécrit le CV importé pour l'offre en gardant sa mise en page, `"IMPORTED"` l'envoie tel quel, sans génération, et `"TAILORED"` (par défaut) en compose un autre. `"forceCoverLetter": true` demande une lettre même si l'offre n'en réclame pas.
-
-L'API n'authentifie pas encore les utilisateurs : elle n'écoute que sur `127.0.0.1`.
-
-L'import par URL lit les pages qui décrivent leur offre au format schema.org `JobPosting`.
-
-### Sources de collecte
-
-| Source                               | Activation                                                        |
-| ------------------------------------ | ----------------------------------------------------------------- |
-| `france-travail`                     | `FRANCE_TRAVAIL_CLIENT_ID` et `FRANCE_TRAVAIL_CLIENT_SECRET`      |
-| `adzuna`                             | `ADZUNA_APP_ID` et `ADZUNA_APP_KEY`                               |
-| `arbeitnow`                          | Active sans clé ; `ARBEITNOW_ENABLED=false` l'ignore              |
-| `greenhouse-…`, `lever-…`, `ashby-…` | Une par entreprise de `apps/api/src/jobs/config/ats-sources.json` |
-| Flux RSS ou JSON                     | `JOB_SOURCES`                                                     |
-
-Une source sans clé est ignorée avec un avertissement au démarrage. Le worker les collecte toutes à son premier lancement, puis toutes les `JOB_SYNC_INTERVAL_HOURS` heures ; `0` arrête cette collecte automatique. `pnpm seed` lance une collecte sans démarrer l'application.
-
-Adzuna ne fournit qu'un extrait de chaque description : le score de ces offres repose sur moins d'éléments.
-
-`JOB_SOURCES` contient un tableau JSON. Une source `xml` lit par défaut un flux RSS ; `fields` associe un champ de l'offre au chemin de sa valeur.
-
-```json
-[
-  { "name": "mon-flux", "format": "xml", "url": "https://exemple.fr/offres.rss" },
-  {
-    "name": "mon-api",
-    "format": "json",
-    "url": "https://exemple.fr/api/offres",
-    "itemsPath": "data.jobs",
-    "fields": {
-      "externalId": "id",
-      "title": "name",
-      "company": "org.name",
-      "descriptionRaw": "body"
-    }
-  }
-]
+```bash
+docker login ghcr.io   # inutile si les paquets sont publics
+docker compose --profile app pull
+docker compose --profile app up --no-build --wait
 ```
 
-## Décisions d'architecture
+- **Ne pas exposer Shift sur Internet en l'état.** Il n'y a pas d'authentification : connaître une adresse e-mail suffit à ouvrir le profil. Le port web n'écoute donc que sur `127.0.0.1` ; y accéder par un tunnel SSH, un VPN ou un proxy qui authentifie.
+- **L'API et le worker partagent un volume** pour les PDF. Railway et Fly.io ne partagent pas un volume entre services : un VPS convient aujourd'hui, ces plateformes demanderont un stockage objet.
 
-- [ADR-001 : monorepo](docs/adr/001-monorepo.md)
-- [ADR-002 : API synchrone et workers asynchrones](docs/adr/002-api-et-workers.md)
-- [ADR-003 : stratégie anti-hallucination](docs/adr/003-anti-hallucination.md)
-- [ADR-004 : génération PDF déterministe](docs/adr/004-pdf-deterministe.md)
+## Feuille de route V2
+
+1. Authentification, puis limite de débit par utilisateur.
+2. PDF dans un stockage objet, pour déployer l'API et le worker séparément.
+3. Modification manuelle d'une phrase, avec les mêmes contrôles affichés en avertissements.
+4. Mesure du taux de détection du garde-fou sur un jeu d'exemples piégés.
 
 ## Données tierces
 
