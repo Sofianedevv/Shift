@@ -10,7 +10,7 @@ export default function Loading() {
           <Skeleton key={index} className={`h-4 shrink-0 ${width}`} />
         ))}
       </div>
-      <div className="grid max-w-[1280px] items-start gap-6 px-4 py-6 lg:grid-cols-[minmax(0,1fr)_304px] lg:px-6">
+      <div className="mx-auto grid max-w-[1280px] items-start gap-6 px-4 py-6 lg:grid-cols-[minmax(0,1fr)_304px] lg:px-6">
         <div className="panel px-5 py-4 lg:px-6">
           <Skeleton className="h-4 w-52" />
           <Skeleton className="mt-2 h-4 w-40" />

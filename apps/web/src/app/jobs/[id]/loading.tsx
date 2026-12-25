@@ -7,7 +7,7 @@ export default function Loading() {
   return (
     <>
       <TopBar title="Offres" back="/jobs" />
-      <div className="max-w-[1280px] px-4 py-6 lg:px-6">
+      <div className="mx-auto max-w-[1280px] px-4 py-6 lg:px-6">
         <Skeleton className="h-6 w-72" />
         <Skeleton className="mt-2 h-4 w-52" />
         <div className="mt-5 flex gap-2">

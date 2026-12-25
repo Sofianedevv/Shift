@@ -36,7 +36,7 @@ export default async function JobPage({ params, searchParams }: PageProps<'/jobs
   return (
     <>
       <TopBar title="Offres" back={`/jobs?status=${feedStatusOf(progress)}&offer=${job.id}`} />
-      <div className="max-w-[1280px] px-4 py-6 lg:px-6">
+      <div className="mx-auto max-w-[1280px] px-4 py-6 lg:px-6">
         <OfferTitle as="h1" job={job} />
         <div className="mt-4 flex flex-wrap gap-2">
           {canTriage(progress) && <TriageActions jobId={job.id} triage={job.triage} />}
