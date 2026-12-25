@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { jobSourcesSchema } from '../../config/job-sources.js';
 import { FeedAdapter } from './feed.adapter.js';
 import { JobPostingPageAdapter } from './job-posting-page.adapter.js';
-import { parseContractType, parseRemoteMode } from './offer-mapping.js';
+import { contractOf, parseContractType, parseRemoteMode } from './offer-mapping.js';
 
 function feed(config: object, body: string): FeedAdapter {
   const [source] = jobSourcesSchema.parse([{ name: 'test', url: 'https://exemple.fr', ...config }]);
@@ -114,4 +114,18 @@ it.each([
   ['FULL_TIME', 'UNKNOWN'],
 ])('lit le contrat « %s »', (text, expected) => {
   expect(parseContractType(text)).toBe(expected);
+});
+
+it.each([
+  ['Offre de stage : data', '', 'INTERNSHIP'],
+  ['Praktikant Consulting (m/w/d)', '', 'INTERNSHIP'],
+  ['Développeur web en alternance', '', 'APPRENTICESHIP'],
+  ['Marketing Manager (befristet auf 8 Monate)', '', 'CDD'],
+  ['Senior Accountant, International', '', 'UNKNOWN'],
+  ['Account Executive, Early-Stage Startups', '', 'UNKNOWN'],
+  ['Développeur', '<p>Permanent position (CDI) based in Paris</p>', 'CDI'],
+  ['Développeur', 'CDI ou CDD selon profil', 'UNKNOWN'],
+])('déduit le contrat de « %s » et « %s » → %s', (title, descriptionRaw, expected) => {
+  expect(contractOf({ contractType: 'UNKNOWN', title, descriptionRaw })).toBe(expected);
+  expect(contractOf({ contractType: 'FREELANCE', title, descriptionRaw })).toBe('FREELANCE');
 });

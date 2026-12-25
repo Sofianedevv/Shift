@@ -3,6 +3,7 @@ import type { ImportedOffer, OfferContent } from '@shift/shared';
 import { PrismaService } from '../database/prisma.service.js';
 import { dedupHash } from './dedup-hash.js';
 import type { SourcedOffer } from './sources/job-source-adapter.js';
+import { contractOf } from './sources/offer-mapping.js';
 
 @Injectable()
 export class OffersService {
@@ -14,7 +15,12 @@ export class OffersService {
    */
   async storeNew(source: string, offers: SourcedOffer[]): Promise<number> {
     const { count } = await this.prisma.jobOffer.createMany({
-      data: offers.map((offer) => ({ ...offer, source, dedupHash: dedupHash(offer) })),
+      data: offers.map((offer) => ({
+        ...offer,
+        contractType: contractOf(offer),
+        source,
+        dedupHash: dedupHash(offer),
+      })),
       skipDuplicates: true,
     });
     return count;
