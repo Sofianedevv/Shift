@@ -6,6 +6,7 @@ Pages, routes HTTP et sources de collecte. Présentation et démarrage : [README
 
 | Page           | Rôle                                                                                                                                                               |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `/`            | Accueil : nombre de candidatures envoyées, dont celles des 7 derniers jours, dossiers prêts et candidatures récentes                                               |
 | `/profile`     | Ouvre ou crée le profil à partir d'une adresse e-mail, puis l'édite par sections ; montre ce que le score y lit ; import d'un CV en PDF, conservé tel quel         |
 | `/jobs`        | Offres classées par score, par étape (recommandées, à préparer, prêtes, envoyées, écartées), avec filtres et recherche ; détail à côté de la liste, tri au clavier |
 | `/jobs/[id]`   | Dossier d'une offre : CV importé optimisé ou tel quel, ou autre CV ; relecture phrase par phrase face à l'offre annotée                                            |
@@ -40,6 +41,7 @@ Le thème suit celui du système ; le choix « Clair » ou « Sombre », en bas 
 | `GET /jobs/ingestions/:id`         | Suivi d'une collecte ou d'un import par URL                                                                                                                                            |
 | `POST /applications`               | Adapte le CV à une offre : `{"userId":…,"jobOfferId":…}` ; `422` si le pré-filtre l'écarte                                                                                             |
 | `GET /applications?userId=…`       | Dossiers validés ou envoyés                                                                                                                                                            |
+| `GET /applications/sent?userId=…`  | Candidatures envoyées ou déclarées, avec leur date, les plus récentes d'abord                                                                                                          |
 | `PATCH /applications/:id`          | Valide une révision, la marque envoyée, ou annule cet envoi : `{"status":…,"revisionId":…}` ; `409` si elle est remplacée, refusée ou sans PDF                                         |
 | `GET /applications/:id/pdf`        | PDF de la dernière révision                                                                                                                                                            |
 | `GET /applications/:id`            | État, contenu, alertes et PDF de la dernière révision                                                                                                                                  |

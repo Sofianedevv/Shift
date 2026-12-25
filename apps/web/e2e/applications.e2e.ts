@@ -253,7 +253,11 @@ test('affiche chaque page sans débordement ni erreur, en grand et en petit', as
     headers: { 'content-type': 'application/pdf' },
   });
   await expect(kept).toBeOK();
-  const [withLetter, imported] = await importOffers(request, userId, gallery);
+  const [withLetter, imported, ...others] = await importOffers(request, userId, gallery);
+  for (const id of others.slice(-2)) {
+    const data = { userId, decision: 'APPLIED' };
+    await expect(await request.put(`${API}/jobs/${id}/triage`, { data })).toBeOK();
+  }
   const letter: CoverLetter = [
     [{ kind: 'connective', text: 'Madame, Monsieur,' }],
     [
@@ -293,8 +297,8 @@ test('affiche chaque page sans débordement ni erreur, en grand et en petit', as
     ['mobile', { width: 390, height: 844 }],
   ] as const) {
     await page.setViewportSize(viewport);
-    for (const name of ['jobs', 'queue', 'profile']) {
-      await page.goto(`/${name}`, { waitUntil: 'networkidle' });
+    for (const name of ['accueil', 'jobs', 'queue', 'profile']) {
+      await page.goto(name === 'accueil' ? '/' : `/${name}`, { waitUntil: 'networkidle' });
       await capture(`${name}-${size}`);
       await page.emulateMedia({ colorScheme: 'dark' });
       await capture(`${name}-${size}-dark`);

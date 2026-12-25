@@ -11,13 +11,14 @@ export function NavLink({
   label,
   children,
 }: {
-  href: '/jobs' | '/queue' | '/profile';
+  href: '/' | '/jobs' | '/queue' | '/profile';
   icon: IconName;
   label: string;
   /** Compteur éventuel. */
   children?: ReactNode;
 }) {
-  const current = usePathname().startsWith(href);
+  const path = usePathname();
+  const current = href === '/' ? path === href : path.startsWith(href);
   return (
     <Link
       href={href}

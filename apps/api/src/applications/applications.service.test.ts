@@ -82,3 +82,20 @@ it('refuse d’envoyer un dossier non validé', async () => {
     ConflictException,
   );
 });
+
+it('réunit dossiers envoyés et candidatures déclarées, les plus récentes d’abord', async () => {
+  const row = (id: string, day: string) => ({
+    updatedAt: new Date(day),
+    jobOffer: { id, title: id, company: null },
+  });
+  const prisma = {
+    applicationDraft: {
+      findMany: () => Promise.resolve([row('ancien', '2026-12-01'), row('dernier', '2026-12-20')]),
+    },
+    offerTriage: { findMany: () => Promise.resolve([row('déclarée', '2026-12-10')]) },
+  } as unknown as PrismaService;
+  const service = new ApplicationsService(prisma, {} as unknown as JobQueues, {} as Env);
+  const sent = await service.sent('moi');
+  expect(sent.map(({ offerId }) => offerId)).toEqual(['dernier', 'déclarée', 'ancien']);
+  expect(sent[0]?.sentAt).toBe('2026-12-20T00:00:00.000Z');
+});

@@ -24,10 +24,11 @@ const readOverview = cache(async (): Promise<JobOverview | { error: string } | n
 export async function AppNav() {
   return (
     <div className="flex h-full flex-col p-3">
-      <Link href="/jobs" className="hidden h-8 items-center self-start rounded-lg px-1.5 lg:flex">
+      <Link href="/" className="hidden h-8 items-center self-start rounded-lg px-1.5 lg:flex">
         <Logo />
       </Link>
       <nav aria-label="Principale" className="grid gap-0.5 lg:mt-4">
+        <NavLink href="/" icon="home" label="Accueil" />
         <NavLink href="/jobs" icon="briefcase" label="Offres">
           <Suspense>
             <Counter of="newOffers" />

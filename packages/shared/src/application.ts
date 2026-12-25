@@ -172,3 +172,15 @@ export const applicationQueueSchema = z.array(
 );
 
 export type QueuedApplication = z.infer<typeof applicationQueueSchema>[number];
+
+/** Candidatures envoyées avec un dossier Shift ou déclarées par l'utilisateur, les plus récentes d'abord. */
+export const sentApplicationsSchema = z.array(
+  z.strictObject({
+    offerId: z.uuid(),
+    title: z.string(),
+    company: z.string().nullable(),
+    sentAt: z.iso.datetime(),
+  }),
+);
+
+export type SentApplication = z.infer<typeof sentApplicationsSchema>[number];

@@ -2,6 +2,7 @@
 
 import type { MasterProfileView, ResumeDraft } from '@shift/shared';
 import { readResumeImport, startResumeImport } from '../lib/actions';
+import { formatDay } from '../lib/labels';
 import { Disclosure } from './ui/disclosure';
 import { Icon } from './ui/icon';
 
@@ -90,10 +91,7 @@ export function ResumeImport({
           <span className="text-muted block text-[13px]">
             Importé le{' '}
             <time dateTime={resume.importedAt} className="num">
-              {new Date(resume.importedAt).toLocaleDateString('fr-FR', {
-                dateStyle: 'long',
-                timeZone: 'Europe/Paris',
-              })}
+              {formatDay(resume.importedAt)}
             </time>
           </span>
         </p>

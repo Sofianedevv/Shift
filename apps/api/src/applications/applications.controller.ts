@@ -17,6 +17,7 @@ import {
   type ListApplications,
   listApplicationsSchema,
   type QueuedApplication,
+  type SentApplication,
   type UpdateApplication,
   updateApplicationSchema,
 } from '@shift/shared';
@@ -43,6 +44,13 @@ export class ApplicationsController {
     @Query({ schema: listApplicationsSchema }) query: ListApplications,
   ): Promise<QueuedApplication[]> {
     return this.applications.queue(query.userId);
+  }
+
+  @Get('sent')
+  sent(
+    @Query({ schema: listApplicationsSchema }) query: ListApplications,
+  ): Promise<SentApplication[]> {
+    return this.applications.sent(query.userId);
   }
 
   @Patch(':id')

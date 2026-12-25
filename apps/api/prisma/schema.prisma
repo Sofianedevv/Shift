@@ -155,6 +155,8 @@ model OfferTriage {
   userId     String         @db.Uuid
   jobOfferId String         @db.Uuid
   decision   TriageDecision
+  /// Pour `APPLIED`, la date de la candidature.
+  updatedAt  DateTime       @default(now()) @updatedAt @db.Timestamptz
   user       User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   jobOffer   JobOffer       @relation(fields: [jobOfferId], references: [id], onDelete: Cascade)
 
