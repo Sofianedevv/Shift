@@ -1,11 +1,11 @@
-import type { JobDetail, TriageDecision } from '@shift/shared';
+import type { JobDetail, ResumeMode } from '@shift/shared';
 import Link from 'next/link';
 import { canPrepare, canTriage, type Job } from '../lib/filters';
 import { offerFacts } from '../lib/labels';
 import type { OfferText } from '../lib/offer-text';
 import { AnnotatedOffer } from './annotated-offer';
 import { MatchBreakdown } from './match-breakdown';
-import { TriageButtons } from './triage-buttons';
+import { type Decision, TriageButtons } from './triage-buttons';
 import { Icon } from './ui/icon';
 import { Skeleton } from './ui/skeleton';
 
@@ -48,30 +48,42 @@ export function ApplyLink({ job }: { job: Pick<JobDetail, 'applyUrl' | 'applyEma
   return null;
 }
 
+const RESUME_CHOICES: { mode: ResumeMode; label: string }[] = [
+  { mode: 'OPTIMIZED', label: 'Optimiser mon CV' },
+  { mode: 'IMPORTED', label: 'Utiliser mon CV' },
+  { mode: 'TAILORED', label: 'Créer un CV' },
+];
+
 /** Actions possibles à l'étape où en est l'offre. */
 export function OfferActions({
   job,
+  hasResume,
   onPrepare,
   onTriage,
 }: {
   job: Job;
-  onPrepare: (job: Job) => void;
-  onTriage: (job: Job, decision: TriageDecision | null) => void;
+  hasResume: boolean;
+  onPrepare: (job: Job, mode: ResumeMode) => void;
+  onTriage: (job: Job, decision: Decision | null) => void;
 }) {
+  // Sans CV importé, il n'y a rien à optimiser ni à envoyer tel quel.
+  const choices = RESUME_CHOICES.filter(({ mode }) => hasResume || mode === 'TAILORED');
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {canPrepare(job) && (
-        <button
-          type="button"
-          aria-keyshortcuts="p"
-          className="button button-primary"
-          onClick={() => {
-            onPrepare(job);
-          }}
-        >
-          Préparer le CV adapté
-        </button>
-      )}
+      {canPrepare(job) &&
+        choices.map(({ mode, label }, index) => (
+          <button
+            key={mode}
+            type="button"
+            aria-keyshortcuts={index === 0 ? 'p' : undefined}
+            className={index === 0 ? 'button button-primary' : 'button'}
+            onClick={() => {
+              onPrepare(job, mode);
+            }}
+          >
+            {label}
+          </button>
+        ))}
       {job.status === 'READY_TO_SEND' && (
         <Link href="/queue" className="button button-primary">
           Voir dans la file d’envoi
@@ -97,8 +109,16 @@ export function OfferActions({
       <ApplyLink job={job} />
       {canPrepare(job) && (
         <p className="text-soft order-last basis-full text-[13px]">
+          {!hasResume && (
+            <>
+              <Link href="/profile" className="link">
+                Importez votre CV
+              </Link>{' '}
+              pour l’optimiser ou l’utiliser tel quel.{' '}
+            </>
+          )}
           <Link href={`/jobs/${job.id}`} className="link">
-            Utiliser mon CV tel quel, ou en créer un autre
+            Plus d’options, dont la lettre
           </Link>
         </p>
       )}

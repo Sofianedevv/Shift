@@ -6,8 +6,18 @@ import {
   type MasterProfile,
   type OfferContent,
 } from '@shift/shared';
-import { type APIRequestContext, expect, test } from '@playwright/test';
-import { API, BEST, detail, importOffers, openFeed, profile, row, signIn } from './fixtures';
+import { type APIRequestContext, expect, type Page, test } from '@playwright/test';
+import {
+  API,
+  BEST,
+  detail,
+  importOffers,
+  offers,
+  openFeed,
+  profile,
+  row,
+  signIn,
+} from './fixtures';
 
 // Un seul test à la fois peut ouvrir le faux modèle à l'adresse que connaît le worker.
 test.describe.configure({ mode: 'default' });
@@ -56,7 +66,7 @@ test('prépare un dossier, refuse une invention, le valide, puis note son envoi'
   const model = await fakeModel([reply(invented), reply(HONEST)]);
   try {
     await openFeed(page, request);
-    await detail(page).getByRole('button', { name: 'Préparer le CV adapté' }).click();
+    await detail(page).getByRole('button', { name: 'Créer un CV' }).click();
     await expect(page.getByText('Dossier en préparation…')).toBeVisible();
     await page.getByRole('button', { name: 'Ouvrir', exact: true }).click();
 
@@ -98,6 +108,36 @@ test('prépare un dossier, refuse une invention, le valide, puis note son envoi'
   await expect(page.getByRole('region', { name: 'Envoyées' })).toContainText(BEST);
   await page.getByRole('button', { name: 'Annuler' }).click();
   await expect(dossier).toBeVisible();
+});
+
+/** Conserve un CV sur le profil. L'API refuse un PDF presque sans texte : elle y voit un scan. */
+async function importResume(page: Page, request: APIRequestContext, userId: string) {
+  await page.setContent(`<h1>Camille Martin</h1><p>${`${HONEST} `.repeat(10)}</p>`);
+  const kept = await request.put(`${API}/profiles/${userId}/resume?fileName=Camille-Martin.pdf`, {
+    data: await page.pdf(),
+    headers: { 'content-type': 'application/pdf' },
+  });
+  await expect(kept).toBeOK();
+}
+
+test('propose les trois CV sur l’offre et utilise le CV importé tel quel', async ({
+  page,
+  request,
+}) => {
+  const userId = await signIn(page, request);
+  await importResume(page, request, userId);
+  await importOffers(request, userId, offers);
+  await page.goto('/jobs');
+  const panel = detail(page);
+  await expect(panel.getByRole('button', { name: 'Optimiser mon CV' })).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Créer un CV' })).toBeVisible();
+  await panel.getByRole('button', { name: 'Utiliser mon CV' }).click();
+  await expect(page.getByText('Dossier prêt à envoyer')).toBeVisible();
+  // L'offre reste ouverte, avec la suite à lui donner.
+  await expect(panel.getByRole('heading', { name: BEST })).toBeVisible();
+  await expect(panel.getByRole('link', { name: 'Voir dans la file d’envoi' })).toBeVisible();
+  await page.goto('/queue');
+  await expect(page.getByRole('article').filter({ hasText: BEST })).toBeVisible();
 });
 
 // Bordeaux, et jamais en télétravail : ces offres restent hors de celles que comptent les autres tests.
@@ -247,13 +287,7 @@ test('affiche chaque page sans débordement ni erreur, en grand et en petit', as
 }) => {
   test.slow();
   const userId = await signIn(page, request, candidate);
-  // L'API refuse un PDF presque sans texte : elle y voit un scan.
-  await page.setContent(`<h1>Camille Martin</h1><p>${`${HONEST} `.repeat(10)}</p>`);
-  const kept = await request.put(`${API}/profiles/${userId}/resume?fileName=Camille-Martin.pdf`, {
-    data: await page.pdf(),
-    headers: { 'content-type': 'application/pdf' },
-  });
-  await expect(kept).toBeOK();
+  await importResume(page, request, userId);
   const [withLetter, imported, ...others] = await importOffers(request, userId, gallery);
   for (const id of others.slice(-2)) {
     const data = { userId, decision: 'APPLIED' };

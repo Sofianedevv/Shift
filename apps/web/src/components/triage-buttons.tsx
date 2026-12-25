@@ -6,18 +6,19 @@ import { triageOffer } from '../lib/actions';
 import { useToast } from './ui/toast';
 
 const DECISIONS = [
-  { decision: 'KEPT', label: 'Garder', key: 's' },
-  { decision: 'PASSED', label: 'Passer', key: 'd' },
-  { decision: 'APPLIED', label: 'J’ai postulé', key: undefined },
+  { decision: 'KEPT', label: 'Ajouter à ma liste', chosen: 'Dans ma liste', key: 's' },
+  { decision: 'APPLIED', label: 'J’ai postulé', chosen: 'J’ai postulé', key: undefined },
 ] as const;
 
-/** Cliquer sur le choix enfoncé l'annule ; une candidature déclarée par erreur redevient gardée. */
+export type Decision = (typeof DECISIONS)[number]['decision'];
+
+/** Cliquer sur le choix enfoncé l'annule ; une candidature déclarée par erreur revient dans la liste. */
 export function TriageButtons({
   triage,
   onDecide,
 }: {
   triage: TriageDecision | null;
-  onDecide: (decision: TriageDecision | null) => void;
+  onDecide: (decision: Decision | null) => void;
 }) {
   return (
     // Sur petit écran, une ligne à elles seules sous l'action principale et le lien de l'offre.
@@ -26,7 +27,7 @@ export function TriageButtons({
       aria-label="Trier cette offre"
       className="order-last flex basis-full gap-2 lg:order-none lg:basis-auto"
     >
-      {DECISIONS.map(({ decision, label, key }) => (
+      {DECISIONS.map(({ decision, label, chosen, key }) => (
         <button
           key={decision}
           type="button"
@@ -38,7 +39,7 @@ export function TriageButtons({
             else onDecide(decision === 'APPLIED' ? 'KEPT' : null);
           }}
         >
-          {label}
+          {triage === decision ? chosen : label}
         </button>
       ))}
     </div>

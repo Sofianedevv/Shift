@@ -86,16 +86,23 @@ test('change d’étape juste après une sélection, même si la page tarde', as
   await expect(page).toHaveURL(/status=DISCARDED$/);
 });
 
-test('garde, passe et annule sans quitter la liste', async ({ page, request }) => {
+test('ajoute à la liste, retire et annule sans quitter la liste', async ({ page, request }) => {
   await openFeed(page, request);
   const panel = detail(page);
-  await panel.getByRole('button', { name: 'Garder' }).click();
-  await expect(page.getByText('Offre gardée')).toBeVisible();
-  await expect(panel.getByRole('heading', { name: MIDDLE })).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Passer' })).toHaveCount(0);
+  await panel.getByRole('button', { name: 'Ajouter à ma liste' }).click();
+  await expect(page.getByText('Offre ajoutée à votre liste')).toBeVisible();
   await expect(page.getByRole('link', { name: /Offres.*2 à trier/ })).toBeVisible();
+  // L'offre reste ouverte, et ne quitte la liste qu'à l'ouverture d'une autre.
+  await expect(panel.getByRole('heading', { name: BEST })).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Dans ma liste', pressed: true })).toBeVisible();
+  await expectOffers(page, BEST, MIDDLE, LOWEST);
+  await row(page, MIDDLE).click();
+  await expectOffers(page, MIDDLE, LOWEST);
 
-  await page.keyboard.press('d');
-  await expect(page.getByText('Offre écartée')).toBeVisible();
+  await page.keyboard.press('s');
+  await expect(page.getByRole('link', { name: /Offres.*1 à trier/ })).toBeVisible();
+  await row(page, LOWEST).click();
   await expectOffers(page, LOWEST);
   await page.getByRole('button', { name: 'Annuler' }).last().click();
   await expectOffers(page, MIDDLE, LOWEST);
@@ -103,8 +110,10 @@ test('garde, passe et annule sans quitter la liste', async ({ page, request }) =
   await openStage(page, 'À préparer');
   await expectOffers(page, BEST);
   // Cliquer sur le choix enfoncé l'annule.
-  await panel.getByRole('button', { name: 'Garder', pressed: true }).click();
-  await expect(page.getByText('Offre remise à trier')).toBeVisible();
+  await panel.getByRole('button', { name: 'Dans ma liste', pressed: true }).click();
+  await expect(page.getByText('Offre retirée de votre liste')).toBeVisible();
+  await expect(panel.getByRole('heading', { name: BEST })).toBeVisible();
+  await page.reload();
   await expect(page.getByRole('heading', { name: 'Aucune offre à préparer' })).toBeVisible();
   await openStage(page, 'Recommandées');
   await expectOffers(page, BEST, MIDDLE, LOWEST);
@@ -126,7 +135,7 @@ test('parcourt la liste au clavier, lettres comprises ou non', async ({ page, re
   await expect(detail(page)).toBeFocused();
 
   await page.getByRole('button', { name: 'Désactiver les raccourcis' }).click();
-  await page.keyboard.press('d');
+  await page.keyboard.press('s');
   await page.keyboard.press('ArrowUp');
   await expect(title).toHaveText(BEST);
   await expectOffers(page, BEST, MIDDLE, LOWEST);
@@ -139,7 +148,7 @@ test('retrouve l’offre ouverte en revenant de son dossier', async ({ page, req
     'https://exemple.fr/postuler',
   );
   await row(page, MIDDLE).click();
-  await detail(page).getByRole('link', { name: 'Utiliser mon CV tel quel' }).click();
+  await detail(page).getByRole('link', { name: 'Plus d’options' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(MIDDLE);
   await page.getByRole('main').getByRole('link', { name: 'Offres' }).click();
   await expect(detail(page).getByRole('heading', { name: MIDDLE })).toBeVisible();
@@ -157,7 +166,9 @@ test.describe('sur petit écran', () => {
     await expect(sheet).toBeHidden();
 
     await row(page, MIDDLE).click();
-    await sheet.getByRole('button', { name: 'Passer' }).click();
+    await sheet.getByRole('button', { name: 'Ajouter à ma liste' }).click();
+    await expect(sheet.getByRole('button', { name: 'Dans ma liste' })).toBeVisible();
+    await page.goBack();
     await expect(sheet).toBeHidden();
     await expectOffers(page, BEST, LOWEST);
   });
@@ -177,11 +188,11 @@ test('déclare une candidature, puis se ravise', async ({ page, request }) => {
   await page.getByRole('link', { name: 'Tout voir' }).click();
   await expectOffers(page, BEST);
 
-  // Une candidature déclarée par erreur redevient gardée.
+  // Une candidature déclarée par erreur revient dans la liste.
   await expect(applied).toHaveAttribute('aria-pressed', 'true');
   await applied.click();
-  await expect(page.getByText('Offre gardée')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Aucune candidature envoyée' })).toBeVisible();
+  await expect(page.getByText('Offre ajoutée à votre liste')).toBeVisible();
+  await expect(applied).toHaveAttribute('aria-pressed', 'false');
   await openStage(page, 'À préparer');
   await expectOffers(page, BEST);
   await page.goto('/');
@@ -189,7 +200,7 @@ test('déclare une candidature, puis se ravise', async ({ page, request }) => {
   await best.getByRole('link', { name: LOWEST }).click();
   await expect(detail(page).getByRole('heading', { name: LOWEST })).toBeVisible();
   await page.goBack();
-  await page.getByRole('link', { name: '1 offre gardée sans dossier' }).click();
+  await page.getByRole('link', { name: '1 offre de votre liste sans dossier' }).click();
   await expectOffers(page, BEST);
 });
 

@@ -1,4 +1,9 @@
-import { type FeedStatus, ingestionRunViewSchema, jobFeedSchema } from '@shift/shared';
+import {
+  type FeedStatus,
+  ingestionRunViewSchema,
+  jobFeedSchema,
+  masterProfileViewSchema,
+} from '@shift/shared';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
@@ -24,13 +29,14 @@ export default async function JobsPage({ searchParams }: PageProps<'/jobs'>) {
   const filter = parseFilters(params);
   const importId = z.uuid().safeParse(params.import).data;
   const query = new URLSearchParams({ ...toQuery(filter), userId });
-  const [feed, run] = await Promise.all([
+  const [feed, profile, run] = await Promise.all([
     apiOrNull(`/jobs?${query.toString()}`, jobFeedSchema),
+    apiOrNull(`/profiles/${userId}`, masterProfileViewSchema),
     importId === undefined
       ? null
       : apiOrNull(`/jobs/ingestions/${importId}`, ingestionRunViewSchema),
   ]);
-  if (!feed) redirect('/profile');
+  if (!feed || !profile) redirect('/profile');
 
   const { status, page, ...criteria } = filter;
   const active = Object.values(criteria).filter((value) => value !== undefined).length;
@@ -70,6 +76,7 @@ export default async function JobsPage({ searchParams }: PageProps<'/jobs'>) {
         key={jobsHref(filter)}
         items={feed.items}
         status={status}
+        hasResume={profile.resume !== null}
         empty={
           active > 0 || page > 1 ? (
             <Notice title="Aucune offre ne correspond à ces filtres">
@@ -96,7 +103,7 @@ const EMPTY: Record<FeedStatus, { title: string; text: string }> = {
   },
   TO_PREPARE: {
     title: 'Aucune offre à préparer',
-    text: 'Gardez une offre recommandée : elle vous attendra ici, avec les dossiers à relire.',
+    text: 'Ajoutez une offre recommandée à votre liste : elle vous attendra ici, avec les dossiers à relire.',
   },
   READY: {
     title: 'Aucun dossier prêt',
@@ -108,7 +115,7 @@ const EMPTY: Record<FeedStatus, { title: string; text: string }> = {
   },
   DISCARDED: {
     title: 'Aucune offre écartée',
-    text: 'Les offres que vous passez, ou que vos critères écartent, restent consultables ici.',
+    text: 'Les offres que vos critères écartent restent consultables ici.',
   },
 };
 
