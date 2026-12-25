@@ -1,28 +1,42 @@
 import type { Metadata } from 'next';
-import { Instrument_Sans, Newsreader } from 'next/font/google';
-import Link from 'next/link';
+import { Geist, JetBrains_Mono } from 'next/font/google';
 import type { ReactNode } from 'react';
-import { MainNav } from '../components/main-nav';
+import { AppNav } from '../components/app-nav';
+import { MobileNav } from '../components/mobile-nav';
+import { ToastProvider } from '../components/ui/toast';
 import './globals.css';
 
-const instrument = Instrument_Sans({ subsets: ['latin'], variable: '--font-instrument' });
-const newsreader = Newsreader({ subsets: ['latin'], variable: '--font-newsreader' });
+const geist = Geist({ subsets: ['latin'], variable: '--font-geist' });
+const jetbrains = JetBrains_Mono({ subsets: ['latin'], variable: '--font-jetbrains' });
 
 export const metadata: Metadata = { title: { default: 'Shift', template: '%s · Shift' } };
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
-    <html lang="fr" className={`${instrument.variable} ${newsreader.variable}`}>
+    <html lang="fr" className={`${geist.variable} ${jetbrains.variable}`}>
       <body>
-        <header className="border-line bg-card border-b">
-          <div className="mx-auto flex h-14 max-w-[1440px] items-center gap-2 px-4 sm:gap-8 sm:px-8">
-            <Link href="/jobs" className="text-lg font-semibold">
-              Shift
-            </Link>
-            <MainNav />
+        <a
+          href="#main"
+          className="button button-primary fixed top-2 left-2 z-30 not-focus-visible:sr-only"
+        >
+          Aller au contenu
+        </a>
+        <ToastProvider>
+          <div className="lg:grid lg:grid-cols-[224px_minmax(0,1fr)]">
+            <aside
+              aria-label="Navigation"
+              className="border-line bg-card sticky top-0 hidden h-dvh border-r lg:block"
+            >
+              <AppNav />
+            </aside>
+            <MobileNav>
+              <AppNav />
+            </MobileNav>
+            <main id="main" className="min-w-0">
+              {children}
+            </main>
           </div>
-        </header>
-        <main className="mx-auto max-w-[1440px] px-4 pt-8 pb-16 sm:px-8 sm:pt-10">{children}</main>
+        </ToastProvider>
       </body>
     </html>
   );

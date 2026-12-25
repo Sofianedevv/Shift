@@ -2,6 +2,8 @@
 
 import type { MasterProfileView, ResumeDraft } from '@shift/shared';
 import { readResumeImport, startResumeImport } from '../lib/actions';
+import { Disclosure } from './ui/disclosure';
+import { Icon } from './ui/icon';
 
 const POLL_MS = 1_500;
 const MAX_WAIT_MS = 5 * 60_000;
@@ -36,25 +38,9 @@ export function ResumeImport({
   pending: boolean;
   onSubmit: (file: FormData) => void;
 }) {
-  return (
-    <section className="panel p-6">
-      <h2>{resume ? 'Votre CV' : 'Importer un CV'}</h2>
-      {resume && (
-        <div className="border-line mt-4 border-b pb-4">
-          <p className="font-medium wrap-anywhere">{resume.fileName}</p>
-          <p className="text-muted text-sm">
-            Importé le{' '}
-            {new Date(resume.importedAt).toLocaleDateString('fr-FR', {
-              dateStyle: 'long',
-              timeZone: 'Europe/Paris',
-            })}
-          </p>
-          <a href="/profile/resume" target="_blank" rel="noreferrer" className="button mt-3">
-            Ouvrir le PDF
-          </a>
-        </div>
-      )}
-      <p id="resume-help" className="text-soft mt-3 max-w-[65ch] text-sm">
+  const upload = (
+    <>
+      <p id="resume-help" className="text-soft mt-2 max-w-[65ch]">
         {resume
           ? 'Un nouveau PDF remplace celui-ci et complète votre profil.'
           : 'Votre PDF, de 5 Mo au plus, est conservé ici pour vos candidatures et remplit votre profil.'}{' '}
@@ -63,7 +49,7 @@ export function ResumeImport({
         conservé.
       </p>
       <form
-        className="mt-4 flex flex-wrap items-center gap-3"
+        className="mt-4 flex flex-wrap items-center gap-2"
         onSubmit={(event) => {
           event.preventDefault();
           onSubmit(new FormData(event.currentTarget));
@@ -77,22 +63,56 @@ export function ResumeImport({
           disabled={pending}
           aria-label="CV au format PDF"
           aria-describedby="resume-help"
-          className="control max-w-sm"
+          className="control file:bg-raised h-9 max-w-sm p-0 leading-[34px] file:mr-3 file:h-full file:cursor-pointer file:rounded-l-lg file:border-0 file:px-3 file:font-medium"
         />
         <button type="submit" disabled={pending} className="button">
           {pending ? 'Lecture du CV…' : resume ? 'Remplacer le CV' : 'Importer et enregistrer'}
         </button>
       </form>
-      <div role="status" className="text-sm">
-        {pending && <p className="text-soft mt-3">Cela peut prendre une minute</p>}
+      <p role="status" className="text-soft">
+        {pending && <span className="mt-3 block">Cela peut prendre une minute</span>}
+      </p>
+    </>
+  );
+  if (!resume) {
+    return (
+      <section className="panel p-5 lg:px-6">
+        <h2>Importer un CV</h2>
+        {upload}
+      </section>
+    );
+  }
+  return (
+    <section aria-label="Votre CV" className="panel px-5 py-4 lg:px-6">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <p className="min-w-0 flex-1 basis-52 wrap-anywhere">
+          <span className="font-medium">{resume.fileName}</span>
+          <span className="text-muted block text-[13px]">
+            Importé le{' '}
+            <time dateTime={resume.importedAt} className="num">
+              {new Date(resume.importedAt).toLocaleDateString('fr-FR', {
+                dateStyle: 'long',
+                timeZone: 'Europe/Paris',
+              })}
+            </time>
+          </span>
+        </p>
+        <a href="/profile/resume" target="_blank" rel="noreferrer" className="button">
+          Ouvrir le PDF
+          <Icon name="external" />
+        </a>
       </div>
+      {/* Une lecture en cours reste visible. */}
+      <Disclosure className="mt-1" label="Remplacer ce CV" open={pending || undefined}>
+        {upload}
+      </Disclosure>
     </section>
   );
 }
 
 export function ImportReport({ outcome }: { outcome: ImportOutcome }) {
   return (
-    <div className="panel mb-6 p-6 text-sm">
+    <div className="panel mt-4 px-5 py-4 lg:px-6">
       {'error' in outcome ? (
         <p className="text-danger">{outcome.error}</p>
       ) : (
@@ -106,7 +126,7 @@ export function ImportReport({ outcome }: { outcome: ImportOutcome }) {
         </p>
       )}
       {outcome.notes.length > 0 && (
-        <ul className="text-missing mt-2 grid list-disc gap-1 pl-5">
+        <ul className="text-warn mt-2 grid list-disc gap-1 pl-5">
           {outcome.notes.map((note, index) => (
             <li key={index}>{note}</li>
           ))}

@@ -1,10 +1,16 @@
 import type { JobDetail, TextSegment } from '@shift/shared';
 
+const BULLET = /^\s*[-•*–·]\s+/;
+
 function Segment({ text, mark }: TextSegment) {
   if (mark === null) return text;
   return (
     <mark
-      className={`rounded-sm px-0.5 ${mark === 'matched' ? 'bg-accent-wash text-accent' : 'bg-missing-wash text-missing underline decoration-dotted underline-offset-4'}`}
+      className={
+        mark === 'matched'
+          ? 'bg-good-wash text-good rounded-sm px-0.5 font-medium'
+          : 'text-warn bg-transparent font-medium underline decoration-dotted underline-offset-4'
+      }
     >
       {text}
       <span className="sr-only">{mark === 'matched' ? ' (acquis)' : ' (manque)'}</span>
@@ -12,26 +18,39 @@ function Segment({ text, mark }: TextSegment) {
   );
 }
 
-export function AnnotatedOffer({ job }: { job: JobDetail }) {
-  const { matched = [], missing = [] } = job.match?.breakdown.skills ?? {};
+/** Une ligne courte sans ponctuation finale est un intertitre : « Vos missions », « Profil : ». */
+function isHeading(text: string): boolean {
+  return text.length <= 60 && !/[.;,!?]\s*$/.test(text);
+}
+
+/** Texte de l'offre, lu face au CV : ce que vous avez, et ce qui manque. */
+export function AnnotatedOffer({ paragraphs }: Pick<JobDetail, 'paragraphs'>) {
   return (
-    <section aria-labelledby="offer" className="panel p-6">
-      <h2 id="offer">L’offre</h2>
-      <dl className="border-line mt-4 grid grid-cols-[104px_1fr] gap-x-4 gap-y-2 border-y py-4 text-sm">
-        <dt className="text-soft">Dans votre CV</dt>
-        <dd className="text-accent">{matched.join(', ') || 'Aucune compétence repérée'}</dd>
-        <dt className="text-soft">Manque</dt>
-        <dd className="text-missing">{missing.join(', ') || 'Rien de repéré'}</dd>
-      </dl>
-      <div className="mt-4 grid gap-3">
-        {job.paragraphs.map(({ id, segments }) => (
-          <p key={id} className="wrap-anywhere">
+    <div className="max-w-[68ch] text-[15px] leading-6 wrap-anywhere">
+      {paragraphs.map(({ id, segments }) => {
+        const text = segments.map((segment) => segment.text).join('');
+        const bullet = BULLET.test(text);
+        return (
+          <p
+            key={id}
+            className={
+              bullet
+                ? 'before:text-muted relative mt-1.5 pl-4 before:absolute before:left-0 before:content-["–"]'
+                : isHeading(text)
+                  ? 'mt-6 font-semibold first:mt-0'
+                  : 'mt-3 first:mt-0'
+            }
+          >
             {segments.map((segment, index) => (
-              <Segment key={index} {...segment} />
+              <Segment
+                key={index}
+                mark={segment.mark}
+                text={bullet && index === 0 ? segment.text.replace(BULLET, '') : segment.text}
+              />
             ))}
           </p>
-        ))}
-      </div>
-    </section>
+        );
+      })}
+    </div>
   );
 }

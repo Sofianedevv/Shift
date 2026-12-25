@@ -1,4 +1,12 @@
-import { type MasterProfile, masterProfileSchema, type ResumeDraft } from '@shift/shared';
+import {
+  CONTRACT_LABELS,
+  formatPeriod,
+  type MasterProfile,
+  masterProfileSchema,
+  type MatchBreakdown,
+  matchBreakdownSchema,
+  type ResumeDraft,
+} from '@shift/shared';
 
 export type Experience = MasterProfile['experiences'][number];
 export type Project = MasterProfile['projects'][number];
@@ -23,7 +31,7 @@ export function emptyProfile(email: string): MasterProfile {
   };
 }
 
-/** Ce qui manque à une recherche, en phrases affichables ; le télétravail seul dispense de ville. */
+/** Ce qui manque à une recherche, prêt à afficher ; le télétravail seul dispense de ville. */
 export function searchGaps({
   contractTypes,
   locations,
@@ -31,8 +39,8 @@ export function searchGaps({
 }: MasterProfile['searchCriteria']): string[] {
   const remoteOnly = remoteModes.length === 1 && remoteModes[0] === 'REMOTE';
   return [
-    ...(contractTypes.length === 0 ? ['Choisissez au moins un contrat.'] : []),
-    ...(locations.length === 0 && !remoteOnly ? ['Indiquez au moins une ville.'] : []),
+    ...(contractTypes.length === 0 ? ['Choisissez au moins un contrat'] : []),
+    ...(locations.length === 0 && !remoteOnly ? ['Indiquez au moins une ville'] : []),
   ];
 }
 
@@ -133,13 +141,49 @@ export function mergeResume(profile: MasterProfile, draft: ResumeDraft): MasterP
   };
 }
 
+/** Vrai si aucun champ obligatoire ne manque à cet élément. */
+export function isComplete(list: 'experiences' | 'projects' | 'education', item: unknown): boolean {
+  return masterProfileSchema.shape[list].unwrap().safeParse(item).success;
+}
+
 /** Retire les éléments auxquels il manque un champ obligatoire. */
 export function completeOnly(profile: MasterProfile): MasterProfile {
-  const { experiences, projects, education } = masterProfileSchema.shape;
-  const complete = {
-    experiences: profile.experiences.filter((x) => experiences.unwrap().safeParse(x).success),
-    projects: profile.projects.filter((x) => projects.unwrap().safeParse(x).success),
-    education: profile.education.filter((x) => education.unwrap().safeParse(x).success),
+  return {
+    ...profile,
+    experiences: profile.experiences.filter((item) => isComplete('experiences', item)),
+    projects: profile.projects.filter((item) => isComplete('projects', item)),
+    education: profile.education.filter((item) => isComplete('education', item)),
   };
-  return { ...profile, ...complete };
+}
+
+type ScoreInput = { criterion: keyof MatchBreakdown['breakdown']; max: number; items: string[] };
+
+/** Ce que chaque critère du score lit dans le profil, et son poids ; une liste vide ne lui donne rien. */
+export function scoreInputs(profile: MasterProfile): ScoreInput[] {
+  const { experiences, projects, skills, searchCriteria } = completeOnly(profile);
+  const { targetTitles, contractTypes } = searchCriteria;
+  const weights = matchBreakdownSchema.shape.breakdown.shape;
+  const technologies = [
+    ...skills.map(({ name }) => name),
+    ...[...experiences, ...projects].flatMap(({ stack }) => stack),
+  ];
+  const titles = targetTitles.length > 0 ? targetTitles : experiences.map(({ title }) => title);
+  return [
+    {
+      criterion: 'skills',
+      max: weights.skills.shape.max.value,
+      items: [...new Set(technologies)],
+    },
+    { criterion: 'role', max: weights.role.shape.max.value, items: [...new Set(titles)] },
+    {
+      criterion: 'experience',
+      max: weights.experience.shape.max.value,
+      items: experiences.map((item) => `${item.company} (${formatPeriod(item)})`),
+    },
+    {
+      criterion: 'contract',
+      max: weights.contract.shape.max.value,
+      items: contractTypes.map((type) => CONTRACT_LABELS[type]),
+    },
+  ];
 }

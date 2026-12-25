@@ -3,17 +3,18 @@ import { applicationStatusSchema } from './application.js';
 import { contractTypeSchema, httpUrlSchema, remoteModeSchema } from './job-offer.js';
 import { matchBreakdownSchema, triageDecisionSchema } from './match.js';
 
-/** Sans `status`, le feed masque les offres écartées par le pré-filtre et celles que l'utilisateur passe. */
+/** Étape d'une offre pour l'utilisateur. Chaque offre jugée est à une seule étape. */
+const feedStatusSchema = z.enum(['NEW', 'TO_PREPARE', 'READY', 'SENT', 'DISCARDED']);
+
+export type FeedStatus = z.infer<typeof feedStatusSchema>;
+
 export const jobFilterSchema = z.strictObject({
-  status: z
-    .enum([
-      ...applicationStatusSchema.exclude(['ARCHIVED']).options,
-      ...triageDecisionSchema.options,
-      'DISCARDED',
-    ])
-    .optional(),
+  status: feedStatusSchema.default('NEW'),
+  /** Mots cherchés dans l'intitulé et l'entreprise. */
+  q: z.string().trim().min(1).max(100).optional(),
   minScore: z.coerce.number().int().min(0).max(100).optional(),
   remote: remoteModeSchema.optional(),
+  contract: contractTypeSchema.optional(),
   stack: z.string().trim().min(1).max(80).optional(),
   /** Identifiant d'un pays, d'une région ou d'une ville, pris dans `places` du feed. */
   place: z.string().trim().min(1).max(200).optional(),
@@ -34,6 +35,8 @@ const offerSummary = {
   remoteMode: remoteModeSchema,
   contractType: contractTypeSchema,
   stackTags: z.array(z.string()),
+  applyUrl: httpUrlSchema.nullable(),
+  applyEmail: z.string().nullable(),
   status: applicationStatusSchema,
   triage: triageDecisionSchema.nullable(),
 };
@@ -63,6 +66,16 @@ export const jobFeedSchema = z.strictObject({
 
 export type JobFeed = z.infer<typeof jobFeedSchema>;
 
+/** Ce que la navigation affiche sur toutes les pages. */
+export const jobOverviewSchema = z.strictObject({
+  newOffers: z.number(),
+  readyApplications: z.number(),
+  /** Fin de la dernière collecte réussie ; nul s'il n'y en a pas eu. */
+  lastSyncedAt: z.iso.datetime().nullable(),
+});
+
+export type JobOverview = z.infer<typeof jobOverviewSchema>;
+
 export const textSegmentSchema = z.strictObject({
   text: z.string(),
   mark: z.enum(['matched', 'missing']).nullable(),
@@ -72,8 +85,6 @@ export type TextSegment = z.infer<typeof textSegmentSchema>;
 
 export const jobDetailSchema = z.strictObject({
   ...offerSummary,
-  applyUrl: httpUrlSchema.nullable(),
-  applyEmail: z.string().nullable(),
   match: jobMatchSchema.nullable(),
   paragraphs: z.array(z.strictObject({ id: z.string(), segments: z.array(textSegmentSchema) })),
   /** L'offre demande une lettre : elle sera rédigée sans que l'utilisateur la réclame. */

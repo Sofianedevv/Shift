@@ -4,8 +4,7 @@ import { CONTRACT_LABELS, offerContentSchema, REMOTE_LABELS } from '@shift/share
 import { type SubmitEvent, useState, useTransition } from 'react';
 import { importFromText } from '../lib/actions';
 import { describeIssue, type FieldErrors, fieldErrors } from '../lib/validation';
-import { SelectField } from './select-field';
-import { TextArea, TextField } from './text-field';
+import { SelectField, TextArea, TextField } from './ui/fields';
 
 function readOffer(form: FormData): unknown {
   const read = (name: string) => {
@@ -94,7 +93,7 @@ export function OfferTextForm() {
           {pending ? 'Import…' : 'Importer ce texte'}
         </button>
         {failure !== undefined && (
-          <p role="alert" className="text-danger text-sm">
+          <p role="alert" className="text-danger">
             {failure}
           </p>
         )}

@@ -16,7 +16,7 @@ function Field({
   const noteId = note === undefined ? undefined : `${id}-note`;
   return (
     <div className={`grid content-start gap-1 ${className}`}>
-      <label htmlFor={id} className="text-sm font-medium">
+      <label htmlFor={id} className="font-medium">
         {label}
       </label>
       {children({ id, 'aria-invalid': error !== undefined, 'aria-describedby': noteId })}
@@ -56,6 +56,33 @@ export function TextArea({
   return (
     <Field {...{ label, error, hint, className }}>
       {(control) => <textarea rows={3} {...props} {...control} className="control" />}
+    </Field>
+  );
+}
+
+/** Liste à choix fermé ; `options` associe chaque valeur à son libellé. */
+export function SelectField({
+  label,
+  options,
+  emptyLabel,
+  ...props
+}: ComponentProps<'select'> & {
+  label: string;
+  options: Record<string, string>;
+  emptyLabel?: string;
+}) {
+  return (
+    <Field label={label}>
+      {({ id }) => (
+        <select {...props} id={id} className="control h-9 px-2 py-0">
+          {emptyLabel !== undefined && <option value="">{emptyLabel}</option>}
+          {Object.entries(options).map(([value, text]) => (
+            <option key={value} value={value}>
+              {text}
+            </option>
+          ))}
+        </select>
+      )}
     </Field>
   );
 }
