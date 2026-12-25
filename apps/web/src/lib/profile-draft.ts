@@ -17,6 +17,7 @@ export function emptyProfile(email: string): MasterProfile {
       remoteModes: [],
       locations: [],
       languages: [],
+      targetTitles: [],
       excludedTitleKeywords: [],
     },
   };

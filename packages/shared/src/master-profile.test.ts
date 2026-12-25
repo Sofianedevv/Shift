@@ -37,6 +37,7 @@ function validProfile() {
       remoteModes: [],
       locations: [],
       languages: ['fr'],
+      targetTitles: [],
       excludedTitleKeywords: [],
     },
   } satisfies MasterProfile;
@@ -101,10 +102,14 @@ describe('masterProfileSchema', () => {
     );
   });
 
-  it('relit une version enregistrée avant le critère de langue', () => {
+  it('relit une version enregistrée avant les critères de langue et d’intitulé visé', () => {
     const profile = validProfile();
-    const searchCriteria = { ...profile.searchCriteria, languages: undefined };
+    const searchCriteria = {
+      ...profile.searchCriteria,
+      languages: undefined,
+      targetTitles: undefined,
+    };
     const parsed = masterProfileSchema.parse({ ...profile, searchCriteria });
-    expect(parsed.searchCriteria.languages).toEqual([]);
+    expect(parsed.searchCriteria).toMatchObject({ languages: [], targetTitles: [] });
   });
 });

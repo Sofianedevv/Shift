@@ -22,7 +22,7 @@ const MONTHS = [
  * Termes reconnus même en minuscules ; un nom propre absent d'ici est repéré par sa majuscule.
  * Les noms qui sont aussi des mots français (« vue », « express ») n'y figurent que sans ambiguïté.
  */
-const KNOWN_TERMS: Term[] = [
+export const TECHNOLOGIES: Term[] = [
   ['JavaScript', 'JS'],
   ['TypeScript', 'TS'],
   ['Python'],
@@ -120,6 +120,10 @@ const KNOWN_TERMS: Term[] = [
   ['DevOps'],
   ['machine learning', 'apprentissage automatique'],
   ['deep learning', 'apprentissage profond'],
+];
+
+const KNOWN_TERMS: Term[] = [
+  ...TECHNOLOGIES,
   ['master', 'mastère', 'MSc'],
   ['licence', 'bachelor'],
   ['doctorat', 'docteur', 'PhD'],

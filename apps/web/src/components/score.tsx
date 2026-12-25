@@ -1,17 +1,22 @@
-import type { JobDetail } from '@shift/shared';
+import type { JobDetail, MatchLabel } from '@shift/shared';
+import { MATCH_LABELS } from '../lib/labels';
 
-/** Une absence de score a toujours un motif : l'afficher évite de la lire comme un zéro. */
+const TONES: Record<MatchLabel, string> = {
+  EXCELLENT: 'text-accent',
+  GOOD: 'text-accent',
+  PARTIAL: 'text-ink',
+  LOW: 'text-muted',
+};
+
 export function Score({ match }: { match: JobDetail['match'] }) {
-  if (match?.score != null) {
-    return (
-      <p>
-        <span className="text-[28px] leading-8 font-medium tabular-nums">
-          {Math.round(match.score)}
-        </span>
-        <span className="text-muted text-sm"> / 100</span>
-      </p>
-    );
-  }
-  const reason = match?.discarded ? 'Écartée' : match?.scoreFailure ? 'Score refusé' : 'Non notée';
-  return <p className="text-muted text-sm leading-8">{reason}</p>;
+  if (match === null) return <p className="text-muted text-sm">En cours de lecture</p>;
+  return (
+    <p className={TONES[match.label]}>
+      <span className="block text-[32px] leading-9 font-medium tabular-nums">
+        {match.totalScore}
+        <span className="text-lg"> %</span>
+      </span>
+      <span className="text-sm">{MATCH_LABELS[match.label]}</span>
+    </p>
+  );
 }

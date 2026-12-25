@@ -103,6 +103,11 @@ export function ProfileSummary({
           <Block title="Critères de recherche">
             <dl className="grid gap-3 text-sm">
               <Criterion
+                label="Intitulés visés"
+                items={searchCriteria.targetTitles}
+                none="Ceux des expériences"
+              />
+              <Criterion
                 label="Contrats"
                 items={searchCriteria.contractTypes.map((type) => CONTRACT_LABELS[type])}
               />

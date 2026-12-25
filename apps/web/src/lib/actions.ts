@@ -14,6 +14,7 @@ import {
   type ResumeImportView,
   type SyncResult,
   syncResultSchema,
+  type TriageDecision,
 } from '@shift/shared';
 import { refresh } from 'next/cache';
 import { redirect } from 'next/navigation';
@@ -95,6 +96,19 @@ export async function syncOffers(): Promise<ActionState | SyncResult> {
     if (error instanceof ApiError) return { error: error.message };
     throw error;
   }
+}
+
+/** Garde ou passe une offre ; `null` annule. */
+export async function triageOffer(
+  jobOfferId: string,
+  decision: TriageDecision | null,
+): Promise<ActionState> {
+  const userId = await requireUserId();
+  const id = z.uuid().parse(jobOfferId);
+  return attempt(async () => {
+    await apiFetch(`/jobs/${id}/triage`, { method: 'PUT', body: { userId, decision } });
+    refresh();
+  });
 }
 
 /** Le PDF choisi dans le formulaire, ou le motif de son refus. */

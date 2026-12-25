@@ -25,7 +25,9 @@ export function ApplicationPanel({
   const accepted = revision?.verdict === 'ACCEPTED';
   return (
     <section aria-labelledby="application" className="panel p-6">
-      <h2 id="application">Votre dossier</h2>
+      <h2 id="application" className="scroll-mt-6">
+        Votre dossier
+      </h2>
       <div className="mt-4 grid gap-4">
         {application ? (
           <Progress job={job} application={application} resumeName={resumeName} />

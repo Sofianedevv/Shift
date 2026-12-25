@@ -35,7 +35,8 @@ const envSchema = z.object({
     .transform((text) => text.split(',').flatMap((keyword) => keyword.trim() || []))
     .pipe(z.array(z.string()).min(1).max(10))
     .prefault('développeur'),
-  JOB_SYNC_INTERVAL_HOURS: z.coerce.number().int().min(1).max(168).default(4),
+  /** 0 : aucune collecte automatique. */
+  JOB_SYNC_INTERVAL_HOURS: z.coerce.number().int().min(0).max(168).default(4),
   JOB_SOURCES: jsonText.pipe(jobSourcesSchema).prefault('[]'),
 });
 

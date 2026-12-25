@@ -73,7 +73,7 @@ function EmptyFeed({ filtered }: { filtered: boolean }) {
   if (filtered) {
     return (
       <Notice title="Aucune offre ne correspond à ces filtres">
-        <p>Une offre sans score est masquée dès qu’un score minimum est fixé.</p>
+        <p>Baissez le score minimum ou retirez un critère pour élargir la liste.</p>
         <Link href="/jobs" className="button mt-4">
           Effacer les filtres
         </Link>

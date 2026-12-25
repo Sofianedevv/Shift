@@ -4,11 +4,29 @@ import { feedWhere } from './job-feed.service.js';
 const where = (filter: Parameters<typeof feedWhere>[2]) =>
   feedWhere('profil', 'moi', filter, ['React', 'react', 'React Native']).AND;
 
-it('masque par défaut les offres écartées, sauf candidature commencée', () => {
+it('masque par défaut les offres écartées ou passées, sauf candidature commencée', () => {
   expect(where({})).toEqual([
-    { OR: [{ prefilterPassed: true }, { jobOffer: { drafts: { some: { userId: 'moi' } } } }] },
+    {
+      OR: [
+        {
+          prefilterPassed: true,
+          jobOffer: { triages: { none: { userId: 'moi', decision: 'PASSED' } } },
+        },
+        { jobOffer: { drafts: { some: { userId: 'moi' } } } },
+      ],
+    },
   ]);
   expect(where({ status: 'DISCARDED' })).toEqual([{ prefilterPassed: false }]);
+});
+
+it('sépare les offres à étudier, gardées et passées', () => {
+  const drafts = { none: { userId: 'moi' } };
+  expect(where({ status: 'NEW' })).toEqual([
+    { prefilterPassed: true, jobOffer: { drafts, triages: { none: { userId: 'moi' } } } },
+  ]);
+  expect(where({ status: 'KEPT' })).toEqual([
+    { jobOffer: { drafts, triages: { some: { userId: 'moi', decision: 'KEPT' } } } },
+  ]);
 });
 
 it('cumule les filtres et retrouve toutes les casses d’une technologie', () => {

@@ -1,27 +1,20 @@
 import type { MasterProfile, OfferContent } from '@shift/shared';
-import { namedSkills } from '../facts/facts.js';
-import { fold, mentions } from '../facts/terms.js';
+import { mentions } from '../facts/terms.js';
 import { detectLanguage } from './detect-language.js';
 
 export type PrefilterOffer = Pick<
   OfferContent,
-  'title' | 'location' | 'remoteMode' | 'contractType' | 'descriptionRaw' | 'stackTags'
+  'title' | 'location' | 'remoteMode' | 'contractType' | 'descriptionRaw'
 >;
 
-export type PrefilterResult = {
-  passed: boolean;
-  justification: string;
-  matchedSkills: string[];
-  gaps: string[];
-};
+export type PrefilterResult = { passed: boolean; justification: string };
 
 /**
  * N'écarte une offre que sur un critère explicite et une information connue : une donnée absente
  * de l'offre ne suffit pas à la perdre.
  */
 export function prefilter(profile: MasterProfile, offer: PrefilterOffer): PrefilterResult {
-  const { contractTypes, remoteModes, locations, languages, excludedTitleKeywords } =
-    profile.searchCriteria;
+  const { contractTypes, remoteModes, locations } = profile.searchCriteria;
   const { contractType, remoteMode, location } = offer;
   const refusals: string[] = [];
 
@@ -39,33 +32,21 @@ export function prefilter(profile: MasterProfile, offer: PrefilterOffer): Prefil
   ) {
     refusals.push(`lieu « ${location} » non recherché`);
   }
+  refusals.push(...constraintRefusals(profile, offer));
+  return refusals.length
+    ? { passed: false, justification: `Écartée : ${refusals.join(' ; ')}.` }
+    : { passed: true, justification: 'Critères de recherche respectés.' };
+}
+
+/** Contraintes hors contrat, mode et lieu : langue de l'annonce et mots exclus de l'intitulé. */
+export function constraintRefusals(profile: MasterProfile, offer: PrefilterOffer): string[] {
+  const { languages, excludedTitleKeywords } = profile.searchCriteria;
+  const refusals: string[] = [];
   const language = detectLanguage(offer.descriptionRaw);
   if (languages.length && language !== null && !languages.includes(language)) {
     refusals.push(`offre rédigée en « ${language} »`);
   }
   const excluded = excludedTitleKeywords.filter((keyword) => mentions(offer.title, keyword));
   if (excluded.length) refusals.push(`intitulé exclu : ${excluded.join(', ')}`);
-
-  const known = namedSkills(profile);
-  const knownFolded = new Set(known.map(fold));
-  const gaps = offer.stackTags.filter((tag) => !knownFolded.has(fold(tag)));
-
-  const offerText = [offer.title, offer.descriptionRaw, ...offer.stackTags].join('\n');
-  const shared = known.filter((skill) => mentions(offerText, skill));
-  if (refusals.length) {
-    return {
-      passed: false,
-      justification: `Écartée : ${refusals.join(' ; ')}.`,
-      matchedSkills: shared,
-      gaps,
-    };
-  }
-  return {
-    passed: true,
-    justification: shared.length
-      ? `Critères respectés ; compétences communes : ${shared.join(', ')}.`
-      : 'Critères respectés ; aucune compétence commune repérée.',
-    matchedSkills: shared,
-    gaps,
-  };
+  return refusals;
 }

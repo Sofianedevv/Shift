@@ -13,8 +13,7 @@ function Segment({ text, mark }: TextSegment) {
 }
 
 export function AnnotatedOffer({ job }: { job: JobDetail }) {
-  const matched = job.match?.matchedSkills ?? [];
-  const gaps = job.match?.gaps ?? [];
+  const { matched = [], missing = [] } = job.match?.breakdown.skills ?? {};
   return (
     <section aria-labelledby="offer" className="panel p-6">
       <div className="flex flex-wrap items-baseline justify-between gap-4">
@@ -29,7 +28,7 @@ export function AnnotatedOffer({ job }: { job: JobDetail }) {
         <dt className="text-soft">Dans votre CV</dt>
         <dd className="text-accent">{matched.join(', ') || 'Aucune compétence repérée'}</dd>
         <dt className="text-soft">Manque</dt>
-        <dd className="text-missing">{gaps.join(', ') || 'Rien de repéré'}</dd>
+        <dd className="text-missing">{missing.join(', ') || 'Rien de repéré'}</dd>
       </dl>
       <div className="mt-4 grid gap-3">
         {job.paragraphs.map(({ id, segments }) => (

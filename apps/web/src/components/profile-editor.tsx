@@ -520,6 +520,17 @@ export function ProfileEditor({
             />
             <div className={GRID}>
               <ListField
+                path="searchCriteria.targetTitles"
+                className="sm:col-span-2"
+                label="Intitulés visés"
+                hint="Séparés par des virgules ; vide, ceux de vos expériences servent au score"
+                separator=","
+                items={searchCriteria.targetTitles}
+                onChange={(targetTitles) => {
+                  setCriteria({ targetTitles });
+                }}
+              />
+              <ListField
                 path="searchCriteria.locations"
                 label="Lieux acceptés"
                 hint="Séparés par des virgules"

@@ -62,6 +62,10 @@ export class JobQueues {
 
   /** Première collecte immédiate, puis à intervalle fixe ; un redémarrage garde l'échéance prévue. */
   async scheduleSync(intervalHours: number): Promise<void> {
+    if (intervalHours === 0) {
+      await this.ingestion.removeJobScheduler('ingestion-scheduler');
+      return;
+    }
     await this.ingestion.upsertJobScheduler(
       'ingestion-scheduler',
       { every: intervalHours * 3_600_000 },

@@ -53,6 +53,14 @@ export {
   type SyncResult,
 } from './job-offer.js';
 export {
+  matchBreakdownSchema,
+  triageOfferSchema,
+  type MatchBreakdown,
+  type MatchLabel,
+  type TriageDecision,
+  type TriageOffer,
+} from './match.js';
+export {
   createProfileSchema,
   findProfileSchema,
   masterProfileSchema,

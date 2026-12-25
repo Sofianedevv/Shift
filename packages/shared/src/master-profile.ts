@@ -106,13 +106,15 @@ export const masterProfileSchema = z
         }),
       )
       .max(50),
-    /** Critères du pré-filtre. Une liste vide n'écarte aucune offre. */
+    /** Critères du pré-filtre et du score. Une liste vide n'écarte aucune offre. */
     searchCriteria: z.strictObject({
       contractTypes: z.array(contractTypeSchema.exclude(['UNKNOWN'])),
       remoteModes: z.array(remoteModeSchema.exclude(['UNKNOWN'])),
       locations: z.array(text).max(50),
-      // Valeur par défaut : les versions déjà enregistrées n'ont pas ce champ.
+      // Valeurs par défaut : des versions déjà enregistrées n'ont pas ces champs.
       languages: z.array(offerLanguageSchema).default([]),
+      /** Ne sert qu'au score ; vide, les intitulés des expériences le remplacent. */
+      targetTitles: z.array(text).max(20).default([]),
       excludedTitleKeywords: z.array(text).max(50),
     }),
   })

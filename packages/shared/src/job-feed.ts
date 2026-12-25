@@ -1,11 +1,16 @@
 import { z } from 'zod';
 import { applicationStatusSchema } from './application.js';
 import { contractTypeSchema, httpUrlSchema, remoteModeSchema } from './job-offer.js';
+import { matchBreakdownSchema, triageDecisionSchema } from './match.js';
 
-/** Sans `status`, le feed masque les offres écartées par le pré-filtre. */
+/** Sans `status`, le feed masque les offres écartées par le pré-filtre et celles que l'utilisateur passe. */
 export const jobFilterSchema = z.strictObject({
   status: z
-    .enum([...applicationStatusSchema.exclude(['ARCHIVED']).options, 'DISCARDED'])
+    .enum([
+      ...applicationStatusSchema.exclude(['ARCHIVED']).options,
+      ...triageDecisionSchema.options,
+      'DISCARDED',
+    ])
     .optional(),
   minScore: z.coerce.number().int().min(0).max(100).optional(),
   remote: remoteModeSchema.optional(),
@@ -30,16 +35,13 @@ const offerSummary = {
   contractType: contractTypeSchema,
   stackTags: z.array(z.string()),
   status: applicationStatusSchema,
+  triage: triageDecisionSchema.nullable(),
 };
 
-const jobMatchSchema = z.strictObject({
-  /** Nul si l'offre n'est pas parmi les plus proches du profil, ou pas encore notée. */
-  score: z.number().nullable(),
-  scoreFailure: z.string().nullable(),
+const jobMatchSchema = matchBreakdownSchema.extend({
   discarded: z.boolean(),
+  /** Motif du pré-filtre. */
   justification: z.string(),
-  matchedSkills: z.array(z.string()),
-  gaps: z.array(z.string()),
 });
 
 /** L'identifiant contient celui du parent : `FR`, puis `FR.11`, puis `FR.11.Paris`. */

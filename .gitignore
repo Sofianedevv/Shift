@@ -5,6 +5,7 @@ generated/
 storage/
 .next/
 .turbo/
+.playwright/
 next-env.d.ts
 *.tsbuildinfo
 .env

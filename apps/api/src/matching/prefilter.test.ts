@@ -7,18 +7,16 @@ const noCriteria: MasterProfile['searchCriteria'] = {
   remoteModes: [],
   locations: [],
   languages: [],
+  targetTitles: [],
   excludedTitleKeywords: [],
 };
 
-function profile(
-  criteria: Partial<MasterProfile['searchCriteria']> = {},
-  skills: string[] = [],
-): MasterProfile {
+function profile(criteria: Partial<MasterProfile['searchCriteria']> = {}): MasterProfile {
   return {
     contact: { fullName: 'Test', email: 't@exemple.fr', phone: null, location: null, links: [] },
     experiences: [],
     projects: [],
-    skills: skills.map((name, index) => ({ id: `skill-${String(index)}`, name })),
+    skills: [],
     education: [],
     languages: [],
     searchCriteria: { ...noCriteria, ...criteria },
@@ -31,7 +29,6 @@ const offer: PrefilterOffer = {
   remoteMode: 'ONSITE',
   contractType: 'CDI',
   descriptionRaw: 'JavaScript et Node.js, C++.',
-  stackTags: ['React', 'Kafka'],
 };
 
 describe('prefilter', () => {
@@ -82,17 +79,5 @@ describe('prefilter', () => {
   it('ignore le lieu d’une offre à distance', () => {
     const remote = { ...offer, remoteMode: 'REMOTE' } as const;
     expect(prefilter(profile({ locations: ['Lyon'] }), remote).passed).toBe(true);
-  });
-
-  it('ne cherche que des mots entiers', () => {
-    const { justification } = prefilter(
-      profile({}, ['Java', 'C', 'C++', 'node.js', 'react']),
-      offer,
-    );
-    expect(justification).toContain('compétences communes : C++, node.js, react.');
-  });
-
-  it('liste les technologies de l’offre absentes du profil', () => {
-    expect(prefilter(profile({}, ['react']), offer).gaps).toEqual(['Kafka']);
   });
 });

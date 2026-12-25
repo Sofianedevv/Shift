@@ -1,5 +1,11 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import type { JobDetail, JobFeed, ListJobs } from '@shift/shared';
+import {
+  type JobDetail,
+  type JobFeed,
+  type ListJobs,
+  matchBreakdownSchema,
+  type TriageOffer,
+} from '@shift/shared';
 import { asksForCoverLetter, snapshotOffer } from '../applications/offer-snapshot.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { fold } from '../facts/terms.js';
@@ -40,17 +46,16 @@ export class JobFeedService {
       this.prisma.jobOffer.count({ where: { matches: { none: { masterProfileId: profileId } } } }),
       this.prisma.jobMatch.findMany({
         where,
-        orderBy: [
-          { score: { sort: 'desc', nulls: 'last' } },
-          { jobOffer: { createdAt: 'desc' } },
-          { id: 'asc' },
-        ],
+        orderBy: [{ score: 'desc' }, { jobOffer: { createdAt: 'desc' } }, { id: 'asc' }],
         skip: (page - 1) * PAGE_SIZE,
         take: PAGE_SIZE,
         include: {
           jobOffer: {
             omit: { descriptionRaw: true },
-            include: { drafts: { where: { userId }, select: { status: true } } },
+            include: {
+              drafts: { where: { userId }, select: { status: true } },
+              triages: { where: { userId }, select: { decision: true } },
+            },
           },
         },
       }),
@@ -59,6 +64,7 @@ export class JobFeedService {
       items: matches.map(({ jobOffer, ...match }) => ({
         ...toSummary(jobOffer),
         status: jobOffer.drafts[0]?.status ?? 'NEW',
+        triage: jobOffer.triages[0]?.decision ?? null,
         match: toMatchView(match),
       })),
       total,
@@ -75,6 +81,7 @@ export class JobFeedService {
       where: { id },
       include: {
         drafts: { where: { userId }, select: { id: true, status: true } },
+        triages: { where: { userId }, select: { decision: true } },
         matches: { where: { masterProfileId: profileId } },
       },
     });
@@ -85,6 +92,7 @@ export class JobFeedService {
     return {
       ...toSummary(offer),
       status: draft?.status ?? 'NEW',
+      triage: offer.triages[0]?.decision ?? null,
       applyUrl: offer.applyUrl,
       applyEmail: offer.applyEmail,
       match: match && toMatchView(match),
@@ -96,6 +104,19 @@ export class JobFeedService {
       asksForCoverLetter: asksForCoverLetter(snapshot),
       applicationId: draft?.id ?? null,
     };
+  }
+
+  /** Garde ou passe une offre ; `null` la remet à étudier. */
+  async triage(jobOfferId: string, { userId, decision }: TriageOffer): Promise<void> {
+    if (decision === null) {
+      await this.prisma.offerTriage.deleteMany({ where: { userId, jobOfferId } });
+      return;
+    }
+    await this.prisma.offerTriage.upsert({
+      where: { userId_jobOfferId: { userId, jobOfferId } },
+      create: { userId, jobOfferId, decision },
+      update: { decision },
+    });
   }
 
   private async latestProfileId(userId: string): Promise<string> {
@@ -116,15 +137,29 @@ export function feedWhere(
   tags: string[],
 ): Prisma.JobMatchWhereInput {
   const conditions: Prisma.JobMatchWhereInput[] = [];
+  const undrafted: Prisma.JobOfferWhereInput = { drafts: { none: { userId } } };
   if (status === undefined) {
-    // Une candidature commencée reste visible même si de nouveaux critères écartent l'offre.
+    // Une candidature commencée reste visible même si l'offre est passée ou écartée ensuite.
     conditions.push({
-      OR: [{ prefilterPassed: true }, { jobOffer: { drafts: { some: { userId } } } }],
+      OR: [
+        {
+          prefilterPassed: true,
+          jobOffer: { triages: { none: { userId, decision: 'PASSED' } } },
+        },
+        { jobOffer: { drafts: { some: { userId } } } },
+      ],
     });
   } else if (status === 'DISCARDED') {
     conditions.push({ prefilterPassed: false });
   } else if (status === 'NEW') {
-    conditions.push({ prefilterPassed: true, jobOffer: { drafts: { none: { userId } } } });
+    conditions.push({
+      prefilterPassed: true,
+      jobOffer: { ...undrafted, triages: { none: { userId } } },
+    });
+  } else if (status === 'KEPT' || status === 'PASSED') {
+    conditions.push({
+      jobOffer: { ...undrafted, triages: { some: { userId, decision: status } } },
+    });
   } else {
     conditions.push({ jobOffer: { drafts: { some: { userId, status } } } });
   }
@@ -154,13 +189,10 @@ function toSummary(offer: Summary): Summary {
 }
 
 function toMatchView(match: JobMatch): NonNullable<JobDetail['match']> {
-  const { score, failureReason, prefilterPassed, justification, matchedSkills, gaps } = match;
+  const { breakdown, prefilterPassed, justification } = match;
   return {
-    score,
-    scoreFailure: failureReason,
+    ...matchBreakdownSchema.parse(breakdown),
     discarded: !prefilterPassed,
     justification,
-    matchedSkills,
-    gaps,
   };
 }
