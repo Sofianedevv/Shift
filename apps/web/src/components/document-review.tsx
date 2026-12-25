@@ -3,6 +3,18 @@ import type { ReactNode } from 'react';
 
 type Revision = ApplicationView['revision'];
 
+/** Un texte proposé et, dans la marge, de quoi le vérifier. */
+function Reviewed({ text, children }: { text: ReactNode; children: ReactNode }) {
+  return (
+    <div className="grid gap-x-6 gap-y-2 py-3 sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <div>{text}</div>
+      <div className="border-line text-soft grid content-start gap-2 border-l pl-3 text-[13px]">
+        {children}
+      </div>
+    </div>
+  );
+}
+
 /** Une phrase et, dans la marge, les faits qu'elle cite (étape 5 de l'ADR-003). */
 function Sentence({
   text,
@@ -17,25 +29,26 @@ function Sentence({
 }) {
   const issues = revision.issues.filter((issue) => issue.text === text);
   return (
-    <div className="grid gap-x-6 gap-y-2 py-3 sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-      <div>
-        <p>{text}</p>
-        {issues.map(({ reason }) => (
-          <p key={reason} className="text-danger mt-1 text-sm">
-            {reason}
-          </p>
-        ))}
-      </div>
-      <div className="border-accent text-soft grid content-start gap-2 border-l pl-3 text-[13px] leading-5">
-        {note !== undefined && <p className="text-missing">{note}</p>}
-        {sourceIds.map((id) => (
-          <p key={id}>
-            <span className="sr-only">Source : </span>
-            {revision.sources[id] ?? <span className="text-danger">Source inconnue : {id}</span>}
-          </p>
-        ))}
-      </div>
-    </div>
+    <Reviewed
+      text={
+        <>
+          <p>{text}</p>
+          {issues.map(({ reason }) => (
+            <p key={reason} className="text-danger mt-1 text-[13px]">
+              {reason}
+            </p>
+          ))}
+        </>
+      }
+    >
+      {note !== undefined && <p className="text-warn">{note}</p>}
+      {sourceIds.map((id) => (
+        <p key={id}>
+          <span className="sr-only">Source : </span>
+          {revision.sources[id] ?? <span className="text-danger">Source inconnue : {id}</span>}
+        </p>
+      ))}
+    </Reviewed>
   );
 }
 
@@ -43,7 +56,7 @@ function Section({ title, meta, children }: { title: string; meta?: string; chil
   return (
     <section className="mt-6">
       <h3 className="font-medium">{title}</h3>
-      {meta && <p className="text-muted text-sm">{meta}</p>}
+      {meta && <p className="text-muted num">{meta}</p>}
       <div className="divide-line divide-y">{children}</div>
     </section>
   );
@@ -70,26 +83,20 @@ export function EditsReview({
     return (
       <Section key={kind} title={ZONE_TITLES[kind]}>
         {group.map(({ zoneId, text, before, sourceIds }) => (
-          <div
-            key={zoneId}
-            className="grid gap-x-6 gap-y-2 py-3 sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]"
-          >
-            <p>{text}</p>
-            <div className="border-accent text-soft grid content-start gap-2 border-l pl-3 text-[13px] leading-5">
-              <p>
-                <span className="text-muted">Avant : </span>
-                {before}
-              </p>
-              {sourceIds
-                .filter((id) => id !== zoneId)
-                .map((id) => (
-                  <p key={id}>
-                    <span className="text-muted">Source : </span>
-                    {revision.sources[id]}
-                  </p>
-                ))}
-            </div>
-          </div>
+          <Reviewed key={zoneId} text={<p>{text}</p>}>
+            <p>
+              <span className="text-muted">Avant : </span>
+              {before}
+            </p>
+            {sourceIds
+              .filter((id) => id !== zoneId)
+              .map((id) => (
+                <p key={id}>
+                  <span className="text-muted">Source : </span>
+                  {revision.sources[id]}
+                </p>
+              ))}
+          </Reviewed>
         ))}
       </Section>
     );

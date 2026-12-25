@@ -1,14 +1,15 @@
 import { masterProfileSchema } from '@shift/shared';
 import { describe, expect, it } from 'vitest';
 import { letterText, stageOf } from './application';
-import { parseFilters, toQuery } from './filters';
-import { describeSync } from './labels';
+import { canPrepare, canTriage, feedStatusOf, jobsHref, parseFilters, toQuery } from './filters';
+import { describeSync, skillsReason, timeAgo } from './labels';
 import {
   completeOnly,
   emptyProfile,
   mergeResume,
   nextId,
   renameSkills,
+  scoreInputs,
   searchGaps,
 } from './profile-draft';
 import { describeIssue, fieldErrors } from './validation';
@@ -16,6 +17,7 @@ import { describeIssue, fieldErrors } from './validation';
 describe('parseFilters', () => {
   it('ignore les champs vides et les paramètres étrangers', () => {
     expect(parseFilters({ status: '', minScore: '70', stack: ' React ', import: 'x' })).toEqual({
+      status: 'NEW',
       minScore: 70,
       stack: 'React',
       page: 1,
@@ -23,13 +25,76 @@ describe('parseFilters', () => {
   });
 
   it('ne filtre pas quand l’adresse est invalide', () => {
-    expect(parseFilters({ status: 'INCONNU' })).toEqual({ page: 1 });
+    expect(parseFilters({ status: 'INCONNU' })).toEqual({ status: 'NEW', page: 1 });
   });
 
   it('se relit après écriture', () => {
     const filter = { status: 'SENT', minScore: 0, page: 2 } as const;
     expect(parseFilters(toQuery(filter))).toEqual(filter);
   });
+
+  it('écrit une adresse sans les valeurs par défaut', () => {
+    expect(jobsHref({ status: 'NEW', page: 1 })).toBe('/jobs');
+    expect(jobsHref({ status: 'READY', q: 'a&b', remote: undefined, page: 1 })).toBe(
+      '/jobs?status=READY&q=a%26b',
+    );
+  });
+});
+
+it.each([
+  ['NEW', null, false, 'NEW'],
+  ['NEW', null, true, 'DISCARDED'],
+  ['NEW', 'PASSED', false, 'DISCARDED'],
+  ['NEW', 'KEPT', true, 'TO_PREPARE'],
+  ['NEW', 'APPLIED', false, 'SENT'],
+  ['PREPARING', 'PASSED', true, 'TO_PREPARE'],
+  ['READY_TO_SEND', 'KEPT', false, 'READY'],
+  ['SENT', null, false, 'SENT'],
+] as const)('range %s, %s, écartée %s sous %s', (status, triage, discarded, expected) => {
+  expect(feedStatusOf({ status, triage, match: { discarded } })).toBe(expected);
+});
+
+it('ne propose de trier qu’une offre sans dossier, que rien n’écarte ou déjà triée', () => {
+  const offer = { status: 'NEW', triage: null, match: { discarded: false } } as const;
+  expect(canTriage(offer)).toBe(true);
+  expect(canTriage({ ...offer, status: 'PREPARING' })).toBe(false);
+  expect(canTriage({ ...offer, match: { discarded: true } })).toBe(false);
+  expect(canTriage({ ...offer, match: { discarded: true }, triage: 'KEPT' })).toBe(true);
+});
+
+it('ne propose de préparer qu’une offre sans dossier, ni écartée ni postulée', () => {
+  const offer = { status: 'NEW', triage: 'KEPT', match: { discarded: false } } as const;
+  expect(canPrepare(offer)).toBe(true);
+  expect(canPrepare({ ...offer, status: 'PREPARING' })).toBe(false);
+  expect(canPrepare({ ...offer, triage: 'APPLIED' })).toBe(false);
+  expect(canPrepare({ ...offer, match: { discarded: true } })).toBe(false);
+});
+
+it.each([
+  [0, [], [], 'Aucune technologie reconnue dans l’offre'],
+  [28, ['React'], ['Vue'], '1 sur 2 dans votre CV'],
+  [55, ['React', 'Node.js', 'Redis'], [], '3 sur 3 dans votre CV'],
+  [40, ['React', 'Node.js'], [], '2 sur 2 dans votre CV, trop peu pour le maximum'],
+  [
+    47,
+    ['React', 'Node.js', 'Redis'],
+    [],
+    '3 sur 3 dans votre CV, texte en partie proche du profil',
+  ],
+])('explique %s points sur 55 en compétences', (score, matched, missing, expected) => {
+  expect(skillsReason({ score, max: 55, matched, missing })).toBe(expected);
+});
+
+it.each([
+  [20, 'à l’instant'],
+  [12 * 60, 'il y a 12 min'],
+  [119 * 60, 'il y a 1 h'],
+  [30 * 3_600, 'hier'],
+])('date une collecte vieille de %i s', (seconds, expected) => {
+  const now = Date.parse('2026-01-10T12:00:00Z');
+  expect(timeAgo(new Date(now - seconds * 1_000).toISOString(), now).replace(/\s/g, ' ')).toBe(
+    expected,
+  );
 });
 
 it.each([
@@ -168,6 +233,43 @@ it('mergeResume complète le profil sans rien remplacer', () => {
   expect(completeOnly(broken).experiences).toEqual([first]);
   // Un second import du même CV n'ajoute rien.
   expect(mergeResume(merged, draft)).toEqual(merged);
+});
+
+it('montre ce que le score lit dans le profil, sans les éléments incomplets', () => {
+  const blank = emptyProfile('a@b.fr');
+  const weights = scoreInputs(blank).map(({ max, items }) => [max, items]);
+  expect(weights).toEqual([
+    [55, []],
+    [20, []],
+    [15, []],
+    [10, []],
+  ]);
+
+  const job = {
+    id: 'exp-1',
+    company: 'Acme',
+    title: 'Développeur',
+    location: null,
+    startDate: '2020-01',
+    endDate: null,
+    achievements: [],
+    stack: ['TypeScript', 'Node.js'],
+  };
+  const filled = {
+    ...blank,
+    experiences: [job, { ...job, id: 'exp-2', company: '', stack: ['Cobol'] }],
+    skills: [{ id: 'skill-1', name: 'TypeScript' }],
+    searchCriteria: { ...blank.searchCriteria, contractTypes: ['INTERNSHIP' as const] },
+  };
+  expect(scoreInputs(filled).map(({ items }) => items)).toEqual([
+    ['TypeScript', 'Node.js'],
+    ['Développeur'],
+    ['Acme (janvier 2020 – aujourd’hui)'],
+    ['Stage'],
+  ]);
+
+  const searchCriteria = { ...filled.searchCriteria, targetTitles: ['Architecte'] };
+  expect(scoreInputs({ ...filled, searchCriteria })[1]?.items).toEqual(['Architecte']);
 });
 
 it('exige un contrat et une ville, sauf en télétravail seul', () => {

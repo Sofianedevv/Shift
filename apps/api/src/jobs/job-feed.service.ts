@@ -1,9 +1,12 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import {
+  type FeedStatus,
   type JobDetail,
   type JobFeed,
+  type JobOverview,
   type ListJobs,
   matchBreakdownSchema,
+  type TriageDecision,
   type TriageOffer,
 } from '@shift/shared';
 import { asksForCoverLetter, snapshotOffer } from '../applications/offer-snapshot.js';
@@ -75,6 +78,24 @@ export class JobFeedService {
     };
   }
 
+  async overview(userId: string): Promise<JobOverview> {
+    const profileId = await this.latestProfileId(userId);
+    const [newOffers, readyApplications, lastRun] = await Promise.all([
+      this.prisma.jobMatch.count({ where: feedWhere(profileId, userId, { status: 'NEW' }, []) }),
+      this.prisma.applicationDraft.count({ where: { userId, status: 'READY_TO_SEND' } }),
+      this.prisma.ingestionRun.findFirst({
+        where: { url: null, status: 'SUCCEEDED' },
+        orderBy: { updatedAt: 'desc' },
+        select: { updatedAt: true },
+      }),
+    ]);
+    return {
+      newOffers,
+      readyApplications,
+      lastSyncedAt: lastRun?.updatedAt.toISOString() ?? null,
+    };
+  }
+
   async detail(id: string, userId: string): Promise<JobDetail> {
     const profileId = await this.latestProfileId(userId);
     const offer = await this.prisma.jobOffer.findUnique({
@@ -93,8 +114,6 @@ export class JobFeedService {
       ...toSummary(offer),
       status: draft?.status ?? 'NEW',
       triage: offer.triages[0]?.decision ?? null,
-      applyUrl: offer.applyUrl,
-      applyEmail: offer.applyEmail,
       match: match && toMatchView(match),
       // Le premier paragraphe reprend l'intitulé, l'entreprise et le lieu, déjà affichés.
       paragraphs: snapshot.paragraphs.slice(1).map((paragraph) => ({
@@ -133,38 +152,35 @@ export class JobFeedService {
 export function feedWhere(
   masterProfileId: string,
   userId: string,
-  { status, minScore, remote, stack }: Omit<ListJobs, 'userId' | 'page' | 'place'>,
+  { status, q, minScore, remote, contract, stack }: Omit<ListJobs, 'userId' | 'page' | 'place'>,
   tags: string[],
 ): Prisma.JobMatchWhereInput {
-  const conditions: Prisma.JobMatchWhereInput[] = [];
+  // Un dossier commencé l'emporte sur le tri, et le tri sur le pré-filtre.
   const undrafted: Prisma.JobOfferWhereInput = { drafts: { none: { userId } } };
-  if (status === undefined) {
-    // Une candidature commencée reste visible même si l'offre est passée ou écartée ensuite.
-    conditions.push({
-      OR: [
-        {
-          prefilterPassed: true,
-          jobOffer: { triages: { none: { userId, decision: 'PASSED' } } },
-        },
-        { jobOffer: { drafts: { some: { userId } } } },
-      ],
-    });
-  } else if (status === 'DISCARDED') {
-    conditions.push({ prefilterPassed: false });
-  } else if (status === 'NEW') {
-    conditions.push({
-      prefilterPassed: true,
-      jobOffer: { ...undrafted, triages: { none: { userId } } },
-    });
-  } else if (status === 'KEPT' || status === 'PASSED' || status === 'APPLIED') {
-    conditions.push({
-      jobOffer: { ...undrafted, triages: { some: { userId, decision: status } } },
-    });
-  } else {
-    conditions.push({ jobOffer: { drafts: { some: { userId, status } } } });
+  const untouched: Prisma.JobOfferWhereInput = { ...undrafted, triages: { none: { userId } } };
+  const triaged = (decision: TriageDecision): Prisma.JobMatchWhereInput => ({
+    jobOffer: { ...undrafted, triages: { some: { userId, decision } } },
+  });
+  const drafted = (draft: 'PREPARING' | 'READY_TO_SEND' | 'SENT'): Prisma.JobMatchWhereInput => ({
+    jobOffer: { drafts: { some: { userId, status: draft } } },
+  });
+  const byStatus: Record<FeedStatus, Prisma.JobMatchWhereInput> = {
+    NEW: { prefilterPassed: true, jobOffer: untouched },
+    TO_PREPARE: { OR: [triaged('KEPT'), drafted('PREPARING')] },
+    READY: drafted('READY_TO_SEND'),
+    SENT: { OR: [triaged('APPLIED'), drafted('SENT')] },
+    DISCARDED: { OR: [triaged('PASSED'), { prefilterPassed: false, jobOffer: untouched }] },
+  };
+
+  const conditions: Prisma.JobMatchWhereInput[] = [byStatus[status]];
+  // shortcut: sensible aux accents, installer l'extension unaccent si des recherches échouent.
+  for (const word of q?.split(/\s+/) ?? []) {
+    const contains = { contains: word, mode: 'insensitive' } as const;
+    conditions.push({ jobOffer: { OR: [{ title: contains }, { company: contains }] } });
   }
   if (minScore !== undefined) conditions.push({ score: { gte: minScore } });
   if (remote !== undefined) conditions.push({ jobOffer: { remoteMode: remote } });
+  if (contract !== undefined) conditions.push({ jobOffer: { contractType: contract } });
   if (stack !== undefined) {
     const spellings = tags.filter((tag) => fold(tag) === fold(stack));
     conditions.push({
@@ -178,14 +194,22 @@ export function feedWhere(
   return { masterProfileId, AND: conditions };
 }
 
-type Summary = Pick<
-  JobDetail,
-  'id' | 'title' | 'company' | 'location' | 'remoteMode' | 'contractType' | 'stackTags'
->;
+type Summary = Omit<JobFeed['items'][number], 'status' | 'triage' | 'match'>;
 
 function toSummary(offer: Summary): Summary {
   const { id, title, company, location, remoteMode, contractType, stackTags } = offer;
-  return { id, title, company, location, remoteMode, contractType, stackTags };
+  const { applyUrl, applyEmail } = offer;
+  return {
+    id,
+    title,
+    company,
+    location,
+    remoteMode,
+    contractType,
+    stackTags,
+    applyUrl,
+    applyEmail,
+  };
 }
 
 function toMatchView(match: JobMatch): NonNullable<JobDetail['match']> {

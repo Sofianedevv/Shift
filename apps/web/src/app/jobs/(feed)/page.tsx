@@ -1,0 +1,131 @@
+import { type FeedStatus, ingestionRunViewSchema, jobFeedSchema } from '@shift/shared';
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { redirect } from 'next/navigation';
+import { z } from 'zod';
+import { AutoRefresh } from '../../../components/auto-refresh';
+import { ImportStatus } from '../../../components/import-status';
+import { JobSearch } from '../../../components/job-search';
+import { OfferBoard } from '../../../components/offer-board';
+import { Pagination } from '../../../components/pagination';
+import { TopBar } from '../../../components/top-bar';
+import { TriageBar } from '../../../components/triage-bar';
+import { Icon } from '../../../components/ui/icon';
+import { Notice } from '../../../components/ui/notice';
+import { apiOrNull } from '../../../lib/api';
+import { jobsHref, parseFilters, toQuery } from '../../../lib/filters';
+import { requireUserId } from '../../../lib/session';
+
+export const metadata: Metadata = { title: 'Offres' };
+
+export default async function JobsPage({ searchParams }: PageProps<'/jobs'>) {
+  const userId = await requireUserId();
+  const params = await searchParams;
+  const filter = parseFilters(params);
+  const importId = z.uuid().safeParse(params.import).data;
+  const query = new URLSearchParams({ ...toQuery(filter), userId });
+  const [feed, run] = await Promise.all([
+    apiOrNull(`/jobs?${query.toString()}`, jobFeedSchema),
+    importId === undefined
+      ? null
+      : apiOrNull(`/jobs/ingestions/${importId}`, ingestionRunViewSchema),
+  ]);
+  if (!feed) redirect('/profile');
+
+  const { status, page, ...criteria } = filter;
+  const active = Object.values(criteria).filter((value) => value !== undefined).length;
+  const unfiltered = jobsHref({ status, page: 1 });
+  const importing = run?.status === 'PENDING' || run?.status === 'RUNNING';
+  return (
+    <div className="flex flex-col lg:h-dvh">
+      <TopBar
+        title="Offres"
+        meta={
+          <>
+            <span className="num">{feed.total}</span>
+            <span className="sr-only"> dans cette liste</span>
+            {feed.pendingCount > 0 && `, ${String(feed.pendingCount)} en cours de lecture`}
+          </>
+        }
+      >
+        {active > 0 && (
+          <Link href={unfiltered} className="link text-soft ml-auto text-[13px] lg:ml-1">
+            {active > 1 ? `${String(active)} filtres actifs` : '1 filtre actif'}, effacer
+          </Link>
+        )}
+        <JobSearch filter={filter} />
+        <Link
+          href="/jobs/import"
+          aria-label="Importer une offre"
+          className={`button px-2.5 sm:px-3 ${active > 0 ? '' : 'ml-auto'} lg:ml-0`}
+        >
+          <Icon name="plus" />
+          <span className="hidden sm:inline">Importer une offre</span>
+        </Link>
+      </TopBar>
+      <TriageBar filter={filter} feed={feed} />
+      {(importing || feed.pendingCount > 0) && <AutoRefresh />}
+      {run && <ImportStatus run={run} />}
+      <OfferBoard
+        key={jobsHref(filter)}
+        items={feed.items}
+        status={status}
+        empty={
+          active > 0 || page > 1 ? (
+            <Notice title="Aucune offre ne correspond à ces filtres">
+              <p>Retirez un critère, ou cherchez dans une autre étape.</p>
+              <Link href={unfiltered} className="button">
+                Réinitialiser les filtres
+              </Link>
+            </Notice>
+          ) : (
+            <EmptyStage status={status} />
+          )
+        }
+      >
+        <Pagination filter={filter} pageCount={feed.pageCount} />
+      </OfferBoard>
+    </div>
+  );
+}
+
+const EMPTY: Record<FeedStatus, { title: string; text: string }> = {
+  NEW: {
+    title: 'Plus d’offre à trier',
+    text: 'Actualisez les sources depuis la barre latérale, ou importez une annonce trouvée ailleurs.',
+  },
+  TO_PREPARE: {
+    title: 'Aucune offre à préparer',
+    text: 'Gardez une offre recommandée : elle vous attendra ici, avec les dossiers à relire.',
+  },
+  READY: {
+    title: 'Aucun dossier prêt',
+    text: 'Un dossier arrive ici une fois relu et validé par vous.',
+  },
+  SENT: {
+    title: 'Aucune candidature envoyée',
+    text: 'Vos candidatures arrivent ici quand vous les marquez comme envoyées.',
+  },
+  DISCARDED: {
+    title: 'Aucune offre écartée',
+    text: 'Les offres que vous passez, ou que vos critères écartent, restent consultables ici.',
+  },
+};
+
+function EmptyStage({ status }: { status: FeedStatus }) {
+  const { title, text } = EMPTY[status];
+  return (
+    <Notice title={title}>
+      <p>{text}</p>
+      {status === 'NEW' ? (
+        <Link href="/jobs/import" className="button">
+          Importer une offre
+        </Link>
+      ) : (
+        <Link href="/jobs" className="button">
+          Voir les offres recommandées
+        </Link>
+      )}
+    </Notice>
+  );
+}

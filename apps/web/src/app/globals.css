@@ -4,36 +4,27 @@
   --color-*: initial;
   --color-page: #fafafa;
   --color-card: #ffffff;
-  --color-raised: #f2f2f3;
-  --color-line: #e2e2e4;
-  --color-field: #8a8a90;
-  --color-ink: #171717;
-  --color-soft: #525252;
-  --color-muted: #6b6b6f;
-  /* Encre du relecteur : présent dans le profil, vérifié. */
-  --color-accent: #1d5c45;
-  --color-accent-wash: #e3efe9;
-  --color-missing: #85490a;
-  --color-missing-wash: #faecd6;
+  --color-raised: #f3f4f6;
+  --color-line: #e5e7eb;
+  /* Contour d'un champ : 3:1 sur les deux fonds clairs (WCAG 1.4.11). */
+  --color-field: #868d9a;
+  --color-ink: #111827;
+  --color-soft: #4b5563;
+  /* Jamais sur `raised` : 4,39:1, sous le seuil AA. */
+  --color-muted: #6b7280;
+  /* Réservées à la correspondance et aux statuts. */
+  --color-good: #047857;
+  --color-good-wash: #ecfdf5;
+  --color-warn: #b45309;
+  --color-warn-wash: #fffbeb;
   --color-danger: #b42318;
-  --font-sans: var(--font-instrument), system-ui, sans-serif;
-  --font-serif: var(--font-newsreader), Georgia, serif;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --animate-leave-left: leave-left 250ms var(--ease-out) forwards;
-  --animate-leave-right: leave-right 250ms var(--ease-out) forwards;
-  /* Sans étape de départ : la carte part de l'endroit où elle est lâchée. */
-  @keyframes leave-left {
-    to {
-      opacity: 0;
-      transform: translateX(-130%) rotate(-16deg);
-    }
-  }
-  @keyframes leave-right {
-    to {
-      opacity: 0;
-      transform: translateX(130%) rotate(16deg);
-    }
-  }
+  --default-transition-timing-function: var(--ease-out);
+}
+
+@theme inline {
+  --font-sans: var(--font-geist), system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
 }
 
 @layer base {
@@ -43,38 +34,73 @@
       transition-duration: 1ms !important;
     }
   }
+  html {
+    /* Une ancre ou un champ atteint au clavier ne passe pas sous les barres collantes (WCAG 2.4.11). */
+    @apply scroll-pt-28 scroll-pb-20;
+    &:has(dialog:modal) {
+      overflow: hidden;
+    }
+  }
   body {
-    @apply bg-page text-ink overflow-x-clip font-sans text-[15px] leading-[22px];
+    @apply bg-page text-ink font-sans text-sm leading-5 antialiased;
   }
   :focus-visible {
-    @apply outline-accent outline-2 outline-offset-2;
+    @apply outline-ink outline-2 outline-offset-2;
   }
-  h1 {
-    @apply font-serif text-[32px] leading-[1.15] text-balance;
-  }
+  h1,
   h2 {
-    @apply text-lg font-medium;
+    @apply text-[15px] leading-6 font-semibold;
   }
+}
+
+/* Scores, dates et compteurs. JetBrains Mono paraît plus grande que Geist, et son espace plus large. */
+@utility num {
+  @apply font-mono tabular-nums;
+  font-size: 0.93em;
+  word-spacing: -0.3em;
 }
 
 @layer components {
   .button {
-    @apply border-line bg-card inline-flex h-9 cursor-pointer items-center justify-center rounded-lg border px-4 text-sm font-medium whitespace-nowrap transition-colors duration-150;
+    @apply border-line bg-card inline-flex h-9 cursor-pointer items-center justify-center gap-2 rounded-lg border px-3 font-medium whitespace-nowrap transition-colors;
     &:hover:not(:disabled) {
       @apply bg-raised;
     }
     &:disabled {
-      @apply text-muted bg-raised border-line cursor-not-allowed;
+      @apply text-soft bg-raised border-line cursor-not-allowed;
+    }
+    &[aria-pressed='true'] {
+      @apply border-ink bg-raised;
     }
   }
   .button-primary {
-    @apply bg-ink text-card border-ink;
+    @apply bg-ink text-card border-ink px-4;
     &:hover:not(:disabled) {
-      @apply bg-soft;
+      @apply bg-soft border-soft;
+    }
+  }
+  .button-quiet {
+    &,
+    &:disabled {
+      @apply text-soft border-transparent bg-transparent;
+    }
+  }
+  /* Filtre ou case à cocher : l'état choisi se lit sans la couleur seule. */
+  .pill {
+    @apply border-line bg-card text-soft inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-[13px] whitespace-nowrap transition-colors;
+    &:hover {
+      @apply bg-raised text-ink;
+    }
+    &[aria-current='true'],
+    &:has(:checked) {
+      @apply bg-ink text-card border-ink;
+    }
+    &:has(:focus-visible) {
+      @apply outline-ink outline-2 outline-offset-2;
     }
   }
   .control {
-    @apply border-field bg-card w-full rounded-lg border px-3 py-2 text-sm;
+    @apply border-field bg-card w-full rounded-lg border px-3 py-2;
     &[aria-invalid='true'] {
       @apply border-danger;
     }
@@ -83,7 +109,7 @@
     @apply border-line bg-card rounded-xl border;
   }
   .link {
-    @apply decoration-field underline underline-offset-4;
+    @apply decoration-field underline underline-offset-4 transition-colors;
     &:hover {
       @apply decoration-ink;
     }

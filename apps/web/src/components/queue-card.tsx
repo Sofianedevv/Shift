@@ -1,97 +1,179 @@
 import type { QueuedApplication } from '@shift/shared';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { changeStatus } from '../lib/actions';
 import { letterText } from '../lib/application';
-import { ActionForm } from './action-form';
-import { CopyButton } from './copy-button';
+import { SentButton } from './sent-button';
+import { CopyButton } from './ui/copy-button';
+import { Disclosure } from './ui/disclosure';
+import { Icon } from './ui/icon';
 
+/** Un dossier à envoyer : ce qui est prêt à gauche, les gestes à faire dans l'ordre à droite. */
 export function QueueCard({ application }: { application: QueuedApplication }) {
-  const { id, revisionId, offer, pdf, email, answers, coverLetter } = application;
+  const { id, offer, pdf, resumeMode, email, answers, asksForCoverLetter, coverLetter } =
+    application;
+  const letter = coverLetter && letterText(coverLetter);
+  const redo = (
+    <Link href={`/jobs/${offer.id}`} className="link">
+      Refaire le dossier
+    </Link>
+  );
   return (
-    <article className="panel p-6">
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h2>
-            <Link href={`/jobs/${offer.id}`}>{offer.title}</Link>
-          </h2>
-          <p className="text-soft">{offer.company ?? 'Entreprise non précisée'}</p>
-        </div>
-        <ActionForm
-          action={changeStatus.bind(null, id, revisionId, 'SENT')}
-          submitLabel="Marquer comme envoyée"
-          pendingLabel="Enregistrement…"
-          confirmation="Avez-vous bien envoyé cette candidature ? Le dossier ne sera plus modifiable."
-        />
-      </header>
-      <div className="mt-4 flex flex-wrap items-center gap-3">
-        {pdf ? (
-          <>
-            <a href={`/queue/${id}/pdf`} className="button button-primary">
-              Télécharger le CV
-            </a>
-            <span className="text-soft text-sm wrap-anywhere">{pdf.fileName}</span>
-          </>
-        ) : (
-          <p className="text-danger text-sm">PDF introuvable : préparez le dossier à nouveau</p>
-        )}
-        {offer.applyUrl !== null && (
-          <a href={offer.applyUrl} target="_blank" rel="noreferrer" className="button">
-            Ouvrir l’annonce
+    <article className="panel grid gap-x-8 gap-y-4 p-5 lg:grid-cols-[minmax(0,1fr)_224px] lg:grid-rows-[auto_1fr] lg:p-6">
+      <div className="min-w-0">
+        <h2 className="wrap-anywhere">
+          <Link href={`/jobs/${offer.id}`} className="hover:underline hover:underline-offset-4">
+            {offer.title}
+          </Link>
+        </h2>
+        <p className="text-soft">{offer.company ?? 'Entreprise non précisée'}</p>
+        <ul className="mt-4 grid gap-2">
+          {pdf ? (
+            <Check label="CV PDF prêt">
+              {pdf.fileName}
+              {pdf.pageCount !== null &&
+                `, ${String(pdf.pageCount)} page${pdf.pageCount > 1 ? 's' : ''}`}
+            </Check>
+          ) : (
+            <Check missing label="CV PDF introuvable">
+              {redo}
+            </Check>
+          )}
+          {letter !== null && <Check label="Lettre prête">À copier dans le formulaire</Check>}
+          {letter === null && asksForCoverLetter && (
+            <Check missing label="Lettre demandée, absente">
+              {redo}
+            </Check>
+          )}
+          {resumeMode === 'IMPORTED' ? (
+            <Check label="CV importé, tel quel">Aucun texte généré</Check>
+          ) : (
+            <Check label="Anti-hallucination vérifié">
+              Nombres et noms retrouvés dans votre profil
+            </Check>
+          )}
+        </ul>
+      </div>
+      <div
+        role="group"
+        aria-label="Envoyer cette candidature"
+        className="grid content-start gap-2 sm:grid-cols-2 lg:row-span-2 lg:grid-cols-1"
+      >
+        {pdf && (
+          <a href={`/queue/${id}/pdf`} className="button justify-start">
+            <Icon name="download" />
+            Télécharger PDF
           </a>
         )}
+        <CopyButton text={email.body} label="Copier le message" className="justify-start" />
+        {letter !== null && (
+          <CopyButton text={letter} label="Copier la lettre" className="justify-start" />
+        )}
+        <OpenApplication offer={offer} email={email} />
+        <SentButton application={application} />
       </div>
-      <div className="border-line mt-6 grid gap-x-12 gap-y-6 border-t pt-6 lg:grid-cols-2">
-        <div className="grid content-start gap-6">
-          <Copyable title="E-mail" text={email.body}>
-            <dl className="mb-3 grid gap-2 text-sm">
-              {offer.applyEmail !== null && <CopyRow label="À" value={offer.applyEmail} />}
-              <CopyRow label="Objet" value={email.subject} />
+      <Disclosure
+        label={
+          letter === null
+            ? 'Message et réponses aux formulaires'
+            : 'Message, lettre et réponses aux formulaires'
+        }
+      >
+        <div className="grid gap-x-10 gap-y-6 pt-3 xl:grid-cols-2">
+          <div className="grid content-start gap-6">
+            <section>
+              <h3 className="font-medium">Message</h3>
+              <dl className="mt-2 grid gap-1">
+                {offer.applyEmail !== null && <CopyRow label="À" value={offer.applyEmail} />}
+                <CopyRow label="Objet" value={email.subject} />
+              </dl>
+              <Text>{email.body}</Text>
+            </section>
+            {letter !== null && (
+              <section>
+                <h3 className="font-medium">Lettre</h3>
+                <Text>{letter}</Text>
+              </section>
+            )}
+          </div>
+          <section>
+            <h3 className="font-medium">Réponses fréquentes</h3>
+            <dl className="mt-2 grid gap-1">
+              {answers.map((answer) => (
+                <CopyRow key={answer.label} {...answer} />
+              ))}
             </dl>
-          </Copyable>
-          {coverLetter && <Copyable title="Lettre" text={letterText(coverLetter)} />}
+          </section>
         </div>
-        <section>
-          <h3 className="font-medium">Réponses fréquentes</h3>
-          <dl className="mt-3 grid gap-2 text-sm">
-            {answers.map((answer) => (
-              <CopyRow key={answer.label} {...answer} />
-            ))}
-          </dl>
-        </section>
-      </div>
+      </Disclosure>
     </article>
   );
 }
 
-function Copyable({
-  title,
-  text,
+function Check({
+  label,
+  missing = false,
   children,
 }: {
-  title: string;
-  text: string;
-  children?: ReactNode;
+  label: string;
+  missing?: boolean;
+  children: ReactNode;
 }) {
   return (
-    <section>
-      <div className="mb-3 flex items-center justify-between gap-4">
-        <h3 className="font-medium">{title}</h3>
-        <CopyButton text={text} label="Copier le texte" />
-      </div>
+    <li className="flex gap-2">
+      <Icon
+        name={missing ? 'minus' : 'check'}
+        className={`mt-0.5 ${missing ? 'text-warn' : 'text-good'}`}
+      />
+      <p className="min-w-0 wrap-anywhere">
+        <span className={`font-medium ${missing ? 'text-warn' : ''}`}>{label}</span>
+        <span className="text-muted ml-2 text-[13px]">{children}</span>
+      </p>
+    </li>
+  );
+}
+
+/** L'annonce d'origine ou, à défaut, un e-mail prérempli : l'envoi reste un geste de l'utilisateur. */
+function OpenApplication({ offer, email }: Pick<QueuedApplication, 'offer' | 'email'>) {
+  if (offer.applyUrl !== null) {
+    return (
+      <a href={offer.applyUrl} target="_blank" rel="noreferrer" className="button justify-start">
+        <Icon name="external" />
+        Ouvrir la candidature
+      </a>
+    );
+  }
+  if (offer.applyEmail === null) {
+    return <p className="text-muted text-[13px]">L’annonce n’indique pas où postuler</p>;
+  }
+  const subject = encodeURIComponent(email.subject);
+  // RFC 6068 : un retour à la ligne s'écrit CRLF dans le corps.
+  const body = encodeURIComponent(email.body.replaceAll('\n', '\r\n'));
+  return (
+    <a
+      href={`mailto:${encodeURIComponent(offer.applyEmail)}?subject=${subject}&body=${body}`}
+      className="button justify-start"
+    >
+      <Icon name="external" />
+      Ouvrir la candidature
+    </a>
+  );
+}
+
+function Text({ children }: { children: string }) {
+  return (
+    <p className="border-line text-soft mt-3 border-l pl-4 wrap-anywhere whitespace-pre-line">
       {children}
-      <p className="bg-page rounded-lg p-4 text-sm wrap-anywhere whitespace-pre-line">{text}</p>
-    </section>
+    </p>
   );
 }
 
 function CopyRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="grid grid-cols-[72px_1fr_auto] sm:grid-cols-[104px_1fr_auto] items-center gap-3">
-      <dt className="text-muted">{label}</dt>
+    <div className="grid grid-cols-[88px_minmax(0,1fr)_auto] items-center gap-3">
+      <dt className="text-muted text-[13px]">{label}</dt>
       <dd className="wrap-anywhere whitespace-pre-line">{value}</dd>
       <dd>
-        <CopyButton text={value} />
+        <CopyButton text={value} name={label} />
       </dd>
     </div>
   );

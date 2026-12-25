@@ -4,39 +4,45 @@ import { feedWhere } from './job-feed.service.js';
 const where = (filter: Parameters<typeof feedWhere>[2]) =>
   feedWhere('profil', 'moi', filter, ['React', 'react', 'React Native']).AND;
 
-it('masque par défaut les offres écartées ou passées, sauf candidature commencée', () => {
-  expect(where({})).toEqual([
-    {
-      OR: [
-        {
-          prefilterPassed: true,
-          jobOffer: { triages: { none: { userId: 'moi', decision: 'PASSED' } } },
-        },
-        { jobOffer: { drafts: { some: { userId: 'moi' } } } },
-      ],
-    },
-  ]);
-  expect(where({ status: 'DISCARDED' })).toEqual([{ prefilterPassed: false }]);
+const undrafted = { drafts: { none: { userId: 'moi' } } };
+const untouched = { ...undrafted, triages: { none: { userId: 'moi' } } };
+const triaged = (decision: string) => ({
+  jobOffer: { ...undrafted, triages: { some: { userId: 'moi', decision } } },
+});
+const drafted = (status: string) => ({
+  jobOffer: { drafts: { some: { userId: 'moi', status } } },
 });
 
-it('sépare les offres à étudier, gardées et postulées', () => {
-  const drafts = { none: { userId: 'moi' } };
-  expect(where({ status: 'NEW' })).toEqual([
-    { prefilterPassed: true, jobOffer: { drafts, triages: { none: { userId: 'moi' } } } },
-  ]);
-  expect(where({ status: 'KEPT' })).toEqual([
-    { jobOffer: { drafts, triages: { some: { userId: 'moi', decision: 'KEPT' } } } },
-  ]);
-  expect(where({ status: 'APPLIED' })).toEqual([
-    { jobOffer: { drafts, triages: { some: { userId: 'moi', decision: 'APPLIED' } } } },
+it.each([
+  ['NEW', { prefilterPassed: true, jobOffer: untouched }],
+  ['TO_PREPARE', { OR: [triaged('KEPT'), drafted('PREPARING')] }],
+  ['READY', drafted('READY_TO_SEND')],
+  ['SENT', { OR: [triaged('APPLIED'), drafted('SENT')] }],
+  ['DISCARDED', { OR: [triaged('PASSED'), { prefilterPassed: false, jobOffer: untouched }] }],
+] as const)('range une offre à une seule étape : %s', (status, expected) => {
+  expect(where({ status })).toEqual([expected]);
+});
+
+it('cherche chaque mot dans l’intitulé ou l’entreprise', () => {
+  const contains = (word: string) => {
+    const text = { contains: word, mode: 'insensitive' };
+    return { jobOffer: { OR: [{ title: text }, { company: text }] } };
+  };
+  expect(where({ status: 'READY', q: 'backend  bastion' })).toEqual([
+    drafted('READY_TO_SEND'),
+    contains('backend'),
+    contains('bastion'),
   ]);
 });
 
 it('cumule les filtres et retrouve toutes les casses d’une technologie', () => {
-  expect(where({ status: 'SENT', minScore: 70, remote: 'REMOTE', stack: 'REACT' })).toEqual([
-    { jobOffer: { drafts: { some: { userId: 'moi', status: 'SENT' } } } },
+  expect(
+    where({ status: 'READY', minScore: 70, remote: 'REMOTE', contract: 'CDI', stack: 'REACT' }),
+  ).toEqual([
+    drafted('READY_TO_SEND'),
     { score: { gte: 70 } },
     { jobOffer: { remoteMode: 'REMOTE' } },
+    { jobOffer: { contractType: 'CDI' } },
     {
       OR: [
         { jobOffer: { stackTags: { hasSome: ['React', 'react'] } } },

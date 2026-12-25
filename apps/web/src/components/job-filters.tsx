@@ -1,74 +1,95 @@
-import type { JobFilter, Place } from '@shift/shared';
-import Form from 'next/form';
-import Link from 'next/link';
-import { REMOTE_LABELS, STATUS_FILTER_LABELS } from '../lib/labels';
-import { PlaceFields } from './place-fields';
-import { SelectField } from './select-field';
-import { TextField } from './text-field';
+'use client';
 
+import { CONTRACT_LABELS, type JobFilter, type Place, REMOTE_LABELS } from '@shift/shared';
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+import { jobsHref, parseFilters } from '../lib/filters';
+import { PlaceFields } from './place-fields';
+import { SelectField, TextField } from './ui/fields';
+import { Icon } from './ui/icon';
+import { Sheet } from './ui/sheet';
+
+/** Tous les critères ; l'appelant recrée ce composant à chaque nouveau jeu de filtres. */
 export function JobFilters({
   filter,
   tags,
   places,
-  filtered,
 }: {
   filter: JobFilter;
   tags: string[];
   places: Place[];
-  filtered: boolean;
 }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
   return (
-    <Form
-      // Un nouveau jeu de filtres recrée les champs avec leurs valeurs.
-      key={JSON.stringify(filter)}
-      action="/jobs/list"
-      className="mt-8 grid grid-cols-2 items-end gap-3 lg:grid-cols-4"
-    >
-      <SelectField
-        label="Statut"
-        name="status"
-        options={STATUS_FILTER_LABELS}
-        emptyLabel="Toutes les offres retenues"
-        defaultValue={filter.status}
-      />
-      <TextField
-        label="Score minimum"
-        name="minScore"
-        type="number"
-        min={0}
-        max={100}
-        defaultValue={filter.minScore}
-      />
-      <SelectField
-        label="Mode de travail"
-        name="remote"
-        options={REMOTE_LABELS}
-        emptyLabel="Tous"
-        defaultValue={filter.remote}
-      />
-      <TextField
-        label="Technologie"
-        name="stack"
-        list="technologies"
-        maxLength={80}
-        defaultValue={filter.stack}
-      />
-      <datalist id="technologies">
-        {tags.map((tag) => (
-          <option key={tag} value={tag} />
-        ))}
-      </datalist>
-      <PlaceFields places={places} selected={filter.place} />
-      <div className="col-span-2 flex items-center gap-4 lg:col-span-1">
-        <button type="submit" className="button">
-          Filtrer
-        </button>
-        {filtered && (
-          <Link href="/jobs/list" className="link text-sm">
-            Effacer
-          </Link>
-        )}
-      </div>
-    </Form>
+    <>
+      <button
+        type="button"
+        className="pill"
+        onClick={() => {
+          setOpen(true);
+        }}
+      >
+        <Icon name="filter" className="-ml-1" />
+        Filtres
+      </button>
+      <Sheet
+        open={open}
+        side="right"
+        label="Filtres"
+        onClose={() => {
+          setOpen(false);
+        }}
+      >
+        <form
+          className="grid gap-5 p-5"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const chosen = Object.fromEntries(new FormData(event.currentTarget));
+            setOpen(false);
+            router.push(jobsHref(parseFilters({ ...filter, ...chosen, page: 1 })));
+          }}
+        >
+          <TextField
+            label="Score minimum"
+            name="minScore"
+            type="number"
+            min={0}
+            max={100}
+            defaultValue={filter.minScore}
+          />
+          <SelectField
+            label="Mode de travail"
+            name="remote"
+            options={REMOTE_LABELS}
+            emptyLabel="Tous"
+            defaultValue={filter.remote}
+          />
+          <SelectField
+            label="Contrat"
+            name="contract"
+            options={CONTRACT_LABELS}
+            emptyLabel="Tous"
+            defaultValue={filter.contract}
+          />
+          <TextField
+            label="Technologie"
+            name="stack"
+            list="technologies"
+            maxLength={80}
+            defaultValue={filter.stack}
+          />
+          <datalist id="technologies">
+            {tags.map((tag) => (
+              <option key={tag} value={tag} />
+            ))}
+          </datalist>
+          <PlaceFields places={places} selected={filter.place} />
+          <button type="submit" className="button button-primary mt-1">
+            Appliquer
+          </button>
+        </form>
+      </Sheet>
+    </>
   );
 }

@@ -1,0 +1,306 @@
+import { readFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import {
+  applicationViewSchema,
+  type CoverLetter,
+  type MasterProfile,
+  type OfferContent,
+} from '@shift/shared';
+import { type APIRequestContext, expect, test } from '@playwright/test';
+import { API, BEST, detail, importOffers, openFeed, profile, row, signIn } from './fixtures';
+
+// Un seul test à la fois peut ouvrir le faux modèle à l'adresse que connaît le worker.
+test.describe.configure({ mode: 'default' });
+
+/** Double du fournisseur de modèle : rend ces réponses dans l'ordre, et note ce qu'il a reçu. */
+async function fakeModel(replies: unknown[]) {
+  const received: string[] = [];
+  const server = createServer((request, response) => {
+    void (async () => {
+      let body = '';
+      for await (const chunk of request) body += String(chunk);
+      const isGeneration = request.url === '/v1/responses';
+      if (isGeneration) received.push(body);
+      const reply = isGeneration ? replies[received.length - 1] : undefined;
+      response.writeHead(reply === undefined ? 404 : 200, { 'content-type': 'application/json' });
+      const text = JSON.stringify(reply);
+      const content = [{ type: 'output_text', text, annotations: [] }];
+      const output = [{ type: 'message', role: 'assistant', content }];
+      response.end(JSON.stringify({ object: 'response', status: 'completed', output }));
+    })();
+  });
+  await new Promise<void>((resolve) => server.listen(3202, '127.0.0.1', resolve));
+  return { received, close: () => server.close() };
+}
+
+const reply = (text: string, coverLetter: CoverLetter | null = null) => ({
+  resume: {
+    summary: [],
+    experiences: [{ experienceId: 'exp-1', bullets: [{ text, sourceIds: ['exp-1'] }] }],
+    projects: [],
+    skillIds: [],
+  },
+  coverLetter,
+});
+
+const HONEST = 'Développement de services TypeScript avec PostgreSQL.';
+
+test('prépare un dossier, refuse une invention, le valide, puis note son envoi', async ({
+  page,
+  request,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  // Kafka est dans l'offre, pas dans le profil : l'invention la plus probable (ADR-003).
+  const invented = 'Développement de services TypeScript avec Kafka.';
+  const model = await fakeModel([reply(invented), reply(HONEST)]);
+  try {
+    await openFeed(page, request);
+    await detail(page).getByRole('button', { name: 'Préparer le CV adapté' }).click();
+    await expect(page.getByText('Dossier en préparation…')).toBeVisible();
+    await page.getByRole('button', { name: 'Ouvrir', exact: true }).click();
+
+    const validate = page.getByRole('button', { name: 'Valider ce dossier' });
+    await expect(validate).toBeVisible({ timeout: 30_000 });
+    expect(model.received).toHaveLength(2);
+    expect(model.received[1]).toContain(invented);
+    await expect(page.getByText(HONEST)).toBeVisible();
+    await expect(page.getByText(invented)).toHaveCount(0);
+
+    // Rien n'entre dans la file sans validation humaine.
+    await page.goto('/queue');
+    await expect(page.getByRole('heading', { name: 'Aucun dossier à envoyer' })).toBeVisible();
+    await page.goBack();
+    await validate.click();
+    await page.getByRole('link', { name: 'Voir dans la file d’envoi' }).click();
+  } finally {
+    model.close();
+  }
+
+  const dossier = page.getByRole('article').filter({ hasText: BEST });
+  await expect(dossier).toContainText('Anti-hallucination vérifié');
+  await expect(dossier.getByRole('link', { name: 'Ouvrir la candidature' })).toHaveAttribute(
+    'href',
+    'https://exemple.fr/postuler',
+  );
+  const download = page.waitForEvent('download');
+  await dossier.getByRole('link', { name: 'Télécharger PDF' }).click();
+  const file = await readFile(await (await download).path());
+  expect(file.subarray(0, 5).toString()).toBe('%PDF-');
+
+  await dossier.getByRole('button', { name: 'Copier le message' }).click();
+  await expect(dossier.getByRole('button', { name: 'Copié' })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(BEST);
+
+  await dossier.getByRole('button', { name: 'Marquer comme envoyé' }).click();
+  await expect(page.getByRole('heading', { name: 'Aucun dossier à envoyer' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Envoyées' })).toContainText(BEST);
+  await page.getByRole('button', { name: 'Annuler' }).click();
+  await expect(dossier).toBeVisible();
+});
+
+// Bordeaux, et jamais en télétravail : ces offres restent hors de celles que comptent les autres tests.
+const CITY = 'Bordeaux';
+const candidate: MasterProfile = {
+  ...profile,
+  contact: {
+    fullName: 'Camille Martin',
+    email: 'camille@exemple.fr',
+    phone: '06 12 34 56 78',
+    location: CITY,
+    links: ['https://camille.exemple.fr'],
+  },
+  skills: ['React', 'Docker', 'Redis', 'GraphQL'].map((name, index) => ({
+    id: `skill-${String(index + 1)}`,
+    name,
+  })),
+  education: [
+    {
+      id: 'edu-1',
+      school: 'Université de Bordeaux',
+      degree: 'Master informatique',
+      startDate: '2017',
+      endDate: '2019',
+    },
+  ],
+  languages: [{ id: 'lang-1', name: 'Anglais', level: 'C1' }],
+  searchCriteria: {
+    ...profile.searchCriteria,
+    locations: [CITY],
+    targetTitles: ['Développeur backend', 'Ingénieur logiciel'],
+  },
+};
+
+function offer(
+  title: string,
+  company: string,
+  mission: string,
+  asked: string,
+  more: Partial<OfferContent> = {},
+): OfferContent {
+  return {
+    title,
+    company,
+    location: CITY,
+    remoteMode: 'HYBRID',
+    contractType: 'CDI',
+    applyUrl: 'https://exemple.fr/postuler',
+    applyEmail: null,
+    stackTags: [],
+    descriptionRaw: `${company} ${mission}\n\nVos missions\n- Concevoir les nouvelles fonctions avec les utilisateurs\n- Suivre la mise en production\n\nVotre profil\n- ${asked}`,
+    ...more,
+  };
+}
+
+const LETTER = 'Merci de joindre une lettre de motivation.';
+const gallery = [
+  offer(
+    'Développeur backend Node.js',
+    'Bastion',
+    `édite un logiciel de gestion des accès. ${LETTER}`,
+    '4 ans d’expérience\n- TypeScript, Node.js, PostgreSQL, Docker et Redis',
+  ),
+  offer(
+    'Ingénieur logiciel',
+    'Quai Nord',
+    'planifie les tournées de transporteurs régionaux.',
+    '3 ans d’expérience\n- TypeScript, GraphQL, PostgreSQL',
+  ),
+  offer(
+    'Lead développeur backend',
+    'Kestrel Paiements',
+    'encaisse les règlements de marchés de plein air.',
+    '5 ans d’expérience\n- TypeScript, Node.js, PostgreSQL, Redis et Kafka',
+  ),
+  offer(
+    'Développeur full stack React',
+    'Atelier Corvus',
+    'fabrique des outils de suivi pour les menuiseries.',
+    '2 ans d’expérience\n- React, TypeScript, Next.js',
+    { remoteMode: 'ONSITE' },
+  ),
+  offer(
+    'Développeur backend Python',
+    'Lumen Archives',
+    'numérise des fonds photographiques.',
+    '3 ans d’expérience\n- Python, Django, PostgreSQL, Docker',
+    { remoteMode: 'ONSITE' },
+  ),
+  offer(
+    'Ingénieur logiciel, plateforme de données',
+    'Sillage',
+    'mesure la consommation d’eau de bâtiments publics.',
+    'Python, Kafka, PostgreSQL et Terraform',
+    { contractType: 'UNKNOWN' },
+  ),
+  offer(
+    'Chef(fe) d’équipe support applicatif de niveau 2, avec astreintes et déplacements ponctuels en région',
+    'Groupe Vantadour Services Financiers',
+    'assiste les agences bancaires de sept régions.',
+    'Linux, SQL et Jira',
+    { location: 'Bordeaux, France; Toulouse, France; Bayonne, France; Pau, France' },
+  ),
+  offer(
+    'Ingénieur DevOps',
+    'Nuage Clair',
+    'héberge des applications associatives.',
+    '4 ans d’expérience\n- Kubernetes, Terraform, Docker, Prometheus',
+  ),
+  offer(
+    'Développeur mobile',
+    'Petit Large',
+    'réserve des sorties en mer.',
+    '3 ans d’expérience\n- Swift, Kotlin, GraphQL',
+  ),
+  offer(
+    'Data engineer',
+    'Observatoire du Fret',
+    'publie des statistiques de transport.',
+    '3 ans d’expérience\n- Python, Spark, Airflow',
+  ),
+];
+
+/** Prépare un dossier par l'API et le valide une fois son PDF prêt. */
+async function readyApplication(
+  request: APIRequestContext,
+  data: { userId: string; jobOfferId: string | undefined; resume: 'TAILORED' | 'IMPORTED' },
+): Promise<void> {
+  const created = await request.post(`${API}/applications`, { data });
+  await expect(created).toBeOK();
+  const url = `${API}/applications/${applicationViewSchema.parse(await created.json()).id}`;
+  const read = async () => applicationViewSchema.parse(await (await request.get(url)).json());
+  await expect
+    .poll(async () => (await read()).revision.pdf?.status, { timeout: 30_000 })
+    .toBe('SUCCEEDED');
+  const { status, revision } = await read();
+  if (status === 'READY_TO_SEND') return;
+  const validated = await request.patch(url, {
+    data: { status: 'READY_TO_SEND', revisionId: revision.id },
+  });
+  await expect(validated).toBeOK();
+}
+
+test('affiche chaque page sans débordement ni erreur, en grand et en petit', async ({
+  page,
+  request,
+}) => {
+  test.slow();
+  const userId = await signIn(page, request, candidate);
+  // L'API refuse un PDF presque sans texte : elle y voit un scan.
+  await page.setContent(`<h1>Camille Martin</h1><p>${`${HONEST} `.repeat(10)}</p>`);
+  const kept = await request.put(`${API}/profiles/${userId}/resume?fileName=Camille-Martin.pdf`, {
+    data: await page.pdf(),
+    headers: { 'content-type': 'application/pdf' },
+  });
+  await expect(kept).toBeOK();
+  const [withLetter, imported] = await importOffers(request, userId, gallery);
+  const letter: CoverLetter = [
+    [{ kind: 'connective', text: 'Madame, Monsieur,' }],
+    [
+      { kind: 'connective', text: 'Je vous adresse ma candidature pour ce poste.' },
+      { kind: 'claim', text: HONEST, sourceIds: ['exp-1'] },
+    ],
+    [{ kind: 'connective', text: 'Je me tiens à votre disposition pour un entretien.' }],
+  ];
+  const model = await fakeModel([reply(HONEST, letter)]);
+  try {
+    await readyApplication(request, { userId, jobOfferId: withLetter, resume: 'TAILORED' });
+    await readyApplication(request, { userId, jobOfferId: imported, resume: 'IMPORTED' });
+  } finally {
+    model.close();
+  }
+
+  const errors: string[] = [];
+  page.on('pageerror', ({ message }) => errors.push(message));
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text());
+  });
+  const capture = async (name: string) => {
+    await page.screenshot({
+      path: `${import.meta.dirname}/../../../artifacts/ui-check/${name}.png`,
+      animations: 'disabled',
+    });
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect.soft(overflow, `débordement horizontal de ${name}`).toBe(0);
+  };
+
+  for (const [size, viewport] of [
+    ['desktop', { width: 1440, height: 900 }],
+    // La liste et le détail se côtoient dès 1024 px : la largeur où ils ont le moins de place.
+    ['tablet', { width: 1024, height: 768 }],
+    ['mobile', { width: 390, height: 844 }],
+  ] as const) {
+    await page.setViewportSize(viewport);
+    for (const name of ['jobs', 'queue', 'profile']) {
+      await page.goto(`/${name}`, { waitUntil: 'networkidle' });
+      await capture(`${name}-${size}`);
+    }
+  }
+  await page.goto('/jobs');
+  await row(page, 'Lead développeur backend').click();
+  await expect(page.getByRole('dialog').getByText('Votre profil')).toBeVisible();
+  await capture('jobs-detail-mobile');
+  expect(errors).toEqual([]);
+});

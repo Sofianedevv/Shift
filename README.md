@@ -55,7 +55,7 @@ Demander à un LLM de ne rien inventer ne garantit rien. Shift traite donc sa r�
 2. **Des phrases sourcées.** Chaque phrase sur le candidat cite les faits qui la justifient.
 3. **Un contrôle par du code.** Un nombre, une technologie ou un nom absent des faits cités fait refuser la réponse.
 4. **Deux relances au plus.** Le modèle reçoit la liste de ses erreurs. S'il échoue encore, un CV composé par Shift est rejeté ; dans un CV importé, chaque passage refusé garde son texte d'origine, et le dossier est rejeté si rien n'est accepté.
-5. **Une validation humaine.** L'utilisateur relit chaque phrase à côté de sa source. Seule une révision validée entre dans « Prêt à envoyer ». Choisir d'envoyer son propre CV tel quel vaut validation.
+5. **Une validation humaine.** L'utilisateur relit chaque phrase à côté de sa source. Seule une révision validée entre dans la file d'envoi. Choisir d'envoyer son propre CV tel quel vaut validation.
 
 Exemple : l'offre demande Kafka, que le profil ne contient pas.
 
@@ -64,7 +64,7 @@ Exemple : l'offre demande Kafka, que le profil ne contient pas.
 | « Développement de services TypeScript avec **Kafka**. »  | Refusée, renvoyée au modèle      |
 | « Développement de services TypeScript avec PostgreSQL. » | Acceptée, soumise à la relecture |
 
-Ce scénario est [testé de bout en bout](apps/web/e2e/jobs.e2e.ts). **Limite connue** : une exagération sans chiffre ni nom (« a participé à » devenu « a dirigé ») échappe au contrôle ; la relecture sert à la repérer. L'[ADR-003](docs/adr/003-anti-hallucination.md#ce-que-ce-contrôle-ne-détecte-pas) liste les autres cas.
+Ce scénario est [testé de bout en bout](apps/web/e2e/applications.e2e.ts). **Limite connue** : une exagération sans chiffre ni nom (« a participé à » devenu « a dirigé ») échappe au contrôle ; la relecture sert à la repérer. L'[ADR-003](docs/adr/003-anti-hallucination.md#ce-que-ce-contrôle-ne-détecte-pas) liste les autres cas.
 
 ## Qualité et sécurité
 
@@ -85,7 +85,7 @@ pnpm infra:up && pnpm db:migrate
 pnpm dev
 ```
 
-`pnpm test` lance les tests unitaires, `pnpm test:e2e` les tests E2E. Ces derniers utilisent leur propre base et n'appellent ni OpenAI ni les sources d'offres.
+`pnpm test` lance les tests unitaires, `pnpm test:e2e` les tests E2E. Ces derniers utilisent leur propre base, n'appellent ni OpenAI ni les sources d'offres, et enregistrent une capture de chaque page dans `artifacts/ui-check/`.
 
 Pages, routes et sources de collecte : [référence](docs/reference.md).
 

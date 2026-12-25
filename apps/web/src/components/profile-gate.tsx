@@ -3,10 +3,10 @@
 import { createProfileSchema, type MasterProfileView } from '@shift/shared';
 import { type SubmitEvent, useState, useTransition } from 'react';
 import { openProfile } from '../lib/actions';
+import { emptyProfile } from '../lib/profile-draft';
 import { describeIssue } from '../lib/validation';
 import { ProfileEditor } from './profile-editor';
-import { emptyProfile } from '../lib/profile-draft';
-import { TextField } from './text-field';
+import { TextField } from './ui/fields';
 
 /**
  * Retrouve un profil existant par son adresse, ou ouvre un profil vide. L'éditeur reste monté quand
@@ -38,19 +38,17 @@ export function ProfileGate({
     });
   }
 
-  if (view)
-    return (
-      <ProfileEditor
-        initial={view.profile}
-        version={view.version}
-        resume={view.resume}
-        cities={cities}
-      />
-    );
+  if (view) return <ProfileEditor initial={view.profile} resume={view.resume} cities={cities} />;
   if (missing)
     return <ProfileEditor initial={emptyProfile(email)} resume={null} accountEmail={email} />;
   return (
-    <form noValidate onSubmit={submit} className="panel mt-8 grid max-w-xl gap-4 p-6">
+    <form noValidate onSubmit={submit} className="mx-auto grid max-w-md gap-4 px-6 py-20">
+      <div>
+        <h2>Tout part de votre profil</h2>
+        <p className="text-soft mt-1">
+          Il classe les offres et sert de seule source aux CV adaptés : rien n’y est inventé.
+        </p>
+      </div>
       <TextField
         label="Votre adresse e-mail"
         type="email"

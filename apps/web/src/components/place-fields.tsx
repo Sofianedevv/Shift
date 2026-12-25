@@ -3,7 +3,7 @@
 import type { Place } from '@shift/shared';
 import { useState } from 'react';
 import { placeOptions } from '../lib/places';
-import { SelectField } from './select-field';
+import { SelectField } from './ui/fields';
 
 /** Pays, région et ville : seul le plus précis des trois est envoyé, car il contient les autres. */
 export function PlaceFields({

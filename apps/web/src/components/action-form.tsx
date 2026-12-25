@@ -10,7 +10,6 @@ export function ActionForm({
   pendingLabel,
   confirmation,
   primary = false,
-  disabled = false,
   children,
 }: {
   action: (state: ActionState, form: FormData) => Promise<ActionState>;
@@ -18,7 +17,6 @@ export function ActionForm({
   pendingLabel: string;
   confirmation?: string;
   primary?: boolean;
-  disabled?: boolean;
   children?: ReactNode;
 }) {
   const [state, submit, pending] = useActionState(action, null);
@@ -33,13 +31,13 @@ export function ActionForm({
       {children}
       <button
         type="submit"
-        disabled={disabled || pending}
+        disabled={pending}
         className={primary ? 'button button-primary' : 'button'}
       >
         {pending ? pendingLabel : submitLabel}
       </button>
       {state && (
-        <p role="alert" className="text-danger text-sm">
+        <p role="alert" className="text-danger">
           {state.error}
         </p>
       )}

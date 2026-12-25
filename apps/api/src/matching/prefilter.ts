@@ -1,4 +1,10 @@
-import type { MasterProfile, OfferContent } from '@shift/shared';
+import {
+  CONTRACT_LABELS,
+  type MasterProfile,
+  OFFER_LANGUAGE_LABELS,
+  type OfferContent,
+  REMOTE_LABELS,
+} from '@shift/shared';
 import { mentions } from '../facts/terms.js';
 import { isLocatedIn } from '../jobs/places.js';
 import { detectLanguage } from './detect-language.js';
@@ -20,10 +26,10 @@ export function prefilter(profile: MasterProfile, offer: PrefilterOffer): Prefil
   const refusals: string[] = [];
 
   if (contractTypes.length && contractType !== 'UNKNOWN' && !contractTypes.includes(contractType)) {
-    refusals.push(`contrat ${contractType} non recherché`);
+    refusals.push(`contrat « ${CONTRACT_LABELS[contractType]} » non recherché`);
   }
   if (remoteModes.length && remoteMode !== 'UNKNOWN' && !remoteModes.includes(remoteMode)) {
-    refusals.push(`mode de travail ${remoteMode} non recherché`);
+    refusals.push(`mode de travail « ${REMOTE_LABELS[remoteMode]} » non recherché`);
   }
   if (
     locations.length &&
@@ -45,7 +51,7 @@ export function constraintRefusals(profile: MasterProfile, offer: PrefilterOffer
   const refusals: string[] = [];
   const language = detectLanguage(offer.descriptionRaw);
   if (languages.length && language !== null && !languages.includes(language)) {
-    refusals.push(`offre rédigée en « ${language} »`);
+    refusals.push(`offre rédigée en ${OFFER_LANGUAGE_LABELS[language].toLowerCase()}`);
   }
   const excluded = excludedTitleKeywords.filter((keyword) => mentions(offer.title, keyword));
   if (excluded.length) refusals.push(`intitulé exclu : ${excluded.join(', ')}`);

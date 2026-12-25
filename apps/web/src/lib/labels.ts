@@ -1,38 +1,42 @@
-import type {
-  JobDetail,
-  JobFilter,
-  MasterProfile,
-  MatchBreakdown,
-  MatchLabel,
-  OfferLanguage,
-  SyncResult,
+import {
+  CONTRACT_LABELS,
+  type FeedStatus,
+  type JobDetail,
+  type MasterProfile,
+  type MatchBreakdown,
+  type MatchLabel,
+  REMOTE_LABELS,
+  type SyncResult,
 } from '@shift/shared';
+import type { Tone } from '../components/ui/badge';
 
-export const STATUS_LABELS: Record<JobDetail['status'], string> = {
-  NEW: 'À étudier',
-  PREPARING: 'En préparation',
-  READY_TO_SEND: 'Prêt à envoyer',
-  SENT: 'Envoyée',
-  ARCHIVED: 'Archivée',
-};
-
-export const STATUS_FILTER_LABELS: Record<NonNullable<JobFilter['status']>, string> = {
-  NEW: STATUS_LABELS.NEW,
-  KEPT: 'Gardées',
-  PREPARING: STATUS_LABELS.PREPARING,
-  READY_TO_SEND: STATUS_LABELS.READY_TO_SEND,
-  SENT: STATUS_LABELS.SENT,
-  APPLIED: 'Déjà postulé',
-  PASSED: 'Passées',
-  DISCARDED: 'Écartées par vos critères',
+export const FEED_STATUS_LABELS: Record<FeedStatus, string> = {
+  NEW: 'Recommandées',
+  TO_PREPARE: 'À préparer',
+  READY: 'Prêtes',
+  SENT: 'Envoyées',
+  DISCARDED: 'Écartées',
 };
 
 export const MATCH_LABELS: Record<MatchLabel, string> = {
-  EXCELLENT: 'Excellente',
-  GOOD: 'Bonne',
-  PARTIAL: 'Partielle',
-  LOW: 'Faible',
+  EXCELLENT: 'Excellente correspondance',
+  GOOD: 'Bonne correspondance',
+  PARTIAL: 'Correspondance partielle',
+  LOW: 'Correspondance faible',
 };
+
+/** `EXCELLENT` commence à 80 %, `GOOD` à 60 %. */
+export const MATCH_TONES: Record<MatchLabel, Tone> = {
+  EXCELLENT: 'good',
+  GOOD: 'warn',
+  PARTIAL: 'neutral',
+  LOW: 'neutral',
+};
+
+/** Mêmes seuils pour un critère seul. */
+export function toneOf(ratio: number): Tone {
+  return ratio >= 0.8 ? 'good' : ratio >= 0.6 ? 'warn' : 'neutral';
+}
 
 export const CRITERION_LABELS: Record<keyof MatchBreakdown['breakdown'], string> = {
   skills: 'Compétences',
@@ -41,21 +45,21 @@ export const CRITERION_LABELS: Record<keyof MatchBreakdown['breakdown'], string>
   contract: 'Contrat',
 };
 
-export const REMOTE_LABELS: Record<JobDetail['remoteMode'], string> = {
-  REMOTE: 'Télétravail',
-  HYBRID: 'Hybride',
-  ONSITE: 'Sur site',
-  UNKNOWN: 'Non précisé',
-};
-
-export const CONTRACT_LABELS: Record<JobDetail['contractType'], string> = {
-  CDI: 'CDI',
-  CDD: 'CDD',
-  FREELANCE: 'Freelance',
-  INTERNSHIP: 'Stage',
-  APPRENTICESHIP: 'Alternance',
-  UNKNOWN: 'Non précisé',
-};
+/** Dit aussi pourquoi le maximum n'est pas atteint quand rien ne manque : voir `skillsRatio` dans l'API. */
+export function skillsReason({
+  score,
+  max,
+  matched,
+  missing,
+}: MatchBreakdown['breakdown']['skills']): string {
+  const asked = matched.length + missing.length;
+  if (asked === 0) return 'Aucune technologie reconnue dans l’offre';
+  const found = `${String(matched.length)} sur ${String(asked)} dans votre CV`;
+  if (missing.length > 0 || score === max) return found;
+  return asked < 3
+    ? `${found}, trop peu pour le maximum`
+    : `${found}, texte en partie proche du profil`;
+}
 
 export const LEVEL_LABELS: Record<MasterProfile['languages'][number]['level'], string> = {
   A1: 'A1',
@@ -67,14 +71,7 @@ export const LEVEL_LABELS: Record<MasterProfile['languages'][number]['level'], s
   NATIVE: 'Langue maternelle',
 };
 
-export const OFFER_LANGUAGE_LABELS: Record<OfferLanguage, string> = {
-  fr: 'Français',
-  en: 'Anglais',
-  de: 'Allemand',
-  es: 'Espagnol',
-};
-
-/** « Paris · CDI · Hybride », sans les champs inconnus. */
+/** « Paris · CDI · Hybride », sans ce que l'offre ne précise pas. */
 export function offerFacts({
   location,
   contractType,
@@ -82,7 +79,7 @@ export function offerFacts({
 }: Pick<JobDetail, 'location' | 'contractType' | 'remoteMode'>): string {
   return [
     location,
-    contractType === 'UNKNOWN' ? 'Contrat non précisé' : CONTRACT_LABELS[contractType],
+    contractType === 'UNKNOWN' ? null : CONTRACT_LABELS[contractType],
     remoteMode === 'UNKNOWN' ? null : REMOTE_LABELS[remoteMode],
   ]
     .filter((part) => part !== null)
@@ -95,4 +92,15 @@ export function describeSync({ fetched, inserted }: SyncResult): string {
   return fetched > 0
     ? 'Aucune nouvelle offre : celles des sources sont déjà connues'
     : 'Aucune offre reçue';
+}
+
+const relative = new Intl.RelativeTimeFormat('fr', { numeric: 'auto', style: 'short' });
+
+/** « il y a 12 min », « hier ». */
+export function timeAgo(date: string, now: number): string {
+  const minutes = Math.floor((now - Date.parse(date)) / 60_000);
+  if (minutes < 1) return 'à l’instant';
+  if (minutes < 60) return relative.format(-minutes, 'minute');
+  if (minutes < 60 * 24) return relative.format(-Math.floor(minutes / 60), 'hour');
+  return relative.format(-Math.floor(minutes / (60 * 24)), 'day');
 }

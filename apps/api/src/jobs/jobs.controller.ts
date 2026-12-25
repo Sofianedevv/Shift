@@ -6,6 +6,7 @@ import {
   type IngestionRunView,
   type JobDetail,
   type JobFeed,
+  type JobOverview,
   type ListJobs,
   listJobsSchema,
   type StartIngestion,
@@ -33,6 +34,11 @@ export class JobsController {
   @Get()
   list(@Query({ schema: listJobsSchema }) query: ListJobs): Promise<JobFeed> {
     return this.feed.list(query);
+  }
+
+  @Get('overview')
+  overview(@Query('userId', { schema: z.uuid() }) userId: string): Promise<JobOverview> {
+    return this.feed.overview(userId);
   }
 
   /** Attend la fin des collectes, faites par le worker ; un appel par minute au plus. */

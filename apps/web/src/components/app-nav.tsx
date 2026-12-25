@@ -1,0 +1,74 @@
+import { type JobOverview, jobOverviewSchema } from '@shift/shared';
+import Link from 'next/link';
+import { cache, Suspense } from 'react';
+import { ApiError, apiOrNull } from '../lib/api';
+import { readUserId } from '../lib/session';
+import { NavLink } from './nav-link';
+import { SyncStatus } from './sync-status';
+
+/** Lu une fois par rendu : la navigation existe en version large et en version mobile. */
+const readOverview = cache(async (): Promise<JobOverview | { error: string } | null> => {
+  const userId = await readUserId();
+  if (userId === null) return null;
+  try {
+    return await apiOrNull(`/jobs/overview?userId=${userId}`, jobOverviewSchema);
+  } catch (error) {
+    // Une panne s'affiche ici : la page, elle, a son propre écran d'erreur.
+    if (error instanceof ApiError) return { error: error.message };
+    throw error;
+  }
+});
+
+export function AppNav() {
+  return (
+    <div className="flex h-full flex-col p-3">
+      <Link
+        href="/jobs"
+        className="hidden h-8 items-center self-start rounded-lg px-2 text-base font-semibold lg:flex"
+      >
+        Shift
+      </Link>
+      <nav aria-label="Principale" className="grid gap-0.5 lg:mt-4">
+        <NavLink href="/jobs" icon="briefcase" label="Offres">
+          <Suspense>
+            <Counter of="newOffers" />
+          </Suspense>
+        </NavLink>
+        <NavLink href="/queue" icon="send" label="File d’envoi">
+          <Suspense>
+            <Counter of="readyApplications" />
+          </Suspense>
+        </NavLink>
+        <NavLink href="/profile" icon="user" label="Mon profil CV" />
+      </nav>
+      <div className="mt-auto">
+        <Suspense>
+          <Sync />
+        </Suspense>
+      </div>
+    </div>
+  );
+}
+
+async function Counter({ of }: { of: 'newOffers' | 'readyApplications' }) {
+  const overview = await readOverview();
+  if (overview === null || 'error' in overview || overview[of] === 0) return null;
+  const ready = of === 'readyApplications';
+  return (
+    <span
+      className={`num ml-auto rounded-md px-1.5 text-xs leading-5 ${ready ? 'bg-good-wash text-good font-medium' : 'text-soft'}`}
+    >
+      {overview[of]}
+      <span className="sr-only">{ready ? ' à envoyer' : ' à trier'}</span>
+    </span>
+  );
+}
+
+async function Sync() {
+  const overview = await readOverview();
+  if (overview === null) return null;
+  if ('error' in overview) {
+    return <p className="border-line text-danger border-t px-2 pt-3 text-xs">{overview.error}</p>;
+  }
+  return <SyncStatus lastSyncedAt={overview.lastSyncedAt} />;
+}

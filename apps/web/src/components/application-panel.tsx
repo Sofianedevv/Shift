@@ -1,12 +1,21 @@
-import type { ApplicationView, JobDetail, ResumeMode } from '@shift/shared';
+import type { ApplicationStatus, ApplicationView, JobDetail, ResumeMode } from '@shift/shared';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { changeStatus, prepareApplication } from '../lib/actions';
 import { letterText, stageOf } from '../lib/application';
 import { ActionForm } from './action-form';
 import { AutoRefresh } from './auto-refresh';
-import { CopyButton } from './copy-button';
 import { EditsReview, LetterReview, ResumeReview } from './document-review';
+import { Badge, type Tone } from './ui/badge';
+import { CopyButton } from './ui/copy-button';
+import { Disclosure } from './ui/disclosure';
+import { Icon } from './ui/icon';
+
+const STATUS_BADGES: Partial<Record<ApplicationStatus, [Tone, string]>> = {
+  PREPARING: ['warn', 'En cours'],
+  READY_TO_SEND: ['good', 'Prêt'],
+  SENT: ['neutral', 'Envoyé'],
+};
 
 export function ApplicationPanel({
   job,
@@ -23,11 +32,13 @@ export function ApplicationPanel({
   const revision = application?.revision;
   const letter = revision?.content?.coverLetter ?? null;
   const accepted = revision?.verdict === 'ACCEPTED';
+  const badge = application && STATUS_BADGES[application.status];
   return (
-    <section aria-labelledby="application" className="panel p-6">
-      <h2 id="application" className="scroll-mt-6">
-        Votre dossier
-      </h2>
+    <section aria-labelledby="application" className="panel p-5 lg:p-6">
+      <div className="flex items-center justify-between gap-4">
+        <h2 id="application">Votre dossier</h2>
+        {badge && <Badge tone={badge[0]}>{badge[1]}</Badge>}
+      </div>
       <div className="mt-4 grid gap-4">
         {application ? (
           <Progress job={job} application={application} resumeName={resumeName} />
@@ -38,7 +49,7 @@ export function ApplicationPanel({
       {revision?.content && (
         <>
           {letter && (
-            <nav aria-label="Documents" className="border-line mt-6 flex gap-6 border-b text-sm">
+            <nav aria-label="Documents" className="border-line mt-6 flex gap-5 border-b">
               <DocumentTab job={job} current={!showLetter} label="CV" />
               <DocumentTab job={job} current={showLetter} label="Lettre" document="letter" />
             </nav>
@@ -84,7 +95,7 @@ function DocumentTab({
       href={{ pathname: `/jobs/${job.id}`, query: document && { document } }}
       scroll={false}
       aria-current={current ? 'page' : undefined}
-      className="text-soft aria-[current=page]:border-ink aria-[current=page]:text-ink -mb-px border-b-2 border-transparent py-2 font-medium"
+      className="text-soft hover:text-ink aria-[current=page]:border-ink aria-[current=page]:text-ink -mb-px flex h-10 items-center border-b-2 border-transparent font-medium transition-colors"
     >
       {label}
     </Link>
@@ -103,9 +114,12 @@ function Prepare({
 }) {
   if (job.match?.discarded) {
     return (
-      <p className="text-missing text-sm">
-        Vos critères de recherche écartent cette offre. Modifiez-les dans le profil pour préparer un
-        dossier.
+      <p>
+        Vos critères de recherche écartent cette offre.{' '}
+        <Link href="/profile#contraintes" className="link">
+          Modifiez-les
+        </Link>{' '}
+        pour préparer un dossier.
       </p>
     );
   }
@@ -118,17 +132,17 @@ function Prepare({
       {...(confirmation !== undefined && { confirmation })}
     >
       {mode !== 'IMPORTED' && !job.asksForCoverLetter && (
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" name="coverLetter" className="accent-accent size-4" />
+        <label className="flex gap-2">
+          <input type="checkbox" name="coverLetter" className="accent-ink mt-0.5 size-4 shrink-0" />
           Rédiger aussi une lettre, que l’offre ne demande pas
         </label>
       )}
     </ActionForm>
   );
   return (
-    <div className="grid gap-4">
+    <div className="divide-line grid divide-y *:py-5 *:first:pt-0 *:last:pb-0">
       {job.asksForCoverLetter && (
-        <p className="text-sm">
+        <p>
           Cette offre demande une lettre : elle est rédigée aussi, sauf si vous envoyez votre CV tel
           quel.
         </p>
@@ -189,10 +203,10 @@ function Choice({
   children: ReactNode;
 }) {
   return (
-    <section className="border-line grid gap-3 rounded-lg border p-4">
+    <section className="grid gap-3">
       <div>
         <h3 className="font-medium">{title}</h3>
-        <div className="text-soft mt-1 text-sm wrap-anywhere">{children}</div>
+        <div className="text-soft mt-1 max-w-[65ch] wrap-anywhere">{children}</div>
       </div>
       {action}
     </section>
@@ -215,9 +229,7 @@ function Progress({
       <div role="status">
         <AutoRefresh />
         <p className="font-medium">{stage.label}…</p>
-        <p className="text-soft mt-1 text-sm">
-          Vous pouvez quitter cette page, le travail continue.
-        </p>
+        <p className="text-soft mt-1">Vous pouvez quitter cette page, le travail continue</p>
       </div>
     );
   }
@@ -238,7 +250,7 @@ function Progress({
           <p className="text-danger font-medium">
             Contrôle refusé : ce contenu ne peut pas être envoyé
           </p>
-          <ul className="mt-2 grid gap-2 text-sm">
+          <ul className="mt-2 grid gap-2">
             {revision.issues.map(({ text, reason }, index) => (
               <li key={index}>
                 {text}
@@ -253,23 +265,23 @@ function Progress({
   }
   return (
     <>
-      <div>
-        <p className="text-accent font-medium">
-          {revision.resumeMode === 'IMPORTED'
-            ? 'Votre CV importé, tel quel'
-            : 'Contrôle réussi : nombres et noms retrouvés dans les sources citées'}
-        </p>
-        <p className="text-soft mt-1 text-sm wrap-anywhere">
-          {revision.resumeMode === 'IMPORTED'
-            ? revision.pdf?.fileName
-            : 'Une exagération sans chiffre ni nom lui échappe. Relisez chaque phrase face à sa source.'}
-        </p>
+      <div className="flex gap-2">
+        <Icon name="check" className="text-good mt-0.5" />
+        <div className="min-w-0">
+          <p className="font-medium">
+            {revision.resumeMode === 'IMPORTED'
+              ? 'Votre CV importé, tel quel'
+              : 'Contrôle réussi : nombres et noms retrouvés dans les sources citées'}
+          </p>
+          <p className="text-soft mt-1 wrap-anywhere">
+            {revision.resumeMode === 'IMPORTED'
+              ? revision.pdf?.fileName
+              : 'Une exagération sans chiffre ni nom lui échappe. Relisez chaque phrase face à sa source.'}
+          </p>
+        </div>
       </div>
       {revision.issues.length > 0 && (
-        <details className="text-sm">
-          <summary className="text-missing cursor-pointer">
-            Certaines réécritures ont été refusées : votre texte d’origine est resté en place
-          </summary>
+        <Disclosure label="Certaines réécritures ont été refusées : votre texte d’origine est resté en place">
           <ul className="mt-2 grid gap-2">
             {revision.issues.map(({ text, reason }, index) => (
               <li key={index}>
@@ -278,7 +290,7 @@ function Progress({
               </li>
             ))}
           </ul>
-        </details>
+        </Disclosure>
       )}
       <div className="flex flex-wrap items-start gap-3">
         {status === 'PREPARING' && (
@@ -291,28 +303,26 @@ function Progress({
         )}
         {status === 'READY_TO_SEND' && (
           <Link href="/queue" className="button button-primary">
-            Voir dans « Prêt à envoyer »
+            Voir dans la file d’envoi
           </Link>
         )}
         <a href={`/queue/${id}/pdf`} className="button">
-          Télécharger le PDF
+          <Icon name="download" />
+          Télécharger PDF
         </a>
       </div>
       {status === 'SENT' ? (
-        <p className="text-soft text-sm">Candidature envoyée. Le dossier n’est plus modifiable.</p>
+        <p className="text-soft">Le dossier n’est plus modifiable une fois envoyé</p>
       ) : (
-        <details className="text-sm">
-          <summary className="text-soft cursor-pointer">
-            Changer de CV ou préparer une nouvelle version
-          </summary>
-          <div className="mt-3">
+        <Disclosure label="Changer de CV ou préparer une nouvelle version">
+          <div className="border-line mt-4 border-t pt-5">
             <Prepare
               job={job}
               resumeName={resumeName}
               confirmation="Ce choix remplacera le dossier actuel. Continuer ?"
             />
           </div>
-        </details>
+        </Disclosure>
       )}
     </>
   );

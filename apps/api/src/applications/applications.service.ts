@@ -165,9 +165,11 @@ export class ApplicationsService {
         id,
         status,
         revisionId: revision.id,
+        resumeMode: revision.resumeMode,
         offer: { id: jobOffer.id, title, company, applyUrl, applyEmail },
         pdf: fileName ? { fileName, pageCount: pdf?.pageCount ?? null } : null,
         ...sendingKit(masterProfileSchema.parse(revision.masterProfile.content), jobOffer),
+        asksForCoverLetter: asksForCoverLetter(offerSnapshotSchema.parse(revision.offerSnapshot)),
         coverLetter:
           applicationContentSchema.nullable().parse(revision.content)?.coverLetter ?? null,
       };
@@ -175,14 +177,18 @@ export class ApplicationsService {
   }
 
   /**
-   * Valide (`READY_TO_SEND`) puis marque envoyée (`SENT`) une révision précise. Refusé si une autre
-   * révision l'a remplacée, si les contrôles l'ont rejetée ou si son PDF manque (ADR-003).
+   * Valide (`READY_TO_SEND`) puis marque envoyée (`SENT`) une révision précise ; `READY_TO_SEND` annule
+   * aussi un envoi noté par erreur. Refusé si une autre révision l'a remplacée, si les contrôles l'ont
+   * rejetée ou si son PDF manque (ADR-003).
    */
   async update(id: string, { status, revisionId }: UpdateApplication): Promise<ApplicationView> {
     await this.prisma.$transaction(async (tx) => {
       // Cette écriture verrouille la candidature, comme dans `create`.
       const { count } = await tx.applicationDraft.updateMany({
-        where: { id, status: status === 'SENT' ? 'READY_TO_SEND' : 'PREPARING' },
+        where: {
+          id,
+          status: { in: status === 'SENT' ? ['READY_TO_SEND'] : ['PREPARING', 'SENT'] },
+        },
         data: { status },
       });
       if (count === 0) throw new ConflictException('Cette candidature a changé d’état.');
