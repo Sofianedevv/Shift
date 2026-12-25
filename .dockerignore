@@ -1,0 +1,12 @@
+.git
+**/node_modules
+**/dist
+**/dist-worker
+**/generated
+**/storage
+**/.next
+**/.turbo
+**/.playwright
+**/.env*
+**/*.md
+**/*.tsbuildinfo

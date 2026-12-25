@@ -1,7 +1,65 @@
-# Développement local uniquement : ports liés à 127.0.0.1, identifiants lus dans .env.
+# Sans profil : PostgreSQL et Redis pour le développement. Avec `--profile app` : toute l'application.
+# Ports liés à 127.0.0.1, car rien n'authentifie encore les visiteurs ; identifiants lus dans .env.
 name: shift
 
+x-api: &api
+  profiles: [app]
+  image: ghcr.io/sofianedevv/shift-api:${SHIFT_VERSION:-latest}
+  build: { context: ., target: api }
+  restart: unless-stopped
+  env_file: .env
+  environment:
+    API_HOST: 0.0.0.0
+    API_PORT: 3101
+    PDF_DIR: /data/pdf
+    DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    REDIS_URL: redis://redis:6379
+  # Le worker écrit les PDF, l'API les lit.
+  volumes: ['pdf_data:/data/pdf']
+  depends_on:
+    migrate: { condition: service_completed_successfully }
+    redis: { condition: service_healthy }
+
 services:
+  migrate:
+    <<: *api
+    command: ['node_modules/.bin/prisma', 'migrate', 'deploy']
+    restart: 'no'
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    <<: *api
+    # Ici et non dans l'image, dont hérite celle du worker, qui n'écoute sur aucun port.
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3101/health').then((r) => process.exit(r.ok ? 0 : 1))"
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  worker:
+    <<: *api
+    image: ghcr.io/sofianedevv/shift-worker:${SHIFT_VERSION:-latest}
+    build: { context: ., target: worker }
+    # Récupère les processus que Chromium laisse derrière lui.
+    init: true
+
+  web:
+    profiles: [app]
+    image: ghcr.io/sofianedevv/shift-web:${SHIFT_VERSION:-latest}
+    build: { context: ., target: web }
+    restart: unless-stopped
+    environment:
+      API_URL: http://api:3101
+    ports:
+      - '127.0.0.1:${WEB_PORT:-3100}:3100'
+    depends_on:
+      api: { condition: service_healthy }
+
   postgres:
     image: pgvector/pgvector:1.0.0-pg18-trixie
     environment:
@@ -36,3 +94,4 @@ services:
 volumes:
   postgres_data:
   redis_data:
+  pdf_data:
