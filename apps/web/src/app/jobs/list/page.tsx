@@ -27,8 +27,7 @@ export default async function JobListPage({ searchParams }: PageProps<'/jobs/lis
         <div className="mr-auto">
           <h1>Liste des offres</h1>
           <p className="text-soft mt-2">
-            {feed.total} {feed.total > 1 ? 'offres classées' : 'offre classée'} selon votre CV
-            maître
+            {feed.total} {feed.total > 1 ? 'offres classées' : 'offre classée'} selon votre profil
             {feed.pendingCount > 0 && `, ${String(feed.pendingCount)} en cours de lecture`}
           </p>
         </div>

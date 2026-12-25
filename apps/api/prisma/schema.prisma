@@ -50,6 +50,8 @@ enum ResumeMode {
 enum TriageDecision {
   KEPT
   PASSED
+  /// L'utilisateur déclare avoir postulé chez l'employeur, sans dossier Shift.
+  APPLIED
 }
 
 enum DraftStatus {
@@ -84,7 +86,7 @@ model ResumeFile {
   @@index([userId, createdAt])
 }
 
-/// Une ligne est une version immuable : une modification du CV maître en ajoute une (ADR-003).
+/// Une ligne est une version immuable : une modification du profil en ajoute une (ADR-003).
 model MasterProfile {
   id        String                       @id @default(uuid(7)) @db.Uuid
   userId    String                       @db.Uuid
@@ -148,7 +150,7 @@ model JobMatch {
   @@index([jobOfferId])
 }
 
-/// Tri d'une offre par l'utilisateur ; survit aux versions du CV maître.
+/// Tri d'une offre par l'utilisateur ; survit aux versions du profil.
 model OfferTriage {
   userId     String         @db.Uuid
   jobOfferId String         @db.Uuid

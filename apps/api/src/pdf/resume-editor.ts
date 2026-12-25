@@ -10,7 +10,7 @@ export type ZoneKind = 'headline' | 'summary' | 'achievement' | 'skills';
 
 /** Texte du CV importé que l'on peut réécrire sur place. */
 export type Zone = {
-  /** Identifiant du fait du CV maître, ou `cv.…` pour un texte que ce CV maître n'a pas. */
+  /** Identifiant du fait du profil, ou `cv.…` pour un texte que ce profil n'a pas. */
   id: string;
   kind: ZoneKind;
   text: string;

@@ -11,12 +11,12 @@ export const metadata: Metadata = { title: 'À postuler' };
 
 export default async function SavedPage() {
   const userId = await requireUserId();
-  const [kept, preparing] = await Promise.all(
-    ['KEPT', 'PREPARING'].map((status) =>
+  const [kept, preparing, applied] = await Promise.all(
+    ['KEPT', 'PREPARING', 'APPLIED'].map((status) =>
       apiOrNull(`/jobs?status=${status}&userId=${userId}`, jobFeedSchema),
     ),
   );
-  if (!kept || !preparing) redirect('/profile');
+  if (!kept || !preparing || !applied) redirect('/profile');
   return (
     <>
       <h1>À postuler</h1>
@@ -52,6 +52,21 @@ export default async function SavedPage() {
               <JobRow key={job.id} job={job} />
             ))}
           </ul>
+        </section>
+      )}
+      {applied.items.length > 0 && (
+        <section aria-labelledby="applied" className="mt-12">
+          <h2 id="applied">Déjà postulé</h2>
+          <ul className="panel divide-line mt-4 divide-y overflow-hidden">
+            {applied.items.map((job) => (
+              <JobRow key={job.id} job={job} />
+            ))}
+          </ul>
+          {applied.pageCount > 1 && (
+            <Link href="/jobs/list?status=APPLIED" className="link mt-4 inline-block text-sm">
+              Voir les {applied.total} offres
+            </Link>
+          )}
         </section>
       )}
     </>

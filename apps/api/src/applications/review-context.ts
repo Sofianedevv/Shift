@@ -43,7 +43,7 @@ export function reviewContext(
   };
 }
 
-/** Message d'accompagnement et réponses courantes : uniquement des champs du CV maître et de l'offre. */
+/** Message d'accompagnement et réponses courantes : uniquement des champs du profil et de l'offre. */
 export function sendingKit(
   profile: MasterProfile,
   offer: { title: string; company: string | null },

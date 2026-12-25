@@ -53,7 +53,7 @@ export const jobFeedSchema = z.strictObject({
   items: z.array(z.strictObject({ ...offerSummary, match: jobMatchSchema })),
   total: z.number(),
   pageCount: z.number(),
-  /** Offres que le pré-filtre n'a pas encore lues pour cette version du CV maître. */
+  /** Offres que le pré-filtre n'a pas encore lues pour cette version du profil. */
   pendingCount: z.number(),
   /** Technologies présentes dans le feed, proposées comme filtre. */
   tags: z.array(z.string()),

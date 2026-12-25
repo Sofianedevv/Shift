@@ -98,7 +98,7 @@ export async function syncOffers(): Promise<ActionState | SyncResult> {
   }
 }
 
-/** Garde ou passe une offre ; `null` annule. */
+/** Garde ou passe une offre, ou la déclare postulée ; `null` annule. */
 export async function triageOffer(
   jobOfferId: string,
   decision: TriageDecision | null,

@@ -52,7 +52,7 @@ export function JobRow({ job }: { job: JobFeed['items'][number] }) {
         </details>
       </div>
       <div className="sm:col-start-2 lg:col-start-auto">
-        {job.status === 'NEW' && !match.discarded ? (
+        {job.status === 'NEW' && (!match.discarded || job.triage !== null) ? (
           <TriageActions jobId={job.id} title={job.title} triage={job.triage} prepare />
         ) : (
           job.status !== 'NEW' && (

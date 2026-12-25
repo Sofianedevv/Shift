@@ -6,7 +6,7 @@ import { saveProfile } from '../lib/actions';
 import { searchGaps } from '../lib/profile-draft';
 import { type SearchCriteria, SearchFields } from './search-fields';
 
-/** Recherche de l'utilisateur, modifiable sans ouvrir tout le CV maître. */
+/** Recherche de l'utilisateur, modifiable sans ouvrir tout le profil. */
 export function SearchPanel({
   profile,
   cities,

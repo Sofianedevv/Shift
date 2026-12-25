@@ -7,7 +7,7 @@ const LINKS = [
   { href: '/jobs', label: 'Offres' },
   { href: '/saved', label: 'À postuler' },
   { href: '/queue', label: 'Prêt à envoyer' },
-  { href: '/profile', label: 'CV maître' },
+  { href: '/profile', label: 'Profil' },
 ] as const;
 
 export function MainNav() {

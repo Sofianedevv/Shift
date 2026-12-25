@@ -49,7 +49,7 @@ export function scoreRole(profile: MasterProfile, offerTitle: string) {
     if (ratio > best.ratio) best = { title, ratio };
   }
   if (best.ratio < 0) {
-    return { score: max / 2, max, reason: 'Aucun intitulé visé dans le CV maître' } as const;
+    return { score: max / 2, max, reason: 'Aucun intitulé visé dans le profil' } as const;
   }
   const origin = targetTitles.length ? 'l’intitulé visé' : 'votre poste';
   const reason =
@@ -59,6 +59,6 @@ export function scoreRole(profile: MasterProfile, offerTitle: string) {
         ? `Proche en partie de ${origin} « ${best.title} »`
         : targetTitles.length
           ? 'Éloigné des intitulés visés'
-          : 'Éloigné des postes du CV maître';
+          : 'Éloigné des postes du profil';
   return { score: Math.round(max * best.ratio), max, reason } as const;
 }

@@ -74,7 +74,7 @@ export function scoreExperience(
     return { score: 8, max, reason: 'Niveau attendu non précisé' } as const;
   }
   const asked = required === 0 ? 'Débutant accepté' : `${inYears(required)} attendus`;
-  const reason = `${asked}, ${inYears(years)} dans le CV maître`;
+  const reason = `${asked}, ${inYears(years)} dans le profil`;
   if (years < required) {
     return { score: Math.round((max * years) / required), max, reason } as const;
   }

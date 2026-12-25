@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { LEVEL_LABELS, OFFER_LANGUAGE_LABELS } from '../lib/labels';
 import type { Achievement } from '../lib/profile-draft';
 
-/** Fiche de lecture du CV maître enregistré. */
+/** Fiche de lecture du profil enregistré. */
 export function ProfileSummary({
   profile,
   actions,

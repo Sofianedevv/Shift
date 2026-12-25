@@ -104,7 +104,7 @@ test('classe par score, filtre et ouvre le détail des critères', async ({ page
   await expect(page).toHaveURL('/jobs/list');
   await expect(best.getByText('3 sur 4 dans votre CV')).toBeVisible();
   await expect(best.getByText('41 / 55')).toBeVisible();
-  await expect(best.getByText('3 ans attendus, 5 ans dans le CV maître')).toBeVisible();
+  await expect(best.getByText('3 ans attendus, 5 ans dans le profil')).toBeVisible();
   await expect(best.getByText('Contrat recherché')).toBeVisible();
 
   await page.getByLabel('Score minimum').fill('80');
@@ -195,7 +195,7 @@ test('choisit contrats et villes dans le profil, ce qui filtre les offres', asyn
   request,
 }) => {
   await openFeed(page, request);
-  await page.getByRole('link', { name: 'CV maître' }).click();
+  await page.getByRole('link', { name: 'Profil' }).click();
   const search = page.getByRole('form', { name: 'Votre recherche' });
   await expect(search.getByLabel('CDI')).toBeChecked();
 
@@ -219,4 +219,27 @@ test('choisit contrats et villes dans le profil, ce qui filtre les offres', asyn
     await page.goto('/jobs/list?status=DISCARDED');
     await expect(titles(page)).toHaveCount(3, { timeout: 500 });
   }).toPass();
+});
+
+test('déclare une candidature, puis se ravise', async ({ page, request }) => {
+  await openFeed(page, request);
+  await page.getByRole('button', { name: 'Garder' }).click();
+  await expect(card(page)).toHaveText(MIDDLE);
+  await page.goto('/saved');
+  const applied = page.getByRole('region', { name: 'Déjà postulé' });
+  await row(page, BEST).getByRole('button', { name: 'J’ai postulé' }).click();
+  await expect(applied.getByRole('heading', { name: BEST })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Aucune offre gardée' })).toBeVisible();
+
+  await row(page, BEST).getByRole('link', { name: BEST }).click();
+  const button = page.getByRole('button', { name: 'J’ai postulé' });
+  await expect(button).toHaveAttribute('aria-pressed', 'true');
+  await button.click();
+  await expect(page.getByRole('button', { name: 'Garder' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await page.goto('/saved');
+  await expect(titles(page)).toHaveText([BEST]);
+  await expect(applied).toHaveCount(0);
 });

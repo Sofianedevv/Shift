@@ -66,7 +66,7 @@ function entry(title: string, meta: string, bullets: { text: string }[], stack: 
 }
 
 /**
- * Fonction pure (ADR-004). Employeurs, intitulés, dates et diplômes viennent du CV maître ; seuls les
+ * Fonction pure (ADR-004). Employeurs, intitulés, dates et diplômes viennent du profil ; seuls les
  * textes de `resume` ont été rédigés par le modèle.
  */
 export function renderResumeHtml(profile: MasterProfile, resume: TailoredResume): string {
