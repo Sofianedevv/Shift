@@ -12,6 +12,7 @@ function setup(status: number, body: unknown, key = 'cle-de-test') {
   const provider = new OpenAiProvider(
     parseEnv({
       DATABASE_URL: 'postgresql://u:p@127.0.0.1/shift',
+      JWT_SECRET: 'x'.repeat(32),
       REDIS_URL: 'redis://127.0.0.1',
       OPENAI_API_KEY: key,
     }),

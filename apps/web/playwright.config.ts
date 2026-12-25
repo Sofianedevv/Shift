@@ -23,6 +23,7 @@ const env = {
   OPENAI_API_KEY: 'e2e',
   OPENAI_BASE_URL: 'http://127.0.0.1:3202/v1',
   JOB_SYNC_INTERVAL_HOURS: '0',
+  WEB_ORIGIN: WEB_URL,
 };
 
 export default defineConfig({
@@ -30,7 +31,7 @@ export default defineConfig({
   testMatch: '*.e2e.ts',
   outputDir: '.playwright',
   forbidOnly: true,
-  // Chaque test a son propre profil ; seules les offres, dédoublonnées, sont communes.
+  // Chaque test a son propre compte ; seules les offres, dédoublonnées, sont communes.
   fullyParallel: true,
   workers: 4,
   reporter: process.env.CI ? [['github'], ['list']] : 'list',
@@ -58,7 +59,7 @@ export default defineConfig({
     {
       name: 'web',
       command: 'pnpm exec next start --hostname 127.0.0.1 --port 3200',
-      url: WEB_URL,
+      url: `${WEB_URL}/login`,
       env: { API_URL: `http://127.0.0.1:${API_PORT}` },
     },
   ],

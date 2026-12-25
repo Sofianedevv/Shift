@@ -1,5 +1,5 @@
 # Sans profil : PostgreSQL et Redis pour le développement. Avec `--profile app` : toute l'application.
-# Ports liés à 127.0.0.1, car rien n'authentifie encore les visiteurs ; identifiants lus dans .env.
+# Ports liés à 127.0.0.1 : un proxy HTTPS doit précéder le web sur Internet. Secrets lus dans .env.
 name: shift
 
 x-api: &api

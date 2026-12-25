@@ -1,28 +1,29 @@
+import { ACCESS_COOKIE, type User, userSchema } from '@shift/shared';
 import { cookies } from 'next/headers';
-import { redirect } from 'next/navigation';
-import { z } from 'zod';
+import { cache } from 'react';
+import { api, ApiError } from './api';
 import { type Theme, themeSchema } from './theme';
 
-const COOKIE = 'shift_user';
 const THEME_COOKIE = 'shift_theme';
-const KEPT = { httpOnly: true, sameSite: 'lax', path: '/', maxAge: 60 * 60 * 24 * 365 } as const;
 
-// shortcut: ce cookie choisit un profil sans rien prouver ; acceptable tant que web et API
-// n'écoutent que sur 127.0.0.1, à remplacer par une session avec l'authentification.
-export async function readUserId(): Promise<string | null> {
-  const store = await cookies();
-  return z.uuid().safeParse(store.get(COOKIE)?.value).data ?? null;
+/**
+ * Choisit seulement quoi afficher : l'API vérifie le jeton à chaque appel. `proxy.ts` a déjà renouvelé
+ * un cookie expiré.
+ */
+export async function isSignedIn(): Promise<boolean> {
+  return (await cookies()).has(ACCESS_COOKIE);
 }
 
-/** Sans profil choisi, rien n'est classé ni adapté : on renvoie vers sa création. */
-export async function requireUserId(): Promise<string> {
-  return (await readUserId()) ?? redirect('/profile');
-}
-
-export async function storeUserId(userId: string): Promise<void> {
-  const store = await cookies();
-  store.set(COOKIE, userId, KEPT);
-}
+/** Lu une fois par rendu ; `null` pour un visiteur. */
+export const readUser = cache(async (): Promise<User | null> => {
+  if (!(await isSignedIn())) return null;
+  try {
+    return await api('/auth/me', userSchema);
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) return null;
+    throw error;
+  }
+});
 
 /** Lu par le serveur : la page arrive déjà dans le bon thème. */
 export async function readTheme(): Promise<Theme> {
@@ -32,5 +33,6 @@ export async function readTheme(): Promise<Theme> {
 
 export async function storeTheme(theme: Theme): Promise<void> {
   const store = await cookies();
-  store.set(THEME_COOKIE, theme, KEPT);
+  const maxAge = 60 * 60 * 24 * 365;
+  store.set(THEME_COOKIE, theme, { httpOnly: true, sameSite: 'lax', path: '/', maxAge });
 }

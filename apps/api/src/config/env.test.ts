@@ -4,6 +4,7 @@ import { parseEnv } from './env.js';
 const required = {
   DATABASE_URL: 'postgresql://u:p@127.0.0.1:5434/shift',
   REDIS_URL: 'redis://127.0.0.1:6380',
+  JWT_SECRET: 'un-secret-de-test-assez-long-pour-hs256',
 };
 
 describe('parseEnv', () => {
@@ -12,6 +13,7 @@ describe('parseEnv', () => {
       ...required,
       API_HOST: '127.0.0.1',
       API_PORT: 3101,
+      WEB_ORIGIN: 'http://127.0.0.1:3100',
       OPENAI_API_KEY: '',
       LLM_MODEL: 'gpt-6.2-sol',
       PDF_DIR: 'storage/pdf',
@@ -36,8 +38,12 @@ describe('parseEnv', () => {
     expect(() => parseEnv({ ...required, API_HOST: 'partout' })).toThrow(/API_HOST/);
   });
 
-  it.each(['DATABASE_URL', 'REDIS_URL'])('exige %s', (name) => {
+  it.each(['DATABASE_URL', 'REDIS_URL', 'JWT_SECRET'])('exige %s', (name) => {
     expect(() => parseEnv({ ...required, [name]: undefined })).toThrow(new RegExp(name));
+  });
+
+  it('refuse un secret trop court', () => {
+    expect(() => parseEnv({ ...required, JWT_SECRET: 'court' })).toThrow(/JWT_SECRET/);
   });
 
   it('complète une source RSS avec les chemins usuels', () => {

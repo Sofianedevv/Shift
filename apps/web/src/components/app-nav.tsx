@@ -2,7 +2,8 @@ import { type JobOverview, jobOverviewSchema } from '@shift/shared';
 import Link from 'next/link';
 import { cache, Suspense } from 'react';
 import { ApiError, apiOrNull } from '../lib/api';
-import { readTheme, readUserId } from '../lib/session';
+import { isSignedIn, readTheme } from '../lib/session';
+import { Account } from './account';
 import { NavLink } from './nav-link';
 import { SyncStatus } from './sync-status';
 import { ThemeSelect } from './theme-select';
@@ -10,10 +11,9 @@ import { Logo } from './ui/logo';
 
 /** Lu une fois par rendu : la navigation existe en version large et en version mobile. */
 const readOverview = cache(async (): Promise<JobOverview | { error: string } | null> => {
-  const userId = await readUserId();
-  if (userId === null) return null;
+  if (!(await isSignedIn())) return null;
   try {
-    return await apiOrNull(`/jobs/overview?userId=${userId}`, jobOverviewSchema);
+    return await apiOrNull('/jobs/overview', jobOverviewSchema);
   } catch (error) {
     // Une panne s'affiche ici : la page, elle, a son propre écran d'erreur.
     if (error instanceof ApiError) return { error: error.message };
@@ -42,6 +42,9 @@ export async function AppNav() {
         <NavLink href="/profile" icon="user" label="Mon profil CV" />
       </nav>
       <div className="mt-auto grid gap-2">
+        <Suspense>
+          <Account />
+        </Suspense>
         <ThemeSelect theme={await readTheme()} />
         <Suspense>
           <Sync />

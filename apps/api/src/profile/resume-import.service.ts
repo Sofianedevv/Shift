@@ -13,9 +13,11 @@ export class ResumeImportService {
   ) {}
 
   /** Seul le texte sert à la lecture ; `keep` conserve le fichier. */
-  async start(file: Uint8Array): Promise<ResumeImportView> {
+  async start(userId: string, file: Uint8Array): Promise<ResumeImportView> {
     const text = await readResumePdf(file);
-    const { id, status } = await this.prisma.resumeImport.create({ data: { text } });
+    const { id, status } = await this.prisma.resumeImport.create({
+      data: { userId, text },
+    });
     await this.queues.requestResumeExtraction(id);
     return { id, status, failureReason: null, draft: null };
   }
@@ -43,8 +45,11 @@ export class ResumeImportService {
     return file;
   }
 
-  async get(id: string): Promise<ResumeImportView> {
-    const row = await this.prisma.resumeImport.findUnique({ where: { id }, omit: { text: true } });
+  async get(userId: string, id: string): Promise<ResumeImportView> {
+    const row = await this.prisma.resumeImport.findUnique({
+      where: { id, userId },
+      omit: { text: true },
+    });
     if (!row) throw new NotFoundException('Import de CV introuvable ou expiré.');
     const { status, failureReason, draft } = row;
     return { id, status, failureReason, draft: resumeDraftSchema.nullable().parse(draft) };

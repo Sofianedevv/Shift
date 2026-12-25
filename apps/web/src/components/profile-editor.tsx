@@ -8,7 +8,7 @@ import {
 } from '@shift/shared';
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { flushSync } from 'react-dom';
-import { type ActionState, createProfile, keepResume, saveProfile } from '../lib/actions';
+import { type ActionState, keepResume, saveProfile } from '../lib/actions';
 import { completeOnly, factsOf, mergeResume } from '../lib/profile-draft';
 import { describeIssue, fieldErrors } from '../lib/validation';
 import { ValidationContext } from './profile-fields';
@@ -36,22 +36,17 @@ function focusFirstError(form: HTMLFormElement | null) {
 export function ProfileEditor({
   initial,
   resume,
-  accountEmail,
-  cities = [],
+  cities,
 }: {
   initial: MasterProfile;
   resume: MasterProfileView['resume'];
-  /** Présent pour un nouveau compte, que le premier enregistrement crée. */
-  accountEmail?: string;
   /** Villes des offres connues, proposées à la saisie. */
-  cities?: string[];
+  cities: string[];
 }) {
   const toast = useToast();
   const [saved, setSaved] = useState(initial);
   const [profile, setProfile] = useState(initial);
   const [outcome, setOutcome] = useState<ImportOutcome | null>(null);
-  /** CV d'un nouveau compte, à conserver dès que ce compte existe. */
-  const [waitingResume, setWaitingResume] = useState<FormData | null>(null);
   const [showAll, setShowAll] = useState(false);
   // Les étiquettes et les éléments repliés ont leur propre état : remplacer le brouillon les recrée.
   const [drafts, setDrafts] = useState(0);
@@ -98,39 +93,26 @@ export function ProfileEditor({
     };
   }, [dirty]);
 
-  async function persist(data: MasterProfile, file = waitingResume): Promise<ActionState> {
-    if (accountEmail === undefined) return saveProfile(data);
-    const failure = await createProfile({ email: accountEmail, profile: data });
-    if (failure || !file) return failure;
-    const lost = await keepResume(file);
-    return lost && { error: `Profil créé, mais votre CV n’a pas été conservé. ${lost.error}` };
-  }
-
   /** Le fichier est conservé avant sa lecture : un échec du modèle ne le perd pas. */
   async function importFile(file: FormData): Promise<ImportOutcome> {
-    if (accountEmail === undefined) {
-      const failure = await keepResume(file);
-      if (failure) return { ...failure, notes: [] };
-    } else setWaitingResume(file);
+    const failure = await keepResume(file);
+    if (failure) return { ...failure, notes: [] };
     const draft = await readResume(file);
-    if (typeof draft !== 'string') return importDraft(draft, file);
+    if (typeof draft !== 'string') return importDraft(draft);
     return {
-      error:
-        accountEmail === undefined
-          ? `Votre CV est conservé, mais le profil n’a pas été rempli. ${draft}`
-          : draft,
+      error: `Votre CV est conservé, mais le profil n’a pas été rempli. ${draft}`,
       notes: [],
     };
   }
 
   /** Enregistre aussitôt ce que le CV donne en entier ; le reste attend dans le formulaire. */
-  async function importDraft(draft: ResumeDraft, file: FormData): Promise<ImportOutcome> {
+  async function importDraft(draft: ResumeDraft): Promise<ImportOutcome> {
     const merged = mergeResume(profile, draft);
     const complete = completeOnly(merged);
     const missing = factsOf(merged).length - factsOf(complete).length;
     const parsed = masterProfileSchema.safeParse(complete, { error: describeIssue });
     const failure = parsed.success
-      ? await persist(parsed.data, file)
+      ? await saveProfile(parsed.data)
       : { error: 'Complétez les champs signalés ci-dessous, puis enregistrez.' };
     replaceDraft(merged);
     setShowAll(missing > 0 || !parsed.success);
@@ -157,7 +139,7 @@ export function ProfileEditor({
     }
     const { data } = result;
     startTransition(async () => {
-      const failure = await persist(data);
+      const failure = await saveProfile(data);
       setState(failure);
       if (failure) return;
       setSaved(profile);

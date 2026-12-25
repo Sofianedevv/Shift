@@ -34,8 +34,8 @@ export class ApplicationsService {
   ) {}
 
   /** Ajoute une révision à la candidature de cette offre, créée au besoin. */
-  async create(request: CreateApplication): Promise<ApplicationView> {
-    const { userId, jobOfferId, resume, forceCoverLetter } = request;
+  async create(userId: string, request: CreateApplication): Promise<ApplicationView> {
+    const { jobOfferId, resume, forceCoverLetter } = request;
     const [profile, offer, resumeFile] = await Promise.all([
       this.prisma.masterProfile.findFirst({ where: { userId }, orderBy: { version: 'desc' } }),
       this.prisma.jobOffer.findUnique({ where: { id: jobOfferId } }),
@@ -86,13 +86,13 @@ export class ApplicationsService {
       });
     });
     if (resume !== 'IMPORTED') await this.queues.requestGeneration(revision.id);
-    return this.get(revision.draftId);
+    return this.get(userId, revision.draftId);
   }
 
   /** Rend la candidature et sa dernière révision. */
-  async get(id: string): Promise<ApplicationView> {
+  async get(userId: string, id: string): Promise<ApplicationView> {
     const revision = await this.prisma.applicationRevision.findFirst({
-      where: { draftId: id },
+      where: { draftId: id, draft: { userId } },
       orderBy: { createdAt: 'desc' },
       include: {
         draft: true,
@@ -209,12 +209,17 @@ export class ApplicationsService {
    * aussi un envoi noté par erreur. Refusé si une autre révision l'a remplacée, si les contrôles l'ont
    * rejetée ou si son PDF manque (ADR-003).
    */
-  async update(id: string, { status, revisionId }: UpdateApplication): Promise<ApplicationView> {
+  async update(
+    userId: string,
+    id: string,
+    { status, revisionId }: UpdateApplication,
+  ): Promise<ApplicationView> {
     await this.prisma.$transaction(async (tx) => {
       // Cette écriture verrouille la candidature, comme dans `create`.
       const { count } = await tx.applicationDraft.updateMany({
         where: {
           id,
+          userId,
           status: { in: status === 'SENT' ? ['READY_TO_SEND'] : ['PREPARING', 'SENT'] },
         },
         data: { status },
@@ -233,13 +238,13 @@ export class ApplicationsService {
         throw new ConflictException('Ce dossier n’a pas de PDF vérifié.');
       }
     });
-    return this.get(id);
+    return this.get(userId, id);
   }
 
   /** PDF de la dernière révision. */
-  async pdf(id: string): Promise<{ fileName: string; file: Uint8Array }> {
+  async pdf(userId: string, id: string): Promise<{ fileName: string; file: Uint8Array }> {
     const revision = await this.prisma.applicationRevision.findFirst({
-      where: { draftId: id },
+      where: { draftId: id, draft: { userId } },
       orderBy: { createdAt: 'desc' },
       include: { pdf: true, resumeFile: true },
     });
@@ -252,9 +257,9 @@ export class ApplicationsService {
   }
 
   /** PDF de la lettre de la dernière révision. */
-  async letter(id: string): Promise<{ fileName: string; file: Uint8Array }> {
+  async letter(userId: string, id: string): Promise<{ fileName: string; file: Uint8Array }> {
     const revision = await this.prisma.applicationRevision.findFirst({
-      where: { draftId: id },
+      where: { draftId: id, draft: { userId } },
       orderBy: { createdAt: 'desc' },
       include: { pdf: true },
     });

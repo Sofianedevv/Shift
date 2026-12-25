@@ -2,13 +2,11 @@ import {
   importedOfferSchema,
   jobFeedSchema,
   type MasterProfile,
-  masterProfileViewSchema,
   type OfferContent,
 } from '@shift/shared';
 import { type APIRequestContext, expect, type Page } from '@playwright/test';
 
 export const API = 'http://127.0.0.1:3201';
-const WEB = 'http://127.0.0.1:3200';
 
 export const profile: MasterProfile = {
   contact: {
@@ -66,24 +64,49 @@ export const offers: OfferContent[] = [
   },
 ];
 
-/** Un profil neuf par test, ouvert dans le navigateur. */
+export const PASSWORD = 'orage-violet-42';
+
+/**
+ * Un compte neuf par test, connecté dans `request`. Chacun a sa propre adresse IP : la limite de débit
+ * des inscriptions compterait sinon tous les tests ensemble.
+ */
+export async function register(request: APIRequestContext): Promise<string> {
+  const email = `e2e-${crypto.randomUUID()}@exemple.fr`;
+  const address = Array.from({ length: 3 }, () => Math.floor(Math.random() * 256)).join('.');
+  const created = await request.post(`${API}/auth/register`, {
+    data: { fullName: 'Camille Test', email, password: PASSWORD },
+    headers: { 'x-forwarded-for': `11.${address}` },
+  });
+  expect(created.status()).toBe(201);
+  return email;
+}
+
+/** Un compte neuf et son profil, ouverts dans l'API et dans le navigateur. */
 export async function signIn(
   page: Page,
   request: APIRequestContext,
   content: MasterProfile = profile,
-): Promise<string> {
-  const created = await request.post(`${API}/profiles`, {
-    data: { email: `e2e-${crypto.randomUUID()}@exemple.fr`, profile: content },
+): Promise<void> {
+  await register(request);
+  await expect(await request.put(`${API}/profile`, { data: content })).toBeOK();
+  await page.context().addCookies((await request.storageState()).cookies);
+}
+
+/** Capture la page, qui ne doit pas déborder en largeur. */
+export async function capture(page: Page, name: string): Promise<void> {
+  await page.screenshot({
+    path: `${import.meta.dirname}/../../../artifacts/ui-check/${name}.png`,
+    animations: 'disabled',
   });
-  const { userId } = masterProfileViewSchema.parse(await created.json());
-  await page.context().addCookies([{ name: 'shift_user', value: userId, url: WEB }]);
-  return userId;
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect.soft(overflow, `débordement horizontal de ${name}`).toBe(0);
 }
 
 /** Importe les offres et attend leur score. Communes à tous les tests, l'API les dédoublonne. */
 export async function importOffers(
   request: APIRequestContext,
-  userId: string,
   list: OfferContent[],
 ): Promise<string[]> {
   const ids: string[] = [];
@@ -93,7 +116,7 @@ export async function importOffers(
   }
   await expect
     .poll(async () => {
-      const feed = await request.get(`${API}/jobs?userId=${userId}`);
+      const feed = await request.get(`${API}/jobs`);
       return jobFeedSchema.parse(await feed.json()).total;
     })
     .toBe(list.length);
@@ -111,7 +134,8 @@ export async function expectOffers(page: Page, ...titles: string[]): Promise<voi
 }
 
 export async function openFeed(page: Page, request: APIRequestContext): Promise<void> {
-  await importOffers(request, await signIn(page, request), offers);
+  await signIn(page, request);
+  await importOffers(request, offers);
   await page.goto('/jobs');
   await expectOffers(page, BEST, MIDDLE, LOWEST);
 }

@@ -37,33 +37,45 @@ function otherCriteria(filter: JobFilter, places: JobFeed['places']): [keyof Cri
   );
 }
 
-export function TriageBar({ filter, feed }: { filter: JobFilter; feed: JobFeed }) {
+export function TriageBar({
+  filter,
+  feed,
+  personal,
+}: {
+  filter: JobFilter;
+  feed: JobFeed;
+  /** Faux sans profil : les offres n'ont alors ni étape ni score. */
+  personal: boolean;
+}) {
   const { status } = filter;
   return (
     <div className="border-line shrink-0 border-b">
-      <nav aria-label="Étapes" className="overflow-x-auto px-4 lg:px-6">
-        <ul className="flex gap-5">
-          {TABS.map((tab) => (
-            <li key={tab}>
-              <Link
-                href={jobsHref({ ...filter, status: tab, page: 1 })}
-                aria-current={status === tab ? 'page' : undefined}
-                className="text-soft hover:text-ink aria-[current=page]:border-accent aria-[current=page]:text-accent flex h-10 items-center border-b-2 border-transparent font-medium whitespace-nowrap transition-colors -outline-offset-2"
-              >
-                {FEED_STATUS_LABELS[tab]}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
+      {personal && (
+        <nav aria-label="Étapes" className="overflow-x-auto px-4 lg:px-6">
+          <ul className="flex gap-5">
+            {TABS.map((tab) => (
+              <li key={tab}>
+                <Link
+                  href={jobsHref({ ...filter, status: tab, page: 1 })}
+                  aria-current={status === tab ? 'page' : undefined}
+                  className="text-soft hover:text-ink aria-[current=page]:border-accent aria-[current=page]:text-accent flex h-10 items-center border-b-2 border-transparent font-medium whitespace-nowrap transition-colors -outline-offset-2"
+                >
+                  {FEED_STATUS_LABELS[tab]}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
       <div className="flex items-center gap-2 overflow-x-auto px-4 pt-1 pb-3 lg:px-6">
         <JobFilters
           key={JSON.stringify(filter)}
           filter={filter}
           tags={feed.tags}
           places={feed.places}
+          scored={personal}
         />
-        {QUICK.map(({ label, key, value }) => {
+        {QUICK.filter(({ key }) => personal || key !== 'minScore').map(({ label, key, value }) => {
           const active = filter[key] === value;
           return (
             <Link

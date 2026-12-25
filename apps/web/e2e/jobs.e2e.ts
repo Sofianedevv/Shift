@@ -266,7 +266,7 @@ test('choisit contrats et villes dans le profil, ce qui filtre les offres', asyn
 });
 
 test('refuse un profil invalide dans le formulaire comme dans l’API', async ({ page, request }) => {
-  const userId = await signIn(page, request);
+  await signIn(page, request);
   await page.goto('/profile');
   const save = page.getByRole('button', { name: 'Enregistrer', exact: true });
   await expect(save).toHaveCount(0);
@@ -277,7 +277,7 @@ test('refuse un profil invalide dans le formulaire comme dans l’API', async ({
   await expect(name).toHaveAttribute('aria-invalid', 'true');
   await expect(name).toHaveAccessibleDescription('Champ obligatoire');
 
-  const url = `${API}/profiles/${userId}`;
+  const url = `${API}/profile`;
   const refused = await request.put(url, {
     data: { ...profile, contact: { ...profile.contact, fullName: '' } },
   });
@@ -333,15 +333,15 @@ test('ne perd pas une saisie en changeant de page', async ({ page, request }) =>
 });
 
 test('pose les en-têtes de sécurité et limite les demandes coûteuses', async ({ request }) => {
-  const web = await request.get('/profile');
+  const web = await request.get('/login');
   expect(web.headers()).toMatchObject({
     'content-security-policy': expect.stringContaining("frame-ancestors 'none'"),
     'x-content-type-options': 'nosniff',
   });
   expect(web.headers()['x-powered-by']).toBeUndefined();
 
-  // Un corps vide est refusé sans atteindre le modèle, mais compte dans la limite.
-  const demand = () => request.post(`${API}/profiles/resume-imports`);
+  // Sans session, la demande est refusée, mais compte dans la limite.
+  const demand = () => request.post(`${API}/profile/resume-imports`);
   for (let count = 0; count < 10; count++) await demand();
   const blocked = await demand();
   expect(blocked.status()).toBe(429);

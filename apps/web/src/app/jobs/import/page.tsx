@@ -4,12 +4,10 @@ import { OfferTextForm } from '../../../components/offer-text-form';
 import { TopBar } from '../../../components/top-bar';
 import { TextField } from '../../../components/ui/fields';
 import { importFromUrl } from '../../../lib/actions';
-import { requireUserId } from '../../../lib/session';
 
 export const metadata: Metadata = { title: 'Importer une offre' };
 
-export default async function ImportPage() {
-  await requireUserId();
+export default function ImportPage() {
   return (
     <>
       <TopBar title="Offres" back="/jobs" />

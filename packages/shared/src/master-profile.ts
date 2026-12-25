@@ -132,19 +132,7 @@ export const masterProfileSchema = z
 
 export type MasterProfile = z.infer<typeof masterProfileSchema>;
 
-export const createProfileSchema = z.strictObject({
-  email: z.email().toLowerCase(),
-  profile: masterProfileSchema,
-});
-
-export type CreateProfile = z.infer<typeof createProfileSchema>;
-
-export const findProfileSchema = createProfileSchema.pick({ email: true });
-
-export type FindProfile = z.infer<typeof findProfileSchema>;
-
 export const masterProfileViewSchema = z.strictObject({
-  userId: z.uuid(),
   version: z.number(),
   profile: masterProfileSchema,
   /** CV importé, conservé tel quel ; nul si aucun ne l'a été. */

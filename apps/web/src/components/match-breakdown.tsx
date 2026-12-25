@@ -1,4 +1,4 @@
-import type { JobFeed } from '@shift/shared';
+import type { JobDetail } from '@shift/shared';
 import { CRITERION_LABELS, MATCH_LABELS, MATCH_TONES, skillsReason, toneOf } from '../lib/labels';
 import type { Tone } from './ui/badge';
 import { Icon } from './ui/icon';
@@ -18,7 +18,7 @@ const TEXT_TONES: Record<Tone, string> = {
  * Score et ses quatre critères. Chaque piste a la longueur du poids de son critère : un point gagné
  * occupe la même place partout.
  */
-export function MatchBreakdown({ match }: { match: JobFeed['items'][number]['match'] }) {
+export function MatchBreakdown({ match }: { match: NonNullable<JobDetail['match']> }) {
   const { totalScore, label, breakdown } = match;
   return (
     <div className="@container">

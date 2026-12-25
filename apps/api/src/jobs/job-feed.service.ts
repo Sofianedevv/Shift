@@ -3,8 +3,8 @@ import {
   type FeedStatus,
   type JobDetail,
   type JobFeed,
+  type JobFilter,
   type JobOverview,
-  type ListJobs,
   matchBreakdownSchema,
   type TriageDecision,
   type TriageOffer,
@@ -17,14 +17,21 @@ import { annotate } from './annotate.js';
 import { filterByPlace } from './places.js';
 
 const PAGE_SIZE = 50;
+/** N'appartient à personne : avec `undefined`, Prisma rendrait les lignes de tous les utilisateurs. */
+const NOBODY = '00000000-0000-0000-0000-000000000000';
 
 @Injectable()
 export class JobFeedService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Offres jugées pour la dernière version du profil, les mieux notées d'abord. */
-  async list({ userId, page, place, ...filter }: ListJobs): Promise<JobFeed> {
-    const profileId = await this.latestProfileId(userId);
+  /**
+   * Offres jugées pour la dernière version du profil, les mieux notées d'abord. Sans profil, il n'y a
+   * rien à noter : ce sont les offres publiques.
+   */
+  async list(userId: string | null, query: JobFilter): Promise<JobFeed> {
+    const profileId = userId && (await this.latestProfileId(userId));
+    if (!userId || !profileId) return this.publicList(query);
+    const { page, place, ...filter } = query;
     const tagRows = await this.prisma.$queryRaw<{ tag: string }[]>`
       SELECT DISTINCT unnest(o."stackTags" || m."matchedSkills" || m."gaps") AS "tag"
       FROM "JobMatch" m JOIN "JobOffer" o ON o."id" = m."jobOfferId"
@@ -78,8 +85,53 @@ export class JobFeedService {
     };
   }
 
+  /** Toutes les offres, les plus récentes d'abord. L'étape et le score demandés sont sans objet. */
+  private async publicList({ page, place, ...filter }: JobFilter): Promise<JobFeed> {
+    const tagRows = await this.prisma.$queryRaw<{ tag: string }[]>`
+      SELECT DISTINCT unnest("stackTags") AS "tag" FROM "JobOffer" ORDER BY "tag"`;
+    const tags = tagRows.map(({ tag }) => tag);
+    const conditions = offerConditions(filter);
+    if (filter.stack !== undefined) {
+      conditions.push({ stackTags: { hasSome: spellingsOf(filter.stack, tags) } });
+    }
+    const locations = await this.prisma.jobOffer.groupBy({
+      by: ['location'],
+      where: { location: { not: null }, AND: conditions },
+    });
+    const { places, matching } = filterByPlace(
+      locations.flatMap(({ location }) => location ?? []),
+      place,
+    );
+    if (place !== undefined) conditions.push({ location: { in: matching } });
+    const where: Prisma.JobOfferWhereInput = { AND: conditions };
+    const [total, offers] = await Promise.all([
+      this.prisma.jobOffer.count({ where }),
+      this.prisma.jobOffer.findMany({
+        where,
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+        skip: (page - 1) * PAGE_SIZE,
+        take: PAGE_SIZE,
+        omit: { descriptionRaw: true },
+      }),
+    ]);
+    return {
+      items: offers.map((offer) => ({
+        ...toSummary(offer),
+        status: 'NEW',
+        triage: null,
+        match: null,
+      })),
+      total,
+      pageCount: Math.max(1, Math.ceil(total / PAGE_SIZE)),
+      pendingCount: 0,
+      tags,
+      places,
+    };
+  }
+
   async overview(userId: string): Promise<JobOverview> {
     const profileId = await this.latestProfileId(userId);
+    if (!profileId) throw new NotFoundException('Profil introuvable.');
     const open = { userId, status: 'PREPARING' } as const;
     const [newOffers, readyApplications, openDrafts, latest, keptOffers, lastRun] =
       await Promise.all([
@@ -117,8 +169,10 @@ export class JobFeedService {
     };
   }
 
-  async detail(id: string, userId: string): Promise<JobDetail> {
-    const profileId = await this.latestProfileId(userId);
+  /** Sans utilisateur, ou sans profil, l'offre seule : ni score, ni tri, ni dossier. */
+  async detail(viewer: string | null, id: string): Promise<JobDetail> {
+    const userId = viewer ?? NOBODY;
+    const profileId = (await this.latestProfileId(userId)) ?? NOBODY;
     const offer = await this.prisma.jobOffer.findUnique({
       where: { id },
       include: {
@@ -147,7 +201,7 @@ export class JobFeedService {
   }
 
   /** Garde ou passe une offre, ou la déclare postulée ; `null` la remet à étudier. */
-  async triage(jobOfferId: string, { userId, decision }: TriageOffer): Promise<void> {
+  async triage(userId: string, jobOfferId: string, { decision }: TriageOffer): Promise<void> {
     if (decision === null) {
       await this.prisma.offerTriage.deleteMany({ where: { userId, jobOfferId } });
       return;
@@ -159,21 +213,40 @@ export class JobFeedService {
     });
   }
 
-  private async latestProfileId(userId: string): Promise<string> {
+  private async latestProfileId(userId: string): Promise<string | null> {
     const profile = await this.prisma.masterProfile.findFirst({
       where: { userId },
       orderBy: { version: 'desc' },
       select: { id: true },
     });
-    if (!profile) throw new NotFoundException('Profil introuvable.');
-    return profile.id;
+    return profile?.id ?? null;
   }
 }
+
+/** Critères qui ne dépendent que de l'offre. */
+function offerConditions({
+  q,
+  remote,
+  contract,
+}: Pick<JobFilter, 'q' | 'remote' | 'contract'>): Prisma.JobOfferWhereInput[] {
+  const conditions: Prisma.JobOfferWhereInput[] = [];
+  // shortcut: sensible aux accents, installer l'extension unaccent si des recherches échouent.
+  for (const word of q?.split(/\s+/) ?? []) {
+    const contains = { contains: word, mode: 'insensitive' } as const;
+    conditions.push({ OR: [{ title: contains }, { company: contains }] });
+  }
+  if (remote !== undefined) conditions.push({ remoteMode: remote });
+  if (contract !== undefined) conditions.push({ contractType: contract });
+  return conditions;
+}
+
+const spellingsOf = (stack: string, tags: string[]) =>
+  tags.filter((tag) => fold(tag) === fold(stack));
 
 export function feedWhere(
   masterProfileId: string,
   userId: string,
-  { status, q, minScore, remote, contract, stack }: Omit<ListJobs, 'userId' | 'page' | 'place'>,
+  { status, minScore, stack, ...criteria }: Omit<JobFilter, 'page' | 'place'>,
   tags: string[],
 ): Prisma.JobMatchWhereInput {
   // Un dossier commencé l'emporte sur le tri, et le tri sur le pré-filtre.
@@ -194,16 +267,10 @@ export function feedWhere(
   };
 
   const conditions: Prisma.JobMatchWhereInput[] = [byStatus[status]];
-  // shortcut: sensible aux accents, installer l'extension unaccent si des recherches échouent.
-  for (const word of q?.split(/\s+/) ?? []) {
-    const contains = { contains: word, mode: 'insensitive' } as const;
-    conditions.push({ jobOffer: { OR: [{ title: contains }, { company: contains }] } });
-  }
   if (minScore !== undefined) conditions.push({ score: { gte: minScore } });
-  if (remote !== undefined) conditions.push({ jobOffer: { remoteMode: remote } });
-  if (contract !== undefined) conditions.push({ jobOffer: { contractType: contract } });
+  conditions.push(...offerConditions(criteria).map((jobOffer) => ({ jobOffer })));
   if (stack !== undefined) {
-    const spellings = tags.filter((tag) => fold(tag) === fold(stack));
+    const spellings = spellingsOf(stack, tags);
     conditions.push({
       OR: [
         { jobOffer: { stackTags: { hasSome: spellings } } },

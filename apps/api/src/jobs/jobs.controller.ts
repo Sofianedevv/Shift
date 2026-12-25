@@ -1,4 +1,15 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Put, Query, Res } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  Post,
+  Put,
+  Query,
+  Res,
+  UseGuards,
+} from '@nestjs/common';
 import {
   type ImportedOffer,
   type ImportOffer,
@@ -6,9 +17,9 @@ import {
   type IngestionRunView,
   type JobDetail,
   type JobFeed,
+  type JobFilter,
+  jobFilterSchema,
   type JobOverview,
-  type ListJobs,
-  listJobsSchema,
   type StartIngestion,
   startIngestionSchema,
   type SyncResult,
@@ -17,6 +28,8 @@ import {
 } from '@shift/shared';
 import type { ServerResponse } from 'node:http';
 import { z } from 'zod';
+import { JwtAuthGuard, OptionalAuthGuard } from '../auth/auth.guards.js';
+import { OptionalUserId, UserId } from '../auth/user-id.js';
 import { JobQueues } from '../queues/job-queues.service.js';
 import { IngestionService } from './ingestion.service.js';
 import { JobFeedService } from './job-feed.service.js';
@@ -31,53 +44,67 @@ export class JobsController {
     private readonly queues: JobQueues,
   ) {}
 
+  /** Ouvert aux visiteurs, sans score ni étape. */
   @Get()
-  list(@Query({ schema: listJobsSchema }) query: ListJobs): Promise<JobFeed> {
-    return this.feed.list(query);
+  @UseGuards(OptionalAuthGuard)
+  list(
+    @OptionalUserId() userId: string | null,
+    @Query({ schema: jobFilterSchema }) query: JobFilter,
+  ): Promise<JobFeed> {
+    return this.feed.list(userId, query);
   }
 
   @Get('overview')
-  overview(@Query('userId', { schema: z.uuid() }) userId: string): Promise<JobOverview> {
+  @UseGuards(JwtAuthGuard)
+  overview(@UserId() userId: string): Promise<JobOverview> {
     return this.feed.overview(userId);
   }
 
   /** Attend la fin des collectes, faites par le worker ; un appel par minute au plus. */
   @Post('sync')
+  @UseGuards(JwtAuthGuard)
   @HttpCode(200)
   sync(): Promise<SyncResult> {
     return this.ingestion.requestSync();
   }
 
   @Post('ingestions')
+  @UseGuards(JwtAuthGuard)
   @HttpCode(202)
   start(@Body({ schema: startIngestionSchema }) body: StartIngestion): Promise<IngestionRunView> {
     return this.ingestion.startSource(body.source);
   }
 
   @Get('ingestions/:id')
+  @UseGuards(JwtAuthGuard)
   get(@Param('id', { schema: z.uuid() }) id: string): Promise<IngestionRunView> {
     return this.ingestion.get(id);
   }
 
+  /** Ouvert aux visiteurs, sans score ni dossier. */
   @Get(':id')
+  @UseGuards(OptionalAuthGuard)
   detail(
+    @OptionalUserId() userId: string | null,
     @Param('id', { schema: z.uuid() }) id: string,
-    @Query('userId', { schema: z.uuid() }) userId: string,
   ): Promise<JobDetail> {
-    return this.feed.detail(id, userId);
+    return this.feed.detail(userId, id);
   }
 
   @Put(':id/triage')
+  @UseGuards(JwtAuthGuard)
   @HttpCode(204)
   triage(
+    @UserId() userId: string,
     @Param('id', { schema: z.uuid() }) id: string,
     @Body({ schema: triageOfferSchema }) body: TriageOffer,
   ): Promise<void> {
-    return this.feed.triage(id, body);
+    return this.feed.triage(userId, id, body);
   }
 
   /** Un texte est enregistré aussitôt (201) ; une URL est lue par le worker (202). */
   @Post('import')
+  @UseGuards(JwtAuthGuard)
   async import(
     @Body({ schema: importOfferSchema }) body: ImportOffer,
     @Res({ passthrough: true }) response: ServerResponse,

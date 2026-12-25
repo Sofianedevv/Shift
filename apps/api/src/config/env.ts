@@ -11,11 +11,18 @@ const jsonText = z.string().transform((text, context): unknown => {
 });
 
 const envSchema = z.object({
-  /** L'API n'authentifie personne : `0.0.0.0` seulement dans un conteneur dont le port reste privé. */
+  /** `0.0.0.0` seulement dans un conteneur dont le port reste privé : le navigateur passe par le web. */
   API_HOST: z.union([z.ipv4(), z.ipv6()]).default('127.0.0.1'),
   API_PORT: z.coerce.number().int().min(1).max(65_535).default(3101),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   REDIS_URL: z.url({ protocol: /^rediss?$/ }),
+  /** Signe les jetons d'accès : le connaître permet d'ouvrir tous les comptes. */
+  JWT_SECRET: z.string().min(32, '32 caractères au moins'),
+  /** Adresse publique du web : seule origine admise par CORS ; en https, les cookies sont `Secure`. */
+  WEB_ORIGIN: z
+    .url({ protocol: /^https?$/ })
+    .default('http://127.0.0.1:3100')
+    .transform((url) => new URL(url).origin),
   /** Vide : la collecte fonctionne, mais tout appel au modèle échoue avec un motif explicite. */
   OPENAI_API_KEY: z.string().default(''),
   LLM_MODEL: z.string().min(1).default('gpt-6.2-sol'),

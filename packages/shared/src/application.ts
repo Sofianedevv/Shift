@@ -86,7 +86,6 @@ export const resumeModeSchema = z.enum(['OPTIMIZED', 'TAILORED', 'IMPORTED']);
 export type ResumeMode = z.infer<typeof resumeModeSchema>;
 
 export const createApplicationSchema = z.strictObject({
-  userId: z.uuid(),
   jobOfferId: z.uuid(),
   resume: resumeModeSchema.default('TAILORED'),
   /** `false` : la lettre n'est rédigée que si l'offre en demande une. */
@@ -144,10 +143,6 @@ export const applicationViewSchema = z.strictObject({
 });
 
 export type ApplicationView = z.infer<typeof applicationViewSchema>;
-
-export const listApplicationsSchema = z.strictObject({ userId: z.uuid() });
-
-export type ListApplications = z.infer<typeof listApplicationsSchema>;
 
 /** Dossiers validés par l'utilisateur, à envoyer ou déjà envoyés. */
 export const applicationQueueSchema = z.array(

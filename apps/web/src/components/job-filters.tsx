@@ -14,10 +14,13 @@ export function JobFilters({
   filter,
   tags,
   places,
+  scored,
 }: {
   filter: JobFilter;
   tags: string[];
   places: Place[];
+  /** Les offres ont un score. */
+  scored: boolean;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -50,14 +53,16 @@ export function JobFilters({
             router.push(jobsHref(parseFilters({ ...filter, ...chosen, page: 1 })));
           }}
         >
-          <TextField
-            label="Score minimum"
-            name="minScore"
-            type="number"
-            min={0}
-            max={100}
-            defaultValue={filter.minScore}
-          />
+          {scored && (
+            <TextField
+              label="Score minimum"
+              name="minScore"
+              type="number"
+              min={0}
+              max={100}
+              defaultValue={filter.minScore}
+            />
+          )}
           <SelectField
             label="Mode de travail"
             name="remote"

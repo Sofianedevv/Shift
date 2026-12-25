@@ -7,7 +7,7 @@ import { TopBar } from '../../components/top-bar';
 import { Badge } from '../../components/ui/badge';
 import { api, apiOrNull } from '../../lib/api';
 import { formatDay, MATCH_TONES, sentThisWeek } from '../../lib/labels';
-import { requireUserId } from '../../lib/session';
+import { isSignedIn } from '../../lib/session';
 
 export const metadata: Metadata = { title: 'Accueil' };
 
@@ -15,13 +15,13 @@ const SHOWN = 5;
 const LIST = 'border-line divide-line mt-3 divide-y border-y';
 
 export default async function HomePage() {
-  const userId = await requireUserId();
+  if (!(await isSignedIn())) redirect('/jobs');
   const [overview, feed, sent] = await Promise.all([
-    apiOrNull(`/jobs/overview?userId=${userId}`, jobOverviewSchema),
-    apiOrNull(`/jobs?userId=${userId}`, jobFeedSchema),
-    api(`/applications/sent?userId=${userId}`, sentApplicationsSchema),
+    apiOrNull('/jobs/overview', jobOverviewSchema),
+    api('/jobs', jobFeedSchema),
+    api('/applications/sent', sentApplicationsSchema),
   ]);
-  if (!overview || !feed) redirect('/profile');
+  if (!overview) redirect('/profile');
 
   const figures = [
     { label: 'Candidatures envoyées', value: sent.length },
@@ -62,9 +62,11 @@ export default async function HomePage() {
                         {company ?? 'Entreprise non précisée'}
                       </span>
                     </p>
-                    <Badge tone={MATCH_TONES[match.label]}>
-                      <span className="num">{match.totalScore} %</span>
-                    </Badge>
+                    {match && (
+                      <Badge tone={MATCH_TONES[match.label]}>
+                        <span className="num">{match.totalScore} %</span>
+                      </Badge>
+                    )}
                   </li>
                 ))}
               </ul>

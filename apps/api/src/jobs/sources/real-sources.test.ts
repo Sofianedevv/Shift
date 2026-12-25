@@ -211,7 +211,11 @@ describe('PublicAtsAdapter', () => {
 });
 
 describe('activeSources', () => {
-  const required = { DATABASE_URL: 'postgresql://h/b', REDIS_URL: 'redis://h' };
+  const required = {
+    DATABASE_URL: 'postgresql://h/b',
+    REDIS_URL: 'redis://h',
+    JWT_SECRET: 'x'.repeat(32),
+  };
 
   it('écarte une source sans clé avec un avertissement', () => {
     const warn = vi.fn();

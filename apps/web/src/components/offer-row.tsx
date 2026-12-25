@@ -19,9 +19,10 @@ export function OfferRow({
   onOpen: (fromKeyboard: boolean) => void;
 }) {
   const { match } = job;
-  const { matched, missing } = match.breakdown.skills;
+  // Sans score, les technologies de l'offre tiennent lieu de compétences.
+  const { matched, missing } = match?.breakdown.skills ?? { matched: job.stackTags, missing: [] };
   const facts = offerFacts(job);
-  const refusal = match.discarded
+  const refusal = match?.discarded
     ? match.justification
     : job.triage === 'PASSED' && 'Passée par vous';
   return (
@@ -42,44 +43,51 @@ export function OfferRow({
           <span className="min-w-0 flex-1 truncate text-[15px] leading-5 font-medium">
             {job.title}
           </span>
-          <Badge tone={MATCH_TONES[match.label]}>
-            <span className="num">{match.totalScore} %</span>
-          </Badge>
+          {match && (
+            <Badge tone={MATCH_TONES[match.label]}>
+              <span className="num">{match.totalScore} %</span>
+            </Badge>
+          )}
         </span>
         <span className="text-muted group-aria-[current=true]:text-soft mt-0.5 block truncate text-[13px]">
           <span className="text-soft font-medium">{job.company ?? 'Entreprise non précisée'}</span>
           {facts && ` · ${facts}`}
         </span>
-        <span className="text-soft mt-2 flex h-5 items-center gap-1.5 overflow-hidden text-xs">
-          {refusal ? (
-            <span className="truncate">{refusal}</span>
-          ) : (
-            <>
-              {matched.slice(0, VISIBLE_SKILLS).map((skill) => (
-                <span
-                  key={skill}
-                  className="border-line bg-card max-w-32 truncate rounded-md border px-1.5 leading-[18px]"
-                >
-                  {skill}
-                </span>
-              ))}
-              {matched.length > VISIBLE_SKILLS && (
-                <span className="num">
-                  +{matched.length - VISIBLE_SKILLS}
-                  <span className="sr-only"> compétences acquises</span>
-                </span>
-              )}
-              <span className="ml-auto whitespace-nowrap">
-                {job.status === 'PREPARING' ? (
-                  <Badge tone="warn">En cours</Badge>
-                ) : (
-                  missing.length > 0 &&
-                  `${String(missing.length)} manque${missing.length > 1 ? 's' : ''}`
+        {(match || matched.length > 0) && (
+          <span className="text-soft mt-2 flex h-5 items-center gap-1.5 overflow-hidden text-xs">
+            {refusal ? (
+              <span className="truncate">{refusal}</span>
+            ) : (
+              <>
+                {matched.slice(0, VISIBLE_SKILLS).map((skill) => (
+                  <span
+                    key={skill}
+                    className="border-line bg-card max-w-32 truncate rounded-md border px-1.5 leading-[18px]"
+                  >
+                    {skill}
+                  </span>
+                ))}
+                {matched.length > VISIBLE_SKILLS && (
+                  <span className="num">
+                    +{matched.length - VISIBLE_SKILLS}
+                    <span className="sr-only">
+                      {' '}
+                      {match ? 'compétences acquises' : 'technologies'}
+                    </span>
+                  </span>
                 )}
-              </span>
-            </>
-          )}
-        </span>
+                <span className="ml-auto whitespace-nowrap">
+                  {job.status === 'PREPARING' ? (
+                    <Badge tone="warn">En cours</Badge>
+                  ) : (
+                    missing.length > 0 &&
+                    `${String(missing.length)} manque${missing.length > 1 ? 's' : ''}`
+                  )}
+                </span>
+              </>
+            )}
+          </span>
+        )}
       </Link>
     </li>
   );

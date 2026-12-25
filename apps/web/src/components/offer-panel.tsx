@@ -1,6 +1,7 @@
 import type { JobDetail, ResumeMode } from '@shift/shared';
 import Link from 'next/link';
-import { canPrepare, canTriage, type Job } from '../lib/filters';
+import type { ReactNode } from 'react';
+import { canPrepare, canTriage, type Gate, gateHref, type Job } from '../lib/filters';
 import { offerFacts } from '../lib/labels';
 import type { OfferText } from '../lib/offer-text';
 import { AnnotatedOffer } from './annotated-offer';
@@ -54,18 +55,60 @@ const RESUME_CHOICES: { mode: ResumeMode; label: string }[] = [
   { mode: 'TAILORED', label: 'Créer un CV' },
 ];
 
+export const PREPARE_LABEL = 'Préparer le CV';
+
+const GATE_REASONS: Record<NonNullable<Gate>, string> = {
+  login: 'Connectez-vous pour comparer cette offre à votre profil et adapter votre CV',
+  profile: 'Complétez votre profil pour comparer cette offre et adapter votre CV',
+};
+
+/** Mêmes actions pour qui ne peut pas encore agir : elles mènent à l'étape qui manque. */
+export function GatedActions({
+  gate,
+  jobId,
+  children,
+}: {
+  gate: NonNullable<Gate>;
+  jobId: string;
+  /** Actions ouvertes à tous. */
+  children?: ReactNode;
+}) {
+  const href = gateHref(gate, jobId);
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Link href={href} aria-keyshortcuts="p" className="button button-primary">
+        {PREPARE_LABEL}
+      </Link>
+      <Link href={href} aria-keyshortcuts="s" className="button">
+        Ajouter à ma liste
+      </Link>
+      {children}
+      <p className="text-soft basis-full text-[13px]">{GATE_REASONS[gate]}</p>
+    </div>
+  );
+}
+
 /** Actions possibles à l'étape où en est l'offre. */
 export function OfferActions({
   job,
   hasResume,
+  gate,
   onPrepare,
   onTriage,
 }: {
   job: Job;
   hasResume: boolean;
+  gate: Gate;
   onPrepare: (job: Job, mode: ResumeMode) => void;
   onTriage: (job: Job, decision: Decision | null) => void;
 }) {
+  if (gate) {
+    return (
+      <GatedActions gate={gate} jobId={job.id}>
+        <ApplyLink job={job} />
+      </GatedActions>
+    );
+  }
   // Sans CV importé, il n'y a rien à optimiser ni à envoyer tel quel.
   const choices = RESUME_CHOICES.filter(({ mode }) => hasResume || mode === 'TAILORED');
   return (
@@ -137,7 +180,7 @@ export function OfferBody({
 }) {
   return (
     <div className="px-5 py-6 lg:px-8">
-      {job.match.discarded && (
+      {job.match?.discarded && (
         <p className="border-line mb-6 border-b pb-5">
           {job.match.justification}{' '}
           <Link href="/profile#contraintes" className="link">
@@ -145,8 +188,11 @@ export function OfferBody({
           </Link>
         </p>
       )}
-      <MatchBreakdown match={job.match} />
-      <section aria-label="Texte de l’offre" className="border-line mt-6 border-t pt-6">
+      {job.match && <MatchBreakdown match={job.match} />}
+      <section
+        aria-label="Texte de l’offre"
+        className={job.match ? 'border-line mt-6 border-t pt-6' : ''}
+      >
         {text === undefined ? (
           <OfferTextSkeleton />
         ) : 'error' in text ? (
