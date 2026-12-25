@@ -13,7 +13,7 @@ export default async function ImportPage() {
   return (
     <>
       <TopBar title="Offres" back="/jobs" />
-      <div className="max-w-3xl px-4 py-6 lg:px-6">
+      <div className="mx-auto max-w-3xl px-4 py-6 lg:px-6">
         <h1 className="text-xl leading-7">Importer une offre</h1>
         <div className="panel divide-line mt-6 divide-y">
           <section className="p-5 lg:p-6">

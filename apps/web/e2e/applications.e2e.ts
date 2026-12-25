@@ -70,7 +70,8 @@ test('prépare un dossier, refuse une invention, le valide, puis note son envoi'
     // Rien n'entre dans la file sans validation humaine.
     await page.goto('/queue');
     await expect(page.getByRole('heading', { name: 'Aucun dossier à envoyer' })).toBeVisible();
-    await page.goBack();
+    await page.goto('/');
+    await page.getByRole('link', { name: '1 dossier à terminer' }).click();
     await validate.click();
     await page.getByRole('link', { name: 'Voir dans la file d’envoi' }).click();
   } finally {

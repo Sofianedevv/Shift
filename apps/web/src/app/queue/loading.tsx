@@ -5,7 +5,7 @@ export default function Loading() {
   return (
     <>
       <TopBar title="File d’envoi" />
-      <div className="max-w-5xl px-4 py-6 lg:px-6">
+      <div className="mx-auto max-w-5xl px-4 py-6 lg:px-6">
         <Skeleton className="h-4 w-full max-w-lg" />
         <div className="mt-5 grid gap-4">
           {Array.from({ length: 3 }, (_, index) => (

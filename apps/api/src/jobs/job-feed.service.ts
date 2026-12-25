@@ -80,18 +80,39 @@ export class JobFeedService {
 
   async overview(userId: string): Promise<JobOverview> {
     const profileId = await this.latestProfileId(userId);
-    const [newOffers, readyApplications, lastRun] = await Promise.all([
-      this.prisma.jobMatch.count({ where: feedWhere(profileId, userId, { status: 'NEW' }, []) }),
-      this.prisma.applicationDraft.count({ where: { userId, status: 'READY_TO_SEND' } }),
-      this.prisma.ingestionRun.findFirst({
-        where: { url: null, status: 'SUCCEEDED' },
-        orderBy: { updatedAt: 'desc' },
-        select: { updatedAt: true },
-      }),
-    ]);
+    const open = { userId, status: 'PREPARING' } as const;
+    const [newOffers, readyApplications, openDrafts, latest, keptOffers, lastRun] =
+      await Promise.all([
+        this.prisma.jobMatch.count({ where: feedWhere(profileId, userId, { status: 'NEW' }, []) }),
+        this.prisma.applicationDraft.count({ where: { userId, status: 'READY_TO_SEND' } }),
+        this.prisma.applicationDraft.count({ where: open }),
+        this.prisma.applicationDraft.findFirst({
+          where: open,
+          orderBy: { updatedAt: 'desc' },
+          select: { jobOfferId: true },
+        }),
+        this.prisma.offerTriage.count({
+          where: {
+            userId,
+            decision: 'KEPT',
+            jobOffer: {
+              drafts: { none: { userId } },
+              matches: { some: { masterProfileId: profileId, prefilterPassed: true } },
+            },
+          },
+        }),
+        this.prisma.ingestionRun.findFirst({
+          where: { url: null, status: 'SUCCEEDED' },
+          orderBy: { updatedAt: 'desc' },
+          select: { updatedAt: true },
+        }),
+      ]);
     return {
       newOffers,
       readyApplications,
+      openDrafts,
+      latestDraftOfferId: latest?.jobOfferId ?? null,
+      keptOffers,
       lastSyncedAt: lastRun?.updatedAt.toISOString() ?? null,
     };
   }

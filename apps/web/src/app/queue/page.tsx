@@ -26,7 +26,7 @@ export default async function QueuePage() {
           </>
         }
       />
-      <div className="max-w-5xl px-4 py-6 lg:px-6">
+      <div className="mx-auto max-w-5xl px-4 py-6 lg:px-6">
         {ready.length > 0 ? (
           <>
             <p className="text-soft">

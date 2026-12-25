@@ -188,7 +188,7 @@ export function ProfileEditor({
       <div
         ref={top}
         tabIndex={-1}
-        className="grid max-w-[1280px] items-start gap-6 px-4 py-6 outline-none lg:grid-cols-[minmax(0,1fr)_304px] lg:px-6"
+        className="mx-auto grid max-w-[1280px] items-start gap-6 px-4 py-6 outline-none lg:grid-cols-[minmax(0,1fr)_304px] lg:px-6"
       >
         <div>
           <ResumeImport
@@ -235,7 +235,7 @@ export function ProfileEditor({
       </div>
       {dirty && (
         <div className="border-line bg-card sticky bottom-0 z-10 border-t">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 lg:px-6">
+          <div className="mx-auto flex max-w-[1280px] flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 lg:px-6">
             <button
               type="submit"
               form={FORM_ID}

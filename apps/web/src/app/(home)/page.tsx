@@ -1,82 +1,113 @@
-import { jobOverviewSchema, sentApplicationsSchema } from '@shift/shared';
+import { jobFeedSchema, jobOverviewSchema, sentApplicationsSchema } from '@shift/shared';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import { TodoList } from '../../components/todo-list';
 import { TopBar } from '../../components/top-bar';
-import { Notice } from '../../components/ui/notice';
+import { Badge } from '../../components/ui/badge';
 import { api, apiOrNull } from '../../lib/api';
-import { formatDay, sentThisWeek } from '../../lib/labels';
+import { formatDay, MATCH_TONES, sentThisWeek } from '../../lib/labels';
 import { requireUserId } from '../../lib/session';
 
 export const metadata: Metadata = { title: 'Accueil' };
 
-const RECENT = 10;
+const SHOWN = 5;
+const LIST = 'border-line divide-line mt-3 divide-y border-y';
 
 export default async function HomePage() {
   const userId = await requireUserId();
-  const [overview, sent] = await Promise.all([
+  const [overview, feed, sent] = await Promise.all([
     apiOrNull(`/jobs/overview?userId=${userId}`, jobOverviewSchema),
+    apiOrNull(`/jobs?userId=${userId}`, jobFeedSchema),
     api(`/applications/sent?userId=${userId}`, sentApplicationsSchema),
   ]);
-  if (!overview) redirect('/profile');
+  if (!overview || !feed) redirect('/profile');
 
   const figures = [
     { label: 'Candidatures envoyées', value: sent.length },
     { label: 'Ces 7 derniers jours', value: sentThisWeek(sent) },
-    { label: 'Prêtes à envoyer', value: overview.readyApplications },
   ];
   return (
     <>
       <TopBar title="Accueil" />
-      <div className="max-w-5xl px-4 py-6 lg:px-6">
-        <dl className="panel divide-line grid divide-y sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+      <div className="mx-auto grid max-w-5xl gap-8 px-4 py-6 lg:px-6">
+        <dl className="panel divide-line grid grid-cols-2 divide-x">
           {figures.map(({ label, value }) => (
-            <div
-              key={label}
-              className="flex items-center justify-between gap-4 px-5 py-3 sm:block sm:py-5 lg:px-6"
-            >
+            <div key={label} className="px-5 py-4 lg:px-6">
               <dt className="text-soft">{label}</dt>
-              <dd className="num text-2xl leading-8 font-medium sm:mt-1">{value}</dd>
+              <dd className="num mt-1 text-2xl leading-8 font-medium">{value}</dd>
             </div>
           ))}
         </dl>
-        {sent.length > 0 ? (
-          <section aria-labelledby="recent" className="mt-8">
+        <TodoList overview={overview} />
+        <div className="grid items-start gap-8 lg:grid-cols-2">
+          <section>
+            <div className="flex items-baseline justify-between gap-4">
+              <h2 id="best">Meilleures offres à trier</h2>
+              {feed.total > 0 && (
+                <Link href="/jobs" className="link text-soft">
+                  Tout trier
+                </Link>
+              )}
+            </div>
+            {feed.items.length > 0 ? (
+              <ul aria-labelledby="best" className={LIST}>
+                {feed.items.slice(0, SHOWN).map(({ id, title, company, match }) => (
+                  <li key={id} className="flex items-center gap-4 py-2.5">
+                    <p className="min-w-0 flex-1 wrap-anywhere">
+                      <Link href={`/jobs?offer=${id}`} className="link">
+                        {title}
+                      </Link>
+                      <span className="text-muted block text-[13px]">
+                        {company ?? 'Entreprise non précisée'}
+                      </span>
+                    </p>
+                    <Badge tone={MATCH_TONES[match.label]}>
+                      <span className="num">{match.totalScore} %</span>
+                    </Badge>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-soft mt-3">
+                {feed.pendingCount > 0
+                  ? 'Vos offres sont en cours de lecture.'
+                  : 'Aucune offre à trier. Les prochaines collectes en apporteront.'}
+              </p>
+            )}
+          </section>
+          <section>
             <div className="flex items-baseline justify-between gap-4">
               <h2 id="recent">Candidatures récentes</h2>
-              <Link href="/jobs?status=SENT" className="link text-soft">
-                Tout voir
-              </Link>
+              {sent.length > 0 && (
+                <Link href="/jobs?status=SENT" className="link text-soft">
+                  Tout voir
+                </Link>
+              )}
             </div>
-            <ul aria-labelledby="recent" className="border-line divide-line mt-3 divide-y border-y">
-              {sent.slice(0, RECENT).map(({ offerId, title, company, sentAt }) => (
-                <li
-                  key={offerId}
-                  className="flex flex-col gap-x-4 py-2.5 sm:flex-row sm:items-center"
-                >
-                  <p className="min-w-0 flex-1 wrap-anywhere">
+            {sent.length > 0 ? (
+              <ul aria-labelledby="recent" className={LIST}>
+                {sent.slice(0, SHOWN).map(({ offerId, title, company, sentAt }) => (
+                  <li key={offerId} className="py-2.5 wrap-anywhere">
                     <Link href={`/jobs/${offerId}`} className="link">
                       {title}
                     </Link>
-                    <span className="text-muted block text-[13px]">
-                      {company ?? 'Entreprise non précisée'}
-                    </span>
-                  </p>
-                  <time dateTime={sentAt} className="num text-muted text-[13px]">
-                    {formatDay(sentAt)}
-                  </time>
-                </li>
-              ))}
-            </ul>
+                    <p className="text-muted text-[13px]">
+                      {company ?? 'Entreprise non précisée'} ·{' '}
+                      <time dateTime={sentAt} className="num">
+                        {formatDay(sentAt)}
+                      </time>
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-soft mt-3">
+                Aucune candidature envoyée. Elles apparaîtront ici dès que vous en noterez une.
+              </p>
+            )}
           </section>
-        ) : (
-          <Notice title="Aucune candidature envoyée">
-            <p>Elles apparaîtront ici dès que vous en noterez une comme envoyée.</p>
-            <Link href="/jobs" className="button button-primary">
-              Voir les offres
-            </Link>
-          </Notice>
-        )}
+        </div>
       </div>
     </>
   );

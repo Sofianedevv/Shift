@@ -66,10 +66,16 @@ export const jobFeedSchema = z.strictObject({
 
 export type JobFeed = z.infer<typeof jobFeedSchema>;
 
-/** Ce que la navigation affiche sur toutes les pages. */
+/** Ce qui attend l'utilisateur : compteurs de la navigation et de l'accueil. */
 export const jobOverviewSchema = z.strictObject({
   newOffers: z.number(),
   readyApplications: z.number(),
+  /** Dossiers commencés, pas encore validés. */
+  openDrafts: z.number(),
+  /** Offre du dossier commencé modifié en dernier. */
+  latestDraftOfferId: z.uuid().nullable(),
+  /** Offres gardées que les critères acceptent toujours et qui n'ont pas de dossier. */
+  keptOffers: z.number(),
   /** Fin de la dernière collecte réussie ; nul s'il n'y en a pas eu. */
   lastSyncedAt: z.iso.datetime().nullable(),
 });
