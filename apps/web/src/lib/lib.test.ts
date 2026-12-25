@@ -2,7 +2,7 @@ import { masterProfileSchema } from '@shift/shared';
 import { describe, expect, it } from 'vitest';
 import { letterText, stageOf } from './application';
 import { canPrepare, canTriage, feedStatusOf, jobsHref, parseFilters, toQuery } from './filters';
-import { describeSync, skillsReason, timeAgo } from './labels';
+import { describeSync, sentThisWeek, skillsReason, timeAgo } from './labels';
 import {
   completeOnly,
   emptyProfile,
@@ -281,4 +281,11 @@ it('exige un contrat et une ville, sauf en télétravail seul', () => {
   expect(
     searchGaps({ ...complete, locations: [], remoteModes: ['REMOTE', 'HYBRID'] }),
   ).toHaveLength(1);
+});
+
+it('compte les candidatures des sept derniers jours', () => {
+  const sent = ['2026-12-25T09:00:00Z', '2026-12-18T10:00:01Z', '2026-12-18T10:00:00Z'].map(
+    (sentAt) => ({ offerId: sentAt, title: 'Poste', company: null, sentAt }),
+  );
+  expect(sentThisWeek(sent, Date.parse('2026-12-25T10:00:00Z'))).toBe(2);
 });

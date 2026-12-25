@@ -154,7 +154,11 @@ test('déclare une candidature, puis se ravise', async ({ page, request }) => {
   const applied = detail(page).getByRole('button', { name: 'J’ai postulé' });
   await applied.click();
   await expect(page.getByText('Candidature notée comme envoyée')).toBeVisible();
-  await openStage(page, 'Envoyées');
+  await page.getByRole('link', { name: 'Accueil' }).click();
+  const recent = page.getByRole('list', { name: 'Candidatures récentes' });
+  await expect(recent.getByRole('listitem')).toHaveText([new RegExp(BEST)]);
+  await expect(page.getByRole('definition')).toHaveText(['1', '1', '0']);
+  await page.getByRole('link', { name: 'Tout voir' }).click();
   await expectOffers(page, BEST);
 
   // Une candidature déclarée par erreur redevient gardée.
@@ -164,6 +168,8 @@ test('déclare une candidature, puis se ravise', async ({ page, request }) => {
   await expect(page.getByRole('heading', { name: 'Aucune candidature envoyée' })).toBeVisible();
   await openStage(page, 'À préparer');
   await expectOffers(page, BEST);
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Aucune candidature envoyée' })).toBeVisible();
 });
 
 test('importe une offre à la main, puis la retrouve notée', async ({ page, request }) => {

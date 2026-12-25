@@ -6,6 +6,7 @@ import {
   type MatchBreakdown,
   type MatchLabel,
   REMOTE_LABELS,
+  type SentApplication,
   type SyncResult,
 } from '@shift/shared';
 import type { Tone } from '../components/ui/badge';
@@ -92,6 +93,18 @@ export function describeSync({ fetched, inserted }: SyncResult): string {
   return fetched > 0
     ? 'Aucune nouvelle offre : celles des sources sont déjà connues'
     : 'Aucune offre reçue';
+}
+
+/** « 25 décembre 2026 ». */
+export function formatDay(date: string): string {
+  return new Date(date).toLocaleDateString('fr-FR', {
+    dateStyle: 'long',
+    timeZone: 'Europe/Paris',
+  });
+}
+
+export function sentThisWeek(sent: SentApplication[], now = Date.now()): number {
+  return sent.filter(({ sentAt }) => now - Date.parse(sentAt) < 7 * 24 * 60 * 60_000).length;
 }
 
 const relative = new Intl.RelativeTimeFormat('fr', { numeric: 'auto', style: 'short' });
