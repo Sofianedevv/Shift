@@ -12,7 +12,13 @@ import { TextField } from './text-field';
  * Retrouve un profil existant par son adresse, ou ouvre un CV maître vide. L'éditeur reste monté quand
  * l'enregistrement crée le compte : le bilan d'un import demeure affiché.
  */
-export function ProfileGate({ view }: { view: MasterProfileView | null }) {
+export function ProfileGate({
+  view,
+  cities,
+}: {
+  view: MasterProfileView | null;
+  cities: string[];
+}) {
   const [email, setEmail] = useState('');
   const [error, setError] = useState<string>();
   const [missing, setMissing] = useState(false);
@@ -33,7 +39,14 @@ export function ProfileGate({ view }: { view: MasterProfileView | null }) {
   }
 
   if (view)
-    return <ProfileEditor initial={view.profile} version={view.version} resume={view.resume} />;
+    return (
+      <ProfileEditor
+        initial={view.profile}
+        version={view.version}
+        resume={view.resume}
+        cities={cities}
+      />
+    );
   if (missing)
     return <ProfileEditor initial={emptyProfile(email)} resume={null} accountEmail={email} />;
   return (

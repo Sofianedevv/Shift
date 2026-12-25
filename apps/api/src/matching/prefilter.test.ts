@@ -76,6 +76,12 @@ describe('prefilter', () => {
     expect(prefilter(profile({ languages: ['fr'] }), offer).passed).toBe(true);
   });
 
+  it('garde une offre dont la ville reste incertaine', () => {
+    const wanted = profile({ locations: ['Lyon'] });
+    expect(prefilter(wanted, { ...offer, location: 'France' }).passed).toBe(true);
+    expect(prefilter(wanted, { ...offer, location: 'Berlin' }).passed).toBe(false);
+  });
+
   it('ignore le lieu d’une offre à distance', () => {
     const remote = { ...offer, remoteMode: 'REMOTE' } as const;
     expect(prefilter(profile({ locations: ['Lyon'] }), remote).passed).toBe(true);

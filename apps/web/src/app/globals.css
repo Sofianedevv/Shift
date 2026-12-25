@@ -19,11 +19,32 @@
   --font-sans: var(--font-instrument), system-ui, sans-serif;
   --font-serif: var(--font-newsreader), Georgia, serif;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-leave-left: leave-left 250ms var(--ease-out) forwards;
+  --animate-leave-right: leave-right 250ms var(--ease-out) forwards;
+  /* Sans étape de départ : la carte part de l'endroit où elle est lâchée. */
+  @keyframes leave-left {
+    to {
+      opacity: 0;
+      transform: translateX(-130%) rotate(-16deg);
+    }
+  }
+  @keyframes leave-right {
+    to {
+      opacity: 0;
+      transform: translateX(130%) rotate(16deg);
+    }
+  }
 }
 
 @layer base {
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      animation-duration: 1ms !important;
+      transition-duration: 1ms !important;
+    }
+  }
   body {
-    @apply bg-page text-ink font-sans text-[15px] leading-[22px];
+    @apply bg-page text-ink overflow-x-clip font-sans text-[15px] leading-[22px];
   }
   :focus-visible {
     @apply outline-accent outline-2 outline-offset-2;

@@ -91,12 +91,31 @@ export function parseRemoteMode(text: string | null): OfferContent['remoteMode']
 /** « Temps plein » ne dit rien de la durée du contrat : il reste `UNKNOWN`. */
 export function parseContractType(text: string | null): OfferContent['contractType'] {
   if (text === null) return 'UNKNOWN';
-  if (/alternance|apprenti/i.test(text)) return 'APPRENTICESHIP';
-  if (/\b(stage|intern|internship)\b/i.test(text)) return 'INTERNSHIP';
+  if (/alternance|apprenti|\b(ausbildung|azubi)\b/i.test(text)) return 'APPRENTICESHIP';
+  // « early-stage startup » n'est pas un stage.
+  if (
+    /(?<!(early|late|growth|seed)[ -])\b(stage|stagiaire|intern|internship)\b|praktik/i.test(text)
+  ) {
+    return 'INTERNSHIP';
+  }
   if (/freelance|contractor|ind[ée]pendant/i.test(text)) return 'FREELANCE';
-  if (/\bcdd\b|temporary|fixed.term/i.test(text)) return 'CDD';
+  if (/\bcdd\b|temporary|fixed.term|\bbefristet/i.test(text)) return 'CDD';
   if (/\bcdi\b|permanent/i.test(text)) return 'CDI';
   return 'UNKNOWN';
+}
+
+/** Contrat donné par la source, sinon par l'intitulé, sinon par un « CDI » sans équivoque du texte. */
+export function contractOf({
+  contractType,
+  title,
+  descriptionRaw,
+}: Pick<OfferContent, 'contractType' | 'title' | 'descriptionRaw'>): OfferContent['contractType'] {
+  if (contractType !== 'UNKNOWN') return contractType;
+  const titled = parseContractType(title);
+  if (titled !== 'UNKNOWN') return titled;
+  const onlyCdi =
+    /\bCDI\b/.test(descriptionRaw) && !/\b(cdd|stage|alternance|freelance)\b/i.test(descriptionRaw);
+  return onlyCdi ? 'CDI' : 'UNKNOWN';
 }
 
 /** Rend `null` si l'élément ne forme pas une offre valide. */

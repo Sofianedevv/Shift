@@ -8,7 +8,7 @@ import {
 } from '@shift/shared';
 import { type ReactNode, useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { type ActionState, createProfile, keepResume, saveProfile } from '../lib/actions';
-import { CONTRACT_LABELS, LEVEL_LABELS, OFFER_LANGUAGE_LABELS, REMOTE_LABELS } from '../lib/labels';
+import { LEVEL_LABELS, OFFER_LANGUAGE_LABELS } from '../lib/labels';
 import {
   type Achievement,
   completeOnly,
@@ -31,6 +31,8 @@ import {
 } from './profile-fields';
 import { ProfileSummary } from './profile-summary';
 import { type ImportOutcome, ImportReport, readResume, ResumeImport } from './resume-import';
+import { SearchFields } from './search-fields';
+import { SearchPanel } from './search-panel';
 import { SelectField } from './select-field';
 
 const DATE_HINT = '2021-03, ou 2021';
@@ -42,12 +44,15 @@ export function ProfileEditor({
   version,
   resume,
   accountEmail,
+  cities = [],
 }: {
   initial: MasterProfile;
   version?: number;
   resume: MasterProfileView['resume'];
   /** Présent pour un nouveau compte, que le premier enregistrement crée. */
   accountEmail?: string;
+  /** Villes des offres connues, proposées à la saisie. */
+  cities?: string[];
 }) {
   const [saved, setSaved] = useState(initial);
   const [profile, setProfile] = useState(initial);
@@ -259,6 +264,48 @@ export function ProfileEditor({
                 setContact({ links });
               }}
             />
+          </div>
+        </Section>
+
+        <Section title="Votre recherche" note="Un critère vide n’écarte aucune offre">
+          <div className="grid gap-5">
+            <SearchFields criteria={searchCriteria} cities={cities} onChange={setCriteria} />
+            <Choices
+              legend="Langue de l’offre"
+              options={[
+                ['fr', OFFER_LANGUAGE_LABELS.fr],
+                ['en', OFFER_LANGUAGE_LABELS.en],
+                ['de', OFFER_LANGUAGE_LABELS.de],
+                ['es', OFFER_LANGUAGE_LABELS.es],
+              ]}
+              selected={searchCriteria.languages}
+              onChange={(languages) => {
+                setCriteria({ languages });
+              }}
+            />
+            <div className={GRID}>
+              <ListField
+                path="searchCriteria.targetTitles"
+                className="sm:col-span-2"
+                label="Intitulés visés"
+                hint="Séparés par des virgules ; vide, ceux de vos expériences servent au score"
+                separator=","
+                items={searchCriteria.targetTitles}
+                onChange={(targetTitles) => {
+                  setCriteria({ targetTitles });
+                }}
+              />
+              <ListField
+                path="searchCriteria.excludedTitleKeywords"
+                label="Mots exclus de l’intitulé"
+                hint="Séparés par des virgules"
+                separator=","
+                items={searchCriteria.excludedTitleKeywords}
+                onChange={(excludedTitleKeywords) => {
+                  setCriteria({ excludedTitleKeywords });
+                }}
+              />
+            </div>
           </div>
         </Section>
 
@@ -477,83 +524,6 @@ export function ProfileEditor({
           </Repeater>
         </Section>
 
-        <Section title="Critères de recherche" note="Un critère vide n’écarte aucune offre">
-          <div className="grid gap-5">
-            <Choices
-              legend="Contrats"
-              options={[
-                ['CDI', CONTRACT_LABELS.CDI],
-                ['CDD', CONTRACT_LABELS.CDD],
-                ['FREELANCE', CONTRACT_LABELS.FREELANCE],
-                ['INTERNSHIP', CONTRACT_LABELS.INTERNSHIP],
-                ['APPRENTICESHIP', CONTRACT_LABELS.APPRENTICESHIP],
-              ]}
-              selected={searchCriteria.contractTypes}
-              onChange={(contractTypes) => {
-                setCriteria({ contractTypes });
-              }}
-            />
-            <Choices
-              legend="Lieu de travail"
-              options={[
-                ['REMOTE', REMOTE_LABELS.REMOTE],
-                ['HYBRID', REMOTE_LABELS.HYBRID],
-                ['ONSITE', REMOTE_LABELS.ONSITE],
-              ]}
-              selected={searchCriteria.remoteModes}
-              onChange={(remoteModes) => {
-                setCriteria({ remoteModes });
-              }}
-            />
-            <Choices
-              legend="Langue de l’offre"
-              options={[
-                ['fr', OFFER_LANGUAGE_LABELS.fr],
-                ['en', OFFER_LANGUAGE_LABELS.en],
-                ['de', OFFER_LANGUAGE_LABELS.de],
-                ['es', OFFER_LANGUAGE_LABELS.es],
-              ]}
-              selected={searchCriteria.languages}
-              onChange={(languages) => {
-                setCriteria({ languages });
-              }}
-            />
-            <div className={GRID}>
-              <ListField
-                path="searchCriteria.targetTitles"
-                className="sm:col-span-2"
-                label="Intitulés visés"
-                hint="Séparés par des virgules ; vide, ceux de vos expériences servent au score"
-                separator=","
-                items={searchCriteria.targetTitles}
-                onChange={(targetTitles) => {
-                  setCriteria({ targetTitles });
-                }}
-              />
-              <ListField
-                path="searchCriteria.locations"
-                label="Lieux acceptés"
-                hint="Séparés par des virgules"
-                separator=","
-                items={searchCriteria.locations}
-                onChange={(locations) => {
-                  setCriteria({ locations });
-                }}
-              />
-              <ListField
-                path="searchCriteria.excludedTitleKeywords"
-                label="Mots exclus de l’intitulé"
-                hint="Séparés par des virgules"
-                separator=","
-                items={searchCriteria.excludedTitleKeywords}
-                onChange={(excludedTitleKeywords) => {
-                  setCriteria({ excludedTitleKeywords });
-                }}
-              />
-            </div>
-          </div>
-        </Section>
-
         <div className="border-line bg-page sticky bottom-0 flex flex-wrap items-center gap-4 border-t py-4">
           <button
             type="submit"
@@ -601,6 +571,16 @@ export function ProfileEditor({
         <ProfileSummary
           profile={saved}
           aside={resumeImport}
+          search={
+            <SearchPanel
+              profile={saved}
+              cities={cities}
+              onSaved={(next) => {
+                setSaved(next);
+                setProfile(next);
+              }}
+            />
+          }
           actions={
             <div className="flex items-center gap-4">
               {version !== undefined && (

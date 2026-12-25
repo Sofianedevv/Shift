@@ -1,5 +1,6 @@
 import type { MasterProfile, OfferContent } from '@shift/shared';
 import { mentions } from '../facts/terms.js';
+import { isLocatedIn } from '../jobs/places.js';
 import { detectLanguage } from './detect-language.js';
 
 export type PrefilterOffer = Pick<
@@ -28,7 +29,7 @@ export function prefilter(profile: MasterProfile, offer: PrefilterOffer): Prefil
     locations.length &&
     location !== null &&
     remoteMode !== 'REMOTE' &&
-    !locations.some((wanted) => mentions(location, wanted))
+    locations.every((wanted) => isLocatedIn(location, wanted) === false)
   ) {
     refusals.push(`lieu « ${location} » non recherché`);
   }

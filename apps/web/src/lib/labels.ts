@@ -37,7 +37,6 @@ export const CRITERION_LABELS: Record<keyof MatchBreakdown['breakdown'], string>
   skills: 'Compétences',
   role: 'Rôle',
   experience: 'Expérience',
-  location: 'Lieu',
   contract: 'Contrat',
 };
 

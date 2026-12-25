@@ -81,10 +81,9 @@ Le score ne vient pas d'un LLM : du code le calcule pour toutes les offres, et c
 
 | Critère     | Points | Calcul                                                                                      |
 | ----------- | ------ | ------------------------------------------------------------------------------------------- |
-| Compétences | 45     | Part des technologies citées que le CV couvre (70 %), similarité des embeddings (30 %)      |
+| Compétences | 55     | Part des technologies citées que le CV couvre (70 %), similarité des embeddings (30 %)      |
 | Rôle        | 20     | Mots des intitulés visés, ou à défaut des postes occupés, que reprend l'intitulé de l'offre |
 | Expérience  | 15     | Années demandées par le texte, ou niveau de l'intitulé, face aux années du CV               |
-| Lieu        | 10     | Mode de travail (5) et lieu (5)                                                             |
 | Contrat     | 10     | Contrat recherché ; 0 si la langue ou un mot exclu de l'intitulé élimine l'offre            |
 
 Sans embedding, la part des technologies compte seule. Une offre qui ne cite aucune technologie n'obtient qu'environ un cinquième de cette part : la similarité seule rapprocherait un CV de toute offre écrite dans la même langue.
