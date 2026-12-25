@@ -6,7 +6,7 @@ Pages, routes HTTP et sources de collecte. Présentation et démarrage : [README
 
 | Page           | Rôle                                                                                                                                                               |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `/`            | Accueil : nombre de candidatures envoyées, dont celles des 7 derniers jours, dossiers prêts et candidatures récentes                                               |
+| `/`            | Accueil : candidatures envoyées, dont celles des 7 derniers jours, étapes à faire, meilleures offres à trier et candidatures récentes                              |
 | `/profile`     | Ouvre ou crée le profil à partir d'une adresse e-mail, puis l'édite par sections ; montre ce que le score y lit ; import d'un CV en PDF, conservé tel quel         |
 | `/jobs`        | Offres classées par score, par étape (recommandées, à préparer, prêtes, envoyées, écartées), avec filtres et recherche ; détail à côté de la liste, tri au clavier |
 | `/jobs/[id]`   | Dossier d'une offre : CV importé optimisé ou tel quel, ou autre CV ; relecture phrase par phrase face à l'offre annotée                                            |
@@ -32,7 +32,7 @@ Le thème suit celui du système ; le choix « Clair » ou « Sombre », en bas 
 | `GET /profiles/:userId/resume`     | CV conservé, en PDF                                                                                                                                                                    |
 | `DELETE /profiles/:userId`         | Efface l'utilisateur et ses versions ; `409` s'il a des candidatures                                                                                                                   |
 | `GET /jobs?userId=…`               | Offres classées d'une étape : `status` vaut `NEW` (par défaut), `TO_PREPARE`, `READY`, `SENT` ou `DISCARDED` ; filtres `q`, `minScore`, `remote`, `contract`, `stack`, `place`, `page` |
-| `GET /jobs/overview?userId=…`      | Nombre d'offres à trier et de dossiers prêts, date de la dernière collecte                                                                                                             |
+| `GET /jobs/overview?userId=…`      | Offres à trier, dossiers prêts ou à terminer, offres gardées sans dossier, date de la dernière collecte                                                                                |
 | `GET /jobs/:id?userId=…`           | Offre annotée                                                                                                                                                                          |
 | `PUT /jobs/:id/triage`             | Trie une offre : `{"userId":…,"decision":"KEPT"}`, `"PASSED"`, `"APPLIED"` (déjà postulé) ou `null`                                                                                    |
 | `POST /jobs/import`                | Importe une offre : `{"type":"text","offer":…}` ou `{"type":"url","url":…}`                                                                                                            |

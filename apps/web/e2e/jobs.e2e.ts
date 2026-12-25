@@ -157,7 +157,9 @@ test('déclare une candidature, puis se ravise', async ({ page, request }) => {
   await page.getByRole('link', { name: 'Accueil' }).click();
   const recent = page.getByRole('list', { name: 'Candidatures récentes' });
   await expect(recent.getByRole('listitem')).toHaveText([new RegExp(BEST)]);
-  await expect(page.getByRole('definition')).toHaveText(['1', '1', '0']);
+  await expect(page.getByRole('definition')).toHaveText(['1', '1']);
+  const best = page.getByRole('list', { name: 'Meilleures offres à trier' });
+  await expect(best.getByRole('link')).toHaveText([new RegExp(MIDDLE), new RegExp(LOWEST)]);
   await page.getByRole('link', { name: 'Tout voir' }).click();
   await expectOffers(page, BEST);
 
@@ -169,7 +171,12 @@ test('déclare une candidature, puis se ravise', async ({ page, request }) => {
   await openStage(page, 'À préparer');
   await expectOffers(page, BEST);
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Aucune candidature envoyée' })).toBeVisible();
+  await expect(page.getByText('Aucune candidature envoyée')).toBeVisible();
+  await best.getByRole('link', { name: LOWEST }).click();
+  await expect(detail(page).getByRole('heading', { name: LOWEST })).toBeVisible();
+  await page.goBack();
+  await page.getByRole('link', { name: '1 offre gardée sans dossier' }).click();
+  await expectOffers(page, BEST);
 });
 
 test('importe une offre à la main, puis la retrouve notée', async ({ page, request }) => {
