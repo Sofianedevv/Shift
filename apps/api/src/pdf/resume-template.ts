@@ -39,7 +39,7 @@ li { break-inside: avoid; margin-top: 2pt; }
 p { orphans: 2; widows: 2; }
 `;
 
-function escape(text: string): string {
+export function escape(text: string): string {
   return text
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
@@ -65,17 +65,34 @@ function entry(title: string, meta: string, bullets: { text: string }[], stack: 
   ].join('');
 }
 
+/** Page aux coordonnées du candidat, commune au CV et à la lettre. */
+export function renderPage(
+  title: string,
+  contact: MasterProfile['contact'],
+  body: string,
+  style = '',
+): string {
+  const details = [contact.email, contact.phone, contact.location].filter((item) => item !== null);
+  const links = contact.links.map(
+    (link) => `<a href="${escape(link)}">${escape(link.replace(/^https?:\/\/|\/$/g, ''))}</a>`,
+  );
+  return `<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>${title} ${escape(contact.fullName)}</title>
+<style>${FONTS}${STYLE}${style}</style></head>
+<body>
+<header><h1>${escape(contact.fullName)}</h1>
+<p class="contact">${[...details.map(escape), ...links].join(' | ')}</p></header>
+${body}
+</body>
+</html>`;
+}
+
 /**
  * Fonction pure (ADR-004). Employeurs, intitulés, dates et diplômes viennent du profil ; seuls les
  * textes de `resume` ont été rédigés par le modèle.
  */
 export function renderResumeHtml(profile: MasterProfile, resume: TailoredResume): string {
-  const { contact } = profile;
-  const details = [contact.email, contact.phone, contact.location].filter((item) => item !== null);
-  const links = contact.links.map(
-    (link) => `<a href="${escape(link)}">${escape(link.replace(/^https?:\/\/|\/$/g, ''))}</a>`,
-  );
-
   const experiences = profile.experiences.toSorted(byMostRecent).flatMap((experience) => {
     const chosen = resume.experiences.find(({ experienceId }) => experienceId === experience.id);
     if (!chosen) return [];
@@ -98,19 +115,14 @@ export function renderResumeHtml(profile: MasterProfile, resume: TailoredResume)
   );
   const line = (items: string[]) => (items.length ? [`<p>${escape(items.join(', '))}</p>`] : []);
 
-  return `<!doctype html>
-<html lang="fr">
-<head><meta charset="utf-8"><title>CV ${escape(contact.fullName)}</title>
-<style>${FONTS}${STYLE}</style></head>
-<body>
-<header><h1>${escape(contact.fullName)}</h1>
-<p class="contact">${[...details.map(escape), ...links].join(' | ')}</p></header>
-${section('Profil', line([resume.summary.map(({ text }) => text).join(' ')].filter(Boolean)))}
+  return renderPage(
+    'CV',
+    profile.contact,
+    `${section('Profil', line([resume.summary.map(({ text }) => text).join(' ')].filter(Boolean)))}
 ${section('Expérience', experiences)}
 ${section('Projets', projects)}
 ${section('Compétences', line(skills))}
 ${section('Formation', education)}
-${section('Langues', line(languages))}
-</body>
-</html>`;
+${section('Langues', line(languages))}`,
+  );
 }

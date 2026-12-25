@@ -128,12 +128,14 @@ export class ApplicationsService {
                 failureReason: null,
                 fileName: resumeFile.fileName,
                 pageCount: null,
+                letterFileName: null,
               }
             : pdf && {
                 status: pdf.status,
                 failureReason: pdf.failureReason,
                 fileName: pdf.fileName,
                 pageCount: pdf.pageCount,
+                letterFileName: pdf.letterFileName,
               },
       },
     };
@@ -169,6 +171,7 @@ export class ApplicationsService {
         resumeMode: revision.resumeMode,
         offer: { id: jobOffer.id, title, company, applyUrl, applyEmail },
         pdf: fileName ? { fileName, pageCount: pdf?.pageCount ?? null } : null,
+        letterFileName: pdf?.letterFileName ?? null,
         ...sendingKit(masterProfileSchema.parse(revision.masterProfile.content), jobOffer),
         asksForCoverLetter: asksForCoverLetter(offerSnapshotSchema.parse(revision.offerSnapshot)),
         coverLetter:
@@ -246,5 +249,17 @@ export class ApplicationsService {
     const { fileName, path } = revision?.pdf ?? {};
     if (!fileName || !path) throw new NotFoundException('PDF introuvable.');
     return { fileName, file: await readFile(join(this.env.PDF_DIR, path)) };
+  }
+
+  /** PDF de la lettre de la dernière révision. */
+  async letter(id: string): Promise<{ fileName: string; file: Uint8Array }> {
+    const revision = await this.prisma.applicationRevision.findFirst({
+      where: { draftId: id },
+      orderBy: { createdAt: 'desc' },
+      include: { pdf: true },
+    });
+    const fileName = revision?.pdf?.letterFileName;
+    if (!fileName) throw new NotFoundException('Lettre introuvable.');
+    return { fileName, file: await readFile(join(this.env.PDF_DIR, revision.id, fileName)) };
   }
 }

@@ -1,8 +1,14 @@
 import { createServer } from 'node:http';
-import { type MasterProfile, masterProfileSchema, type TailoredResume } from '@shift/shared';
-import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import {
+  type CoverLetter,
+  type MasterProfile,
+  masterProfileSchema,
+  type TailoredResume,
+} from '@shift/shared';
+import { getDocument, type PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { afterAll, describe, expect, it } from 'vitest';
-import { resumeFileName } from './file-name.js';
+import { documentFileName } from './file-name.js';
+import { renderLetterHtml } from './letter-template.js';
 import { PdfRenderer } from './pdf-renderer.js';
 import { renderResumeHtml } from './resume-template.js';
 
@@ -62,6 +68,25 @@ const resume: TailoredResume = {
   skillIds: ['skill-1'],
 };
 
+const letter: CoverLetter = [
+  [{ kind: 'connective', text: 'Madame, Monsieur,' }],
+  [
+    { kind: 'claim', text: 'Je développe <b>vite</b>.', sourceIds: ['exp-new'] },
+    { kind: 'offer', text: 'Vous cherchez un profil TypeScript.', sourceIds: ['offer.p-1'] },
+  ],
+];
+
+async function textOf(page: PDFPageProxy): Promise<string> {
+  const { items } = await page.getTextContent();
+  return items.map((item) => ('str' in item ? item.str + (item.hasEOL ? ' ' : '') : '')).join('');
+}
+
+function expectInOrder(text: string, expected: string[]): void {
+  const positions = expected.map((part) => text.indexOf(part));
+  expect(positions).not.toContain(-1);
+  expect(positions).toEqual(positions.toSorted((a, b) => a - b));
+}
+
 describe('renderResumeHtml', () => {
   it('rend le même HTML pour les mêmes données, avec les valeurs échappées', () => {
     const html = renderResumeHtml(profile, resume);
@@ -83,11 +108,7 @@ describe('PdfRenderer', () => {
     const { width, height } = page.getViewport({ scale: 1 });
     expect([Math.round(width), Math.round(height)]).toEqual([595, 842]);
 
-    const { items } = await page.getTextContent();
-    const text = items
-      .map((item) => ('str' in item ? item.str + (item.hasEOL ? ' ' : '') : ''))
-      .join('');
-    const expected = [
+    expectInOrder(await textOf(page), [
       'Camille Łukasz',
       'Développeuse efficace.',
       'Acme',
@@ -96,14 +117,27 @@ describe('PdfRenderer', () => {
       'Compétences',
       'Licence informatique',
       'Français (langue maternelle)',
-    ];
-    const positions = expected.map((part) => text.indexOf(part));
-    expect(positions).not.toContain(-1);
-    expect(positions).toEqual(positions.toSorted((a, b) => a - b));
+    ]);
 
     const fonts = pdf.toString('latin1').match(/\/BaseFont \/[\w+-]+/g) ?? [];
     expect(fonts.length).toBeGreaterThan(0);
     expect(fonts.every((font) => font.includes('SourceSans3'))).toBe(true);
+  });
+
+  it('imprime la lettre relue, entre les coordonnées et la signature', async () => {
+    const offer = { title: 'Développeur R&D', company: 'Globex' };
+    const { pdf, pageCount } = await renderer.print(renderLetterHtml(profile, letter, offer));
+    expect(pageCount).toBe(1);
+    const document = await getDocument({ data: new Uint8Array(pdf), verbosity: 0 }).promise;
+    const text = await textOf(await document.getPage(1));
+    expectInOrder(text, [
+      'camille@exemple.fr',
+      'Globex',
+      'Objet : candidature au poste « Développeur R&D »',
+      'Madame, Monsieur,',
+      'Je développe <b>vite</b>. Vous cherchez un profil TypeScript.',
+    ]);
+    expect(text.trimEnd().endsWith('Camille Łukasz')).toBe(true);
   });
 
   it('compte les pages d’un CV trop long', async () => {
@@ -138,5 +172,5 @@ it.each([
   [null, '../../etc', 'CV_etc.pdf'],
   ['株式会社', '開発', 'CV.pdf'],
 ])('nomme le fichier pour %s, %s', (company, title, expected) => {
-  expect(resumeFileName(company, title)).toBe(expected);
+  expect(documentFileName('CV', company, title)).toBe(expected);
 });

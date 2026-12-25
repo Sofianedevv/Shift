@@ -1,6 +1,6 @@
 # ADR-004 : Génération PDF déterministe
 
-- Statut : accepté ; mis en œuvre pour le CV, hors aperçu web et tests visuels
+- Statut : accepté ; mis en œuvre pour le CV et la lettre, hors aperçu web et tests visuels
 - Date : 2026-12-24
 
 ## Contexte
@@ -33,6 +33,10 @@ Le HTML contient du texte issu d'un LLM et d'offres externes. Toute valeur est �
 Le rendu a lieu dans le worker (ADR-002). Un navigateur est réutilisé entre les jobs, avec un contexte neuf pour chacun, et le nombre de rendus simultanés est limité.
 
 Si le contenu dépasse deux pages, le traitement passe à `failed` avec un motif explicite, sans nouvel essai, et la candidature n'entre pas dans « Prêt à envoyer ». Le texte n'est ni tronqué ni réduit en silence.
+
+### Lettre
+
+La lettre est imprimée dans le même job que le CV, avec la même police et le même en-tête. Le gabarit ajoute les coordonnées, l'entreprise, l'objet et la signature ; le corps est celui de la révision. Elle n'a pas de limite de pages, et ne porte pas de date, car celle de l'envoi n'est pas connue.
 
 ### CV importé
 

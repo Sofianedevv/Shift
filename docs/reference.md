@@ -43,6 +43,7 @@ Le thème suit celui du système ; le choix « Clair » ou « Sombre », en bas 
 | `GET /applications?userId=…`       | Dossiers validés ou envoyés                                                                                                                                                            |
 | `GET /applications/sent?userId=…`  | Candidatures envoyées ou déclarées, avec leur date, les plus récentes d'abord                                                                                                          |
 | `PATCH /applications/:id`          | Valide une révision, la marque envoyée, ou annule cet envoi : `{"status":…,"revisionId":…}` ; `409` si elle est remplacée, refusée ou sans PDF                                         |
+| `GET /applications/:id/letter`     | PDF de la lettre de la dernière révision ; `404` sans lettre                                                                                                                           |
 | `GET /applications/:id/pdf`        | PDF de la dernière révision                                                                                                                                                            |
 | `GET /applications/:id`            | État, contenu, alertes et PDF de la dernière révision                                                                                                                                  |
 

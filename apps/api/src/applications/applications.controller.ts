@@ -70,6 +70,15 @@ export class ApplicationsController {
     });
   }
 
+  @Get(':id/letter')
+  async letter(@Param('id', { schema: z.uuid() }) id: string): Promise<StreamableFile> {
+    const { fileName, file } = await this.applications.letter(id);
+    return new StreamableFile(file, {
+      type: 'application/pdf',
+      disposition: pdfDisposition('attachment', fileName),
+    });
+  }
+
   @Get(':id')
   get(@Param('id', { schema: z.uuid() }) id: string): Promise<ApplicationView> {
     return this.applications.get(id);

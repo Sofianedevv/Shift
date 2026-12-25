@@ -57,7 +57,13 @@ export function ApplicationPanel({
           {letter && showLetter ? (
             <>
               {accepted && (
-                <div className="mt-4">
+                <div className="mt-4 flex flex-wrap gap-2">
+                  {application && revision.pdf?.letterFileName && (
+                    <a href={`/queue/${application.id}/letter`} className="button">
+                      <Icon name="download" />
+                      Télécharger la lettre
+                    </a>
+                  )}
                   <CopyButton text={letterText(letter)} label="Copier la lettre" />
                 </div>
               )}
@@ -312,7 +318,7 @@ function Progress({
         )}
         <a href={`/queue/${id}/pdf`} className="button">
           <Icon name="download" />
-          Télécharger PDF
+          Télécharger le CV
         </a>
       </div>
       {status === 'SENT' ? (

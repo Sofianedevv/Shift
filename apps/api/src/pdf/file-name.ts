@@ -8,7 +8,11 @@ function toFilePart(text: string): string {
 }
 
 /** `CV_<Entreprise>_<Poste>.pdf` ; une partie inconnue est omise. */
-export function resumeFileName(company: string | null, title: string): string {
+export function documentFileName(
+  kind: 'CV' | 'Lettre',
+  company: string | null,
+  title: string,
+): string {
   const parts = [company ?? '', title].map(toFilePart).filter((part) => part !== '');
-  return `${['CV', ...parts].join('_')}.pdf`;
+  return `${[kind, ...parts].join('_')}.pdf`;
 }

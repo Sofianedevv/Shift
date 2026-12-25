@@ -9,8 +9,17 @@ import { Icon } from './ui/icon';
 
 /** Un dossier à envoyer : ce qui est prêt à gauche, les gestes à faire dans l'ordre à droite. */
 export function QueueCard({ application }: { application: QueuedApplication }) {
-  const { id, offer, pdf, resumeMode, email, answers, asksForCoverLetter, coverLetter } =
-    application;
+  const {
+    id,
+    offer,
+    pdf,
+    resumeMode,
+    email,
+    answers,
+    asksForCoverLetter,
+    coverLetter,
+    letterFileName,
+  } = application;
   const letter = coverLetter && letterText(coverLetter);
   const redo = (
     <Link href={`/jobs/${offer.id}`} className="link">
@@ -38,7 +47,9 @@ export function QueueCard({ application }: { application: QueuedApplication }) {
               {redo}
             </Check>
           )}
-          {letter !== null && <Check label="Lettre prête">À copier dans le formulaire</Check>}
+          {letter !== null && (
+            <Check label="Lettre prête">{letterFileName ?? 'À copier dans le formulaire'}</Check>
+          )}
           {letter === null && asksForCoverLetter && (
             <Check missing label="Lettre demandée, absente">
               {redo}
@@ -61,7 +72,13 @@ export function QueueCard({ application }: { application: QueuedApplication }) {
         {pdf && (
           <a href={`/queue/${id}/pdf`} className="button justify-start">
             <Icon name="download" />
-            Télécharger PDF
+            Télécharger le CV
+          </a>
+        )}
+        {letterFileName !== null && (
+          <a href={`/queue/${id}/letter`} className="button justify-start">
+            <Icon name="download" />
+            Télécharger la lettre
           </a>
         )}
         <CopyButton text={email.body} label="Copier le message" className="justify-start" />

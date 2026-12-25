@@ -231,6 +231,10 @@ model PdfRender {
   templateVersion String?
   /// SHA-256 du HTML imprimé, ou des réécritures du CV importé.
   inputHash       String?
+  /// Dans le dossier de `path` ; nul sans lettre.
+  letterFileName  String?
+  /// SHA-256 du HTML imprimé de la lettre.
+  letterInputHash String?
   createdAt       DateTime            @default(now()) @db.Timestamptz
   updatedAt       DateTime            @updatedAt @db.Timestamptz
   revision        ApplicationRevision @relation(fields: [revisionId], references: [id], onDelete: Cascade)

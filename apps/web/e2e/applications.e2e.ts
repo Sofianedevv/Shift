@@ -95,7 +95,7 @@ test('prépare un dossier, refuse une invention, le valide, puis note son envoi'
     'https://exemple.fr/postuler',
   );
   const download = page.waitForEvent('download');
-  await dossier.getByRole('link', { name: 'Télécharger PDF' }).click();
+  await dossier.getByRole('link', { name: 'Télécharger le CV' }).click();
   const file = await readFile(await (await download).path());
   expect(file.subarray(0, 5).toString()).toBe('%PDF-');
 
@@ -308,6 +308,15 @@ test('affiche chaque page sans débordement ni erreur, en grand et en petit', as
   } finally {
     model.close();
   }
+
+  await page.goto('/queue');
+  const letterDownload = page.waitForEvent('download');
+  await page.getByRole('link', { name: 'Télécharger la lettre' }).click();
+  const letterFile = await letterDownload;
+  expect(letterFile.suggestedFilename()).toBe('Lettre_Bastion_Developpeur-backend-Node-js.pdf');
+  expect((await readFile(await letterFile.path())).subarray(0, 5).toString()).toBe('%PDF-');
+  await page.goto(`/jobs/${withLetter ?? ''}?document=letter`);
+  await expect(page.getByRole('link', { name: 'Télécharger la lettre' })).toBeVisible();
 
   const errors: string[] = [];
   page.on('pageerror', ({ message }) => errors.push(message));
