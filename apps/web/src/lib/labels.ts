@@ -1,11 +1,12 @@
-import type {
-  JobDetail,
-  JobFilter,
-  MasterProfile,
-  MatchBreakdown,
-  MatchLabel,
-  OfferLanguage,
-  SyncResult,
+import {
+  CONTRACT_LABELS,
+  type JobDetail,
+  type JobFilter,
+  type MasterProfile,
+  type MatchBreakdown,
+  type MatchLabel,
+  REMOTE_LABELS,
+  type SyncResult,
 } from '@shift/shared';
 
 export const STATUS_LABELS: Record<JobDetail['status'], string> = {
@@ -41,22 +42,6 @@ export const CRITERION_LABELS: Record<keyof MatchBreakdown['breakdown'], string>
   contract: 'Contrat',
 };
 
-export const REMOTE_LABELS: Record<JobDetail['remoteMode'], string> = {
-  REMOTE: 'Télétravail',
-  HYBRID: 'Hybride',
-  ONSITE: 'Sur site',
-  UNKNOWN: 'Non précisé',
-};
-
-export const CONTRACT_LABELS: Record<JobDetail['contractType'], string> = {
-  CDI: 'CDI',
-  CDD: 'CDD',
-  FREELANCE: 'Freelance',
-  INTERNSHIP: 'Stage',
-  APPRENTICESHIP: 'Alternance',
-  UNKNOWN: 'Non précisé',
-};
-
 export const LEVEL_LABELS: Record<MasterProfile['languages'][number]['level'], string> = {
   A1: 'A1',
   A2: 'A2',
@@ -65,13 +50,6 @@ export const LEVEL_LABELS: Record<MasterProfile['languages'][number]['level'], s
   C1: 'C1',
   C2: 'C2',
   NATIVE: 'Langue maternelle',
-};
-
-export const OFFER_LANGUAGE_LABELS: Record<OfferLanguage, string> = {
-  fr: 'Français',
-  en: 'Anglais',
-  de: 'Allemand',
-  es: 'Espagnol',
 };
 
 /** « Paris · CDI · Hybride », sans les champs inconnus. */

@@ -35,12 +35,15 @@ export {
   type TextSegment,
 } from './job-feed.js';
 export {
+  CONTRACT_LABELS,
   contractTypeSchema,
   importedOfferSchema,
   importOfferSchema,
   ingestionRunViewSchema,
+  OFFER_LANGUAGE_LABELS,
   offerContentSchema,
   offerLanguageSchema,
+  REMOTE_LABELS,
   remoteModeSchema,
   startIngestionSchema,
   syncResultSchema,

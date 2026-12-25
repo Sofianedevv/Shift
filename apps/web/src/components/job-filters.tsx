@@ -1,7 +1,7 @@
-import type { JobFilter, Place } from '@shift/shared';
+import { type JobFilter, type Place, REMOTE_LABELS } from '@shift/shared';
 import Form from 'next/form';
 import Link from 'next/link';
-import { REMOTE_LABELS, STATUS_FILTER_LABELS } from '../lib/labels';
+import { STATUS_FILTER_LABELS } from '../lib/labels';
 import { PlaceFields } from './place-fields';
 import { SelectField } from './select-field';
 import { TextField } from './text-field';

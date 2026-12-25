@@ -4,6 +4,14 @@ export const runStatusSchema = z.enum(['PENDING', 'RUNNING', 'SUCCEEDED', 'FAILE
 
 export const remoteModeSchema = z.enum(['ONSITE', 'HYBRID', 'REMOTE', 'UNKNOWN']);
 
+/** Libellés affichés par le web et repris par l'API dans les motifs d'exclusion. */
+export const REMOTE_LABELS: Record<z.infer<typeof remoteModeSchema>, string> = {
+  REMOTE: 'Télétravail',
+  HYBRID: 'Hybride',
+  ONSITE: 'Sur site',
+  UNKNOWN: 'Non précisé',
+};
+
 export const contractTypeSchema = z.enum([
   'CDI',
   'CDD',
@@ -13,10 +21,26 @@ export const contractTypeSchema = z.enum([
   'UNKNOWN',
 ]);
 
+export const CONTRACT_LABELS: Record<z.infer<typeof contractTypeSchema>, string> = {
+  CDI: 'CDI',
+  CDD: 'CDD',
+  FREELANCE: 'Freelance',
+  INTERNSHIP: 'Stage',
+  APPRENTICESHIP: 'Alternance',
+  UNKNOWN: 'Non précisé',
+};
+
 /** Langues que le pré-filtre sait reconnaître dans le texte d'une offre. */
 export const offerLanguageSchema = z.enum(['fr', 'en', 'de', 'es']);
 
 export type OfferLanguage = z.infer<typeof offerLanguageSchema>;
+
+export const OFFER_LANGUAGE_LABELS: Record<OfferLanguage, string> = {
+  fr: 'Français',
+  en: 'Anglais',
+  de: 'Allemand',
+  es: 'Espagnol',
+};
 
 const shortText = z.string().trim().min(1).max(300);
 export const httpUrlSchema = z.url({ protocol: /^https?$/ }).max(2_000);

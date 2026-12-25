@@ -1,9 +1,8 @@
 'use client';
 
-import { offerContentSchema } from '@shift/shared';
+import { CONTRACT_LABELS, offerContentSchema, REMOTE_LABELS } from '@shift/shared';
 import { type SubmitEvent, useState, useTransition } from 'react';
 import { importFromText } from '../lib/actions';
-import { CONTRACT_LABELS, REMOTE_LABELS } from '../lib/labels';
 import { describeIssue, type FieldErrors, fieldErrors } from '../lib/validation';
 import { SelectField } from './select-field';
 import { TextArea, TextField } from './text-field';

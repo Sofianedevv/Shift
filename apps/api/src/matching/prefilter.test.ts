@@ -37,8 +37,8 @@ describe('prefilter', () => {
   });
 
   it.each([
-    [{ contractTypes: ['CDD'] }, 'contrat CDI'],
-    [{ remoteModes: ['REMOTE'] }, 'mode de travail ONSITE'],
+    [{ contractTypes: ['CDD'] }, 'contrat « CDI »'],
+    [{ remoteModes: ['REMOTE'] }, 'mode de travail « Sur site »'],
     [{ locations: ['Lyon'] }, 'lieu « Paris (75) »'],
     [{ excludedTitleKeywords: ['DEVELOPPEUR'] }, 'intitulé exclu'],
   ] as [Partial<MasterProfile['searchCriteria']>, string][])(
@@ -70,7 +70,9 @@ describe('prefilter', () => {
       ...offer,
       descriptionRaw: 'You will work with the team and own our API. We are looking for you.',
     };
-    expect(prefilter(profile({ languages: ['fr'] }), english).justification).toContain('« en »');
+    expect(prefilter(profile({ languages: ['fr'] }), english).justification).toContain(
+      'rédigée en anglais',
+    );
     expect(prefilter(profile({ languages: ['fr', 'en'] }), english).passed).toBe(true);
     // Texte trop court pour trancher.
     expect(prefilter(profile({ languages: ['fr'] }), offer).passed).toBe(true);

@@ -1,8 +1,7 @@
 'use client';
 
-import type { MasterProfile } from '@shift/shared';
+import { CONTRACT_LABELS, type MasterProfile, REMOTE_LABELS } from '@shift/shared';
 import { useId, useState } from 'react';
-import { CONTRACT_LABELS, REMOTE_LABELS } from '../lib/labels';
 import { Choices } from './profile-fields';
 
 export type SearchCriteria = MasterProfile['searchCriteria'];

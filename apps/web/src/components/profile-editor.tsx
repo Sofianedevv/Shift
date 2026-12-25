@@ -4,11 +4,12 @@ import {
   type MasterProfile,
   masterProfileSchema,
   type MasterProfileView,
+  OFFER_LANGUAGE_LABELS,
   type ResumeDraft,
 } from '@shift/shared';
 import { type ReactNode, useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { type ActionState, createProfile, keepResume, saveProfile } from '../lib/actions';
-import { LEVEL_LABELS, OFFER_LANGUAGE_LABELS } from '../lib/labels';
+import { LEVEL_LABELS } from '../lib/labels';
 import {
   type Achievement,
   completeOnly,

@@ -1,6 +1,11 @@
-import { byMostRecent, formatPeriod, type MasterProfile } from '@shift/shared';
+import {
+  byMostRecent,
+  formatPeriod,
+  type MasterProfile,
+  OFFER_LANGUAGE_LABELS,
+} from '@shift/shared';
 import type { ReactNode } from 'react';
-import { LEVEL_LABELS, OFFER_LANGUAGE_LABELS } from '../lib/labels';
+import { LEVEL_LABELS } from '../lib/labels';
 import type { Achievement } from '../lib/profile-draft';
 
 /** Fiche de lecture du profil enregistré. */
