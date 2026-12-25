@@ -63,13 +63,36 @@ enum DraftStatus {
 }
 
 model User {
-  id        String             @id @default(uuid(7)) @db.Uuid
-  email     String             @unique
-  createdAt DateTime           @default(now()) @db.Timestamptz
-  profiles  MasterProfile[]
-  drafts    ApplicationDraft[]
-  resumes   ResumeFile[]
-  triages   OfferTriage[]
+  id            String             @id @default(uuid(7)) @db.Uuid
+  email         String             @unique
+  /// Argon2id ; nul pour un compte antérieur à l'authentification, fermé jusqu'à `set-password`.
+  passwordHash  String?
+  fullName      String
+  createdAt     DateTime           @default(now()) @db.Timestamptz
+  updatedAt     DateTime           @default(now()) @updatedAt @db.Timestamptz
+  profiles      MasterProfile[]
+  drafts        ApplicationDraft[]
+  resumes       ResumeFile[]
+  triages       OfferTriage[]
+  imports       ResumeImport[]
+  refreshTokens RefreshToken[]
+}
+
+/// Jeton de session à usage unique (ADR-005). Une session est la suite des jetons d'une famille.
+model RefreshToken {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  userId    String    @db.Uuid
+  familyId  String    @db.Uuid
+  /// SHA-256 : lire la base ne donne aucune session.
+  tokenHash String    @unique
+  expiresAt DateTime  @db.Timestamptz
+  /// Date de son échange contre le suivant.
+  rotatedAt DateTime? @db.Timestamptz
+  createdAt DateTime  @default(now()) @db.Timestamptz
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
 }
 
 /// CV en PDF tel que l'utilisateur l'a importé. Le plus récent sert aux candidatures ; un ancien n'est
@@ -265,6 +288,7 @@ model IngestionRun {
 /// Lecture d'un CV importé. Données personnelles : la ligne est effacée une heure après sa création.
 model ResumeImport {
   id            String    @id @default(uuid(7)) @db.Uuid
+  userId        String    @db.Uuid
   /// Texte du CV ; vidé dès que la lecture réussit.
   text          String
   status        RunStatus @default(PENDING)
@@ -275,6 +299,8 @@ model ResumeImport {
   draft         Json?
   createdAt     DateTime  @default(now()) @db.Timestamptz
   updatedAt     DateTime  @updatedAt @db.Timestamptz
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@index([userId])
   @@index([status, updatedAt])
 }

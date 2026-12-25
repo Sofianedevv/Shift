@@ -48,7 +48,6 @@ export type TriageDecision = z.infer<typeof triageDecisionSchema>;
 
 /** `null` annule le tri. */
 export const triageOfferSchema = z.strictObject({
-  userId: z.uuid(),
   decision: triageDecisionSchema.nullable(),
 });
 

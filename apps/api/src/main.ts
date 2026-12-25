@@ -14,5 +14,8 @@ app.useLogger(app.get(Logger));
 app.enableShutdownHooks();
 app.use(helmet());
 app.useBodyParser('raw', { type: 'application/pdf', limit: RESUME_MAX_BYTES });
-const { API_HOST, API_PORT } = app.get<Env>(ENV);
+const { API_HOST, API_PORT, WEB_ORIGIN } = app.get<Env>(ENV);
+app.enableCors({ origin: WEB_ORIGIN, credentials: true });
+// Le web transmet l'adresse du visiteur : la limite de débit compte par visiteur, et non pour tous.
+app.set('trust proxy', 'loopback, uniquelocal');
 await app.listen(API_PORT, API_HOST);

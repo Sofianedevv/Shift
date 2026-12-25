@@ -1,0 +1,128 @@
+'use client';
+
+import { loginSchema, registerSchema } from '@shift/shared';
+import Link from 'next/link';
+import { type SubmitEvent, useState, useTransition } from 'react';
+import type { ActionState } from '../lib/attempt';
+import { signIn, signUp } from '../lib/auth-actions';
+import { describeIssue, type FieldErrors, fieldErrors } from '../lib/validation';
+import { TextField } from './ui/fields';
+
+const COPY = {
+  login: {
+    intro: 'Retrouvez votre profil, votre liste d’offres et vos dossiers.',
+    submit: 'Se connecter',
+    pending: 'Connexion…',
+    question: 'Pas encore de compte ?',
+    other: 'S’inscrire',
+    otherPath: '/register',
+  },
+  register: {
+    intro:
+      'Votre profil classe les offres et sert de seule source aux CV adaptés. Shift n’envoie rien à votre place.',
+    submit: 'Créer mon compte',
+    pending: 'Création…',
+    question: 'Déjà un compte ?',
+    other: 'Se connecter',
+    otherPath: '/login',
+  },
+} as const;
+
+export function AuthForm({ mode, next }: { mode: keyof typeof COPY; next: string }) {
+  const copy = COPY[mode];
+  /** Nul avant le premier envoi : rien n'est signalé pendant la première saisie. */
+  const [errors, setErrors] = useState<FieldErrors | null>(null);
+  const [failure, setFailure] = useState<ActionState>(null);
+  const [pending, startTransition] = useTransition();
+
+  const read = (target: HTMLFormElement) => Object.fromEntries(new FormData(target));
+
+  function check(target: HTMLFormElement) {
+    const schema = mode === 'login' ? loginSchema : registerSchema;
+    return fieldErrors(schema.safeParse(read(target), { error: describeIssue }).error);
+  }
+
+  function submit(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const target = event.currentTarget;
+    const found = check(target);
+    setErrors(found);
+    setFailure(null);
+    const [first] = found.keys();
+    if (first !== undefined) {
+      target.querySelector<HTMLInputElement>(`[name="${first}"]`)?.focus();
+      return;
+    }
+    const values = read(target);
+    startTransition(async () => {
+      setFailure(
+        mode === 'login'
+          ? await signIn(loginSchema.parse(values), next)
+          : await signUp(registerSchema.parse(values), next),
+      );
+    });
+  }
+
+  return (
+    <div className="mx-auto grid max-w-md gap-6 px-6 py-20">
+      <p className="text-soft">{copy.intro}</p>
+      <form
+        noValidate
+        onSubmit={submit}
+        onChange={(event) => {
+          if (errors) setErrors(check(event.currentTarget));
+        }}
+        className="grid gap-4"
+      >
+        {mode === 'register' && (
+          <TextField
+            label="Nom complet"
+            name="fullName"
+            autoComplete="name"
+            required
+            error={errors?.get('fullName')}
+          />
+        )}
+        <TextField
+          label="Adresse e-mail"
+          name="email"
+          type="email"
+          autoComplete="email"
+          required
+          error={errors?.get('email')}
+        />
+        <TextField
+          label="Mot de passe"
+          name="password"
+          type="password"
+          autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+          required
+          hint={
+            mode === 'register'
+              ? '12 caractères au moins, dont une lettre et un chiffre'
+              : undefined
+          }
+          error={errors?.get('password')}
+        />
+        {failure && (
+          <p role="alert" className="text-danger">
+            {failure.error}
+          </p>
+        )}
+        <button
+          type="submit"
+          disabled={pending}
+          className="button button-primary justify-self-start"
+        >
+          {pending ? copy.pending : copy.submit}
+        </button>
+      </form>
+      <p className="text-soft">
+        {copy.question}{' '}
+        <Link href={`${copy.otherPath}?next=${encodeURIComponent(next)}`} className="link">
+          {copy.other}
+        </Link>
+      </p>
+    </div>
+  );
+}

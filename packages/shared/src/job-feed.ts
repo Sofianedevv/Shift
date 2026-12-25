@@ -23,10 +23,6 @@ export const jobFilterSchema = z.strictObject({
 
 export type JobFilter = z.infer<typeof jobFilterSchema>;
 
-export const listJobsSchema = jobFilterSchema.extend({ userId: z.uuid() });
-
-export type ListJobs = z.infer<typeof listJobsSchema>;
-
 const offerSummary = {
   id: z.uuid(),
   title: z.string(),
@@ -53,7 +49,8 @@ const placeSchema = z.strictObject({ id: z.string(), name: z.string() });
 export type Place = z.infer<typeof placeSchema>;
 
 export const jobFeedSchema = z.strictObject({
-  items: z.array(z.strictObject({ ...offerSummary, match: jobMatchSchema })),
+  /** `match` est nul pour un visiteur, et tant que l'utilisateur n'a pas de profil. */
+  items: z.array(z.strictObject({ ...offerSummary, match: jobMatchSchema.nullable() })),
   total: z.number(),
   pageCount: z.number(),
   /** Offres que le pré-filtre n'a pas encore lues pour cette version du profil. */

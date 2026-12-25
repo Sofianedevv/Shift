@@ -13,7 +13,7 @@ import {
 } from 'react';
 import { type ActionState, prepareOffer, triageOffer } from '../lib/actions';
 import { isPageShortcut, useIsWide, useShortcuts } from '../lib/browser';
-import { feedStatusOf, type Job } from '../lib/filters';
+import { feedStatusOf, type Gate, type Job } from '../lib/filters';
 import { useOfferText } from '../lib/offer-text';
 import { OfferActions, OfferBody, OfferTitle } from './offer-panel';
 import { OfferRow, rowId } from './offer-row';
@@ -51,12 +51,14 @@ export function OfferBoard({
   items,
   status,
   hasResume,
+  gate,
   empty,
   children,
 }: {
   items: JobFeed['items'];
   status: JobFilter['status'];
   hasResume: boolean;
+  gate: Gate;
   /** Remplace la liste quand elle n'a plus rien à montrer. */
   empty: ReactNode;
   /** Suite de la liste : la pagination. */
@@ -255,6 +257,7 @@ export function OfferBoard({
                   <OfferActions
                     job={selected}
                     hasResume={hasResume}
+                    gate={gate}
                     onPrepare={prepare}
                     onTriage={triage}
                   />
@@ -271,6 +274,7 @@ export function OfferBoard({
         <ShortcutHints
           job={selected}
           hasResume={hasResume}
+          gate={gate}
           enabled={letters}
           onToggle={() => {
             setLetters(!letters);
@@ -288,6 +292,7 @@ export function OfferBoard({
               <OfferActions
                 job={sheetJob}
                 hasResume={hasResume}
+                gate={gate}
                 onPrepare={prepare}
                 onTriage={triage}
               />

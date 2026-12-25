@@ -1,4 +1,5 @@
 import { type FeedStatus, type JobFeed, type JobFilter, jobFilterSchema } from '@shift/shared';
+import { loginHref } from './auth-redirect';
 
 const KEYS = jobFilterSchema.keyof().options;
 const DEFAULTS = jobFilterSchema.parse({});
@@ -26,16 +27,29 @@ export function jobsHref(filter: JobFilter): '/jobs' | `/jobs?${string}` {
 
 export type Job = JobFeed['items'][number];
 
-type Progress = Pick<Job, 'status' | 'triage'> & { match: { discarded: boolean } };
+type Progress = Pick<Job, 'status' | 'triage'> & {
+  /** Nul tant que rien n'a comparé l'offre à un profil : rien ne l'écarte. */
+  match: { discarded: boolean } | null;
+};
 
 /** Une offre que vos critères écartent n'est pas à trier, sauf pour revenir sur un choix déjà fait. */
 export function canTriage({ status, triage, match }: Progress): boolean {
-  return status === 'NEW' && (!match.discarded || triage !== null);
+  return status === 'NEW' && (!match?.discarded || triage !== null);
+}
+
+/**
+ * Ce qui manque pour agir sur une offre : une session, puis un profil. `null` : rien ne manque.
+ */
+export type Gate = 'login' | 'profile' | null;
+
+/** Après connexion, l'utilisateur retrouve l'offre et ses actions, où qu'elle soit dans la liste. */
+export function gateHref(gate: NonNullable<Gate>, jobId: string) {
+  return gate === 'login' ? loginHref(`/jobs/${jobId}`) : '/profile';
 }
 
 /** Rien à préparer pour une offre que vos critères écartent, ou à laquelle vous avez déjà postulé. */
 export function canPrepare({ status, triage, match }: Progress): boolean {
-  return status === 'NEW' && triage !== 'APPLIED' && !match.discarded;
+  return status === 'NEW' && triage !== 'APPLIED' && !match?.discarded;
 }
 
 /** Même règle que `feedWhere` dans l'API : le dossier l'emporte sur le tri, le tri sur vos critères. */
@@ -45,5 +59,5 @@ export function feedStatusOf({ status, triage, match }: Progress): FeedStatus {
   if (status === 'SENT') return 'SENT';
   if (triage === 'KEPT') return 'TO_PREPARE';
   if (triage === 'APPLIED') return 'SENT';
-  return triage === 'PASSED' || match.discarded ? 'DISCARDED' : 'NEW';
+  return triage === 'PASSED' || match?.discarded ? 'DISCARDED' : 'NEW';
 }

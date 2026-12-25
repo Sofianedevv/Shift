@@ -2,11 +2,11 @@ import {
   type FeedStatus,
   ingestionRunViewSchema,
   jobFeedSchema,
+  type JobFilter,
   masterProfileViewSchema,
 } from '@shift/shared';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { AutoRefresh } from '../../../components/auto-refresh';
 import { ImportStatus } from '../../../components/import-status';
@@ -17,26 +17,28 @@ import { TopBar } from '../../../components/top-bar';
 import { TriageBar } from '../../../components/triage-bar';
 import { Icon } from '../../../components/ui/icon';
 import { Notice } from '../../../components/ui/notice';
-import { apiOrNull } from '../../../lib/api';
-import { jobsHref, parseFilters, toQuery } from '../../../lib/filters';
-import { requireUserId } from '../../../lib/session';
+import { api, apiOrNull } from '../../../lib/api';
+import { type Gate, jobsHref, parseFilters, toQuery } from '../../../lib/filters';
+import { isSignedIn } from '../../../lib/session';
 
 export const metadata: Metadata = { title: 'Offres' };
 
 export default async function JobsPage({ searchParams }: PageProps<'/jobs'>) {
-  const userId = await requireUserId();
+  const signedIn = await isSignedIn();
   const params = await searchParams;
-  const filter = parseFilters(params);
+  const asked = parseFilters(params);
   const importId = z.uuid().safeParse(params.import).data;
-  const query = new URLSearchParams({ ...toQuery(filter), userId });
+  const query = new URLSearchParams(toQuery(asked));
   const [feed, profile, run] = await Promise.all([
-    apiOrNull(`/jobs?${query.toString()}`, jobFeedSchema),
-    apiOrNull(`/profiles/${userId}`, masterProfileViewSchema),
-    importId === undefined
+    api(`/jobs?${query.toString()}`, jobFeedSchema),
+    signedIn ? apiOrNull('/profile', masterProfileViewSchema) : null,
+    importId === undefined || !signedIn
       ? null
       : apiOrNull(`/jobs/ingestions/${importId}`, ingestionRunViewSchema),
   ]);
-  if (!feed || !profile) redirect('/profile');
+  const gate: Gate = !signedIn ? 'login' : profile ? null : 'profile';
+  // Sans profil, les offres n'ont ni étape ni score : l'API ignore ces deux critères.
+  const filter: JobFilter = gate ? { ...asked, status: 'NEW', minScore: undefined } : asked;
 
   const { status, page, ...criteria } = filter;
   const active = Object.values(criteria).filter((value) => value !== undefined).length;
@@ -69,14 +71,15 @@ export default async function JobsPage({ searchParams }: PageProps<'/jobs'>) {
           <span className="hidden sm:inline">Importer une offre</span>
         </Link>
       </TopBar>
-      <TriageBar filter={filter} feed={feed} />
+      <TriageBar filter={filter} feed={feed} personal={gate === null} />
       {(importing || feed.pendingCount > 0) && <AutoRefresh />}
       {run && <ImportStatus run={run} />}
       <OfferBoard
         key={jobsHref(filter)}
         items={feed.items}
         status={status}
-        hasResume={profile.resume !== null}
+        hasResume={profile !== null && profile.resume !== null}
+        gate={gate}
         empty={
           active > 0 || page > 1 ? (
             <Notice title="Aucune offre ne correspond à ces filtres">

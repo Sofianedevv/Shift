@@ -13,10 +13,11 @@ Avec Docker et Git seulement :
 ```bash
 git clone https://github.com/Sofianedevv/Shift.git && cd Shift
 cp .env.example .env
+echo "JWT_SECRET=$(openssl rand -hex 32)" >> .env
 docker compose --profile app up --build --wait
 ```
 
-Ouvrir http://localhost:3100, créer un profil (saisie ou CV en PDF), trier les offres, puis en ouvrir une pour adapter le CV. Le worker collecte aussitôt de vraies offres auprès des sources qui ne demandent pas de clé.
+Ouvrir http://127.0.0.1:3100 : les offres se lisent sans compte. Après inscription, remplir son profil (saisie ou CV en PDF), trier les offres, puis en ouvrir une pour adapter le CV. Le worker collecte aussitôt de vraies offres auprès des sources qui ne demandent pas de clé.
 
 La collecte et le score fonctionnent sans clé OpenAI. La rédaction et la similarité sémantique demandent `OPENAI_API_KEY` dans `.env` : ces appels sont payants. Ils transmettent à OpenAI les offres qui respectent les critères de recherche, les faits du profil et le texte d'un CV importé. Du code en retire d'abord les coordonnées, mais peut manquer une forme inhabituelle.
 
@@ -70,6 +71,7 @@ Ce scénario est [testé de bout en bout](apps/web/e2e/applications.e2e.ts). **L
 
 - **CI** : format, lint typé, types, tests unitaires, build, puis tests E2E dans Chromium avec de vrais PostgreSQL et Redis. Un échec E2E publie la trace et la capture d'écran.
 - **Entrées** : Zod valide les requêtes HTTP, les jobs, les réponses des services externes et du LLM, et les variables d'environnement au démarrage.
+- **Comptes** : mots de passe hachés avec Argon2id, session en cookies `HttpOnly`, jeton de renouvellement à usage unique ([ADR-005](docs/adr/005-authentification.md)).
 - **HTTP** : Helmet et limite de débit sur l'API, en-têtes de sécurité sur le web.
 - **Données personnelles** : ni CV ni coordonnées dans les journaux ou dans Redis.
 
@@ -81,6 +83,7 @@ Prérequis : Node.js 22.14, Corepack, Docker.
 corepack enable && pnpm install
 pnpm --filter @shift/api exec playwright install --only-shell chromium
 cp .env.example .env
+echo "JWT_SECRET=$(openssl rand -hex 32)" >> .env
 pnpm infra:up && pnpm db:migrate
 pnpm dev
 ```
@@ -91,7 +94,7 @@ Pages, routes et sources de collecte : [référence](docs/reference.md).
 
 ## Déployer
 
-Après une CI réussie sur `main`, [`deploy.yml`](.github/workflows/deploy.yml) publie trois images sur GHCR : `shift-api`, `shift-worker` et `shift-web`. Il ne met aucun serveur à jour. Sur un serveur, avec `docker-compose.yml` et un `.env` dont `POSTGRES_PASSWORD` est changé (lettres et chiffres seulement) :
+Après une CI réussie sur `main`, [`deploy.yml`](.github/workflows/deploy.yml) publie trois images sur GHCR : `shift-api`, `shift-worker` et `shift-web`. Il ne met aucun serveur à jour. Sur un serveur, avec `docker-compose.yml` et un `.env` qui contient un `POSTGRES_PASSWORD` changé (lettres et chiffres seulement), un `JWT_SECRET` propre au serveur et l'adresse publique dans `WEB_ORIGIN` :
 
 ```bash
 docker login ghcr.io   # inutile si les paquets sont publics
@@ -99,12 +102,13 @@ docker compose --profile app pull
 docker compose --profile app up --no-build --wait
 ```
 
-- **Ne pas exposer Shift sur Internet en l'état.** Il n'y a pas d'authentification : connaître une adresse e-mail suffit à ouvrir le profil. Le port web n'écoute donc que sur `127.0.0.1` ; y accéder par un tunnel SSH, un VPN ou un proxy qui authentifie.
+- **Placer un proxy HTTPS devant le web**, qui transmet `X-Forwarded-For`. Le port web n'écoute que sur `127.0.0.1` : sans HTTPS, mots de passe et sessions circuleraient en clair.
+- **Les comptes créés avant l'authentification n'ont pas de mot de passe** et restent fermés. En donner un, ou remplacer un mot de passe oublié : `docker compose --profile app exec api node dist/set-password.js adresse@exemple.fr`, ou en développement `pnpm --filter @shift/api set-password adresse@exemple.fr`.
 - **L'API et le worker partagent un volume** pour les PDF. Railway et Fly.io ne partagent pas un volume entre services : un VPS convient aujourd'hui, ces plateformes demanderont un stockage objet.
 
 ## Feuille de route V2
 
-1. Authentification, puis limite de débit par utilisateur.
+1. Vérification de l'adresse e-mail et mot de passe oublié en libre-service.
 2. PDF dans un stockage objet, pour déployer l'API et le worker séparément.
 3. Modification manuelle d'une phrase, avec les mêmes contrôles affichés en avertissements.
 4. Mesure du taux de détection du garde-fou sur un jeu d'exemples piégés.

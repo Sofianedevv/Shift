@@ -58,5 +58,5 @@ COPY --from=web-build /repo/apps/web/.next/static apps/web/.next/static
 USER node
 EXPOSE 3100
 HEALTHCHECK --interval=10s --timeout=5s --start-period=10s \
-  CMD node -e "fetch('http://127.0.0.1:' + process.env.PORT + '/profile').then((r) => process.exit(r.ok ? 0 : 1))"
+  CMD node -e "fetch('http://127.0.0.1:' + process.env.PORT + '/login').then((r) => process.exit(r.ok ? 0 : 1))"
 CMD ["node", "apps/web/server.js"]

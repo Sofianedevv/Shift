@@ -8,7 +8,11 @@ import { ArbeitnowAdapter } from './sources/arbeitnow.adapter.js';
 import { IngestionError } from './sources/ingestion-error.js';
 import { PublicAtsAdapter } from './sources/public-ats.adapter.js';
 
-const env = parseEnv({ DATABASE_URL: 'postgresql://h/b', REDIS_URL: 'redis://h' });
+const env = parseEnv({
+  DATABASE_URL: 'postgresql://h/b',
+  REDIS_URL: 'redis://h',
+  JWT_SECRET: 'x'.repeat(32),
+});
 
 function setup({ claimed = 1, attempts = 1, url = 'http://127.0.0.1/' } = {}) {
   const updateMany = vi.fn().mockResolvedValue({ count: claimed });

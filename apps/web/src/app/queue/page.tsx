@@ -6,13 +6,11 @@ import { SentButton } from '../../components/sent-button';
 import { TopBar } from '../../components/top-bar';
 import { Notice } from '../../components/ui/notice';
 import { api } from '../../lib/api';
-import { requireUserId } from '../../lib/session';
 
 export const metadata: Metadata = { title: 'File d’envoi' };
 
 export default async function QueuePage() {
-  const userId = await requireUserId();
-  const queue = await api(`/applications?userId=${userId}`, applicationQueueSchema);
+  const queue = await api('/applications', applicationQueueSchema);
   const ready = queue.filter(({ status }) => status === 'READY_TO_SEND');
   const sent = queue.filter(({ status }) => status === 'SENT');
   return (

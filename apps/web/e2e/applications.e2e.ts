@@ -10,6 +10,7 @@ import { type APIRequestContext, expect, type Page, test } from '@playwright/tes
 import {
   API,
   BEST,
+  capture,
   detail,
   importOffers,
   offers,
@@ -111,9 +112,9 @@ test('prépare un dossier, refuse une invention, le valide, puis note son envoi'
 });
 
 /** Conserve un CV sur le profil. L'API refuse un PDF presque sans texte : elle y voit un scan. */
-async function importResume(page: Page, request: APIRequestContext, userId: string) {
+async function importResume(page: Page, request: APIRequestContext) {
   await page.setContent(`<h1>Camille Martin</h1><p>${`${HONEST} `.repeat(10)}</p>`);
-  const kept = await request.put(`${API}/profiles/${userId}/resume?fileName=Camille-Martin.pdf`, {
+  const kept = await request.put(`${API}/profile/resume?fileName=Camille-Martin.pdf`, {
     data: await page.pdf(),
     headers: { 'content-type': 'application/pdf' },
   });
@@ -124,9 +125,9 @@ test('propose les trois CV sur l’offre et utilise le CV importé tel quel', as
   page,
   request,
 }) => {
-  const userId = await signIn(page, request);
-  await importResume(page, request, userId);
-  await importOffers(request, userId, offers);
+  await signIn(page, request);
+  await importResume(page, request);
+  await importOffers(request, offers);
   await page.goto('/jobs');
   const panel = detail(page);
   await expect(panel.getByRole('button', { name: 'Optimiser mon CV' })).toBeVisible();
@@ -264,7 +265,7 @@ const gallery = [
 /** Prépare un dossier par l'API et le valide une fois son PDF prêt. */
 async function readyApplication(
   request: APIRequestContext,
-  data: { userId: string; jobOfferId: string | undefined; resume: 'TAILORED' | 'IMPORTED' },
+  data: { jobOfferId: string | undefined; resume: 'TAILORED' | 'IMPORTED' },
 ): Promise<void> {
   const created = await request.post(`${API}/applications`, { data });
   await expect(created).toBeOK();
@@ -286,11 +287,11 @@ test('affiche chaque page sans débordement ni erreur, en grand et en petit', as
   request,
 }) => {
   test.slow();
-  const userId = await signIn(page, request, candidate);
-  await importResume(page, request, userId);
-  const [withLetter, imported, ...others] = await importOffers(request, userId, gallery);
+  await signIn(page, request, candidate);
+  await importResume(page, request);
+  const [withLetter, imported, ...others] = await importOffers(request, gallery);
   for (const id of others.slice(-2)) {
-    const data = { userId, decision: 'APPLIED' };
+    const data = { decision: 'APPLIED' };
     await expect(await request.put(`${API}/jobs/${id}/triage`, { data })).toBeOK();
   }
   const letter: CoverLetter = [
@@ -303,8 +304,8 @@ test('affiche chaque page sans débordement ni erreur, en grand et en petit', as
   ];
   const model = await fakeModel([reply(HONEST, letter)]);
   try {
-    await readyApplication(request, { userId, jobOfferId: withLetter, resume: 'TAILORED' });
-    await readyApplication(request, { userId, jobOfferId: imported, resume: 'IMPORTED' });
+    await readyApplication(request, { jobOfferId: withLetter, resume: 'TAILORED' });
+    await readyApplication(request, { jobOfferId: imported, resume: 'IMPORTED' });
   } finally {
     model.close();
   }
@@ -323,17 +324,6 @@ test('affiche chaque page sans débordement ni erreur, en grand et en petit', as
   page.on('console', (message) => {
     if (message.type() === 'error') errors.push(message.text());
   });
-  const capture = async (name: string) => {
-    await page.screenshot({
-      path: `${import.meta.dirname}/../../../artifacts/ui-check/${name}.png`,
-      animations: 'disabled',
-    });
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    );
-    expect.soft(overflow, `débordement horizontal de ${name}`).toBe(0);
-  };
-
   for (const [size, viewport] of [
     ['desktop', { width: 1440, height: 900 }],
     // La liste et le détail se côtoient dès 1024 px : la largeur où ils ont le moins de place.
@@ -343,15 +333,15 @@ test('affiche chaque page sans débordement ni erreur, en grand et en petit', as
     await page.setViewportSize(viewport);
     for (const name of ['accueil', 'jobs', 'queue', 'profile']) {
       await page.goto(name === 'accueil' ? '/' : `/${name}`, { waitUntil: 'networkidle' });
-      await capture(`${name}-${size}`);
+      await capture(page, `${name}-${size}`);
       await page.emulateMedia({ colorScheme: 'dark' });
-      await capture(`${name}-${size}-dark`);
+      await capture(page, `${name}-${size}-dark`);
       await page.emulateMedia({ colorScheme: 'light' });
     }
   }
   await page.goto('/jobs');
   await row(page, 'Lead développeur backend').click();
   await expect(page.getByRole('dialog').getByText('Votre profil')).toBeVisible();
-  await capture('jobs-detail-mobile');
+  await capture(page, 'jobs-detail-mobile');
   expect(errors).toEqual([]);
 });

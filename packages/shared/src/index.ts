@@ -6,7 +6,6 @@ export {
   contentIssuesSchema,
   coverLetterSchema,
   createApplicationSchema,
-  listApplicationsSchema,
   sentApplicationsSchema,
   tailoredResumeSchema,
   updateApplicationSchema,
@@ -16,26 +15,33 @@ export {
   type ContentIssue,
   type CoverLetter,
   type CreateApplication,
-  type ListApplications,
   type QueuedApplication,
   type ResumeMode,
   type SentApplication,
   type TailoredResume,
   type UpdateApplication,
 } from './application.js';
+export {
+  ACCESS_COOKIE,
+  loginSchema,
+  REFRESH_COOKIE,
+  registerSchema,
+  userSchema,
+  type Login,
+  type Register,
+  type User,
+} from './auth.js';
 export { healthResponseSchema, type HealthResponse } from './health.js';
 export {
   jobDetailSchema,
   jobFeedSchema,
   jobFilterSchema,
   jobOverviewSchema,
-  listJobsSchema,
   type FeedStatus,
   type JobDetail,
   type JobFeed,
   type JobFilter,
   type JobOverview,
-  type ListJobs,
   type Place,
   type TextSegment,
 } from './job-feed.js';
@@ -69,12 +75,8 @@ export {
   type TriageOffer,
 } from './match.js';
 export {
-  createProfileSchema,
-  findProfileSchema,
   masterProfileSchema,
   masterProfileViewSchema,
-  type CreateProfile,
-  type FindProfile,
   type MasterProfile,
   type MasterProfileView,
 } from './master-profile.js';

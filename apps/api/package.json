@@ -13,6 +13,7 @@
     "dev:worker": "nest start --watch --path tsconfig.worker.json --entryFile worker --env-file ../../.env",
     "start:worker": "node dist/worker.js",
     "seed": "tsc -p tsconfig.worker.json && node --env-file=../../.env dist-worker/seed.js",
+    "set-password": "tsc -p tsconfig.worker.json && node --env-file=../../.env dist-worker/set-password.js",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate deploy"
   },
@@ -21,8 +22,10 @@
     "@nestjs/bullmq": "^12.1.0",
     "@nestjs/common": "^12.7.6",
     "@nestjs/core": "^12.7.6",
+    "@nestjs/jwt": "^12.0.6",
     "@nestjs/platform-express": "^12.7.6",
     "@nestjs/throttler": "^6.8.0",
+    "@node-rs/argon2": "^2.2.2",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "@shift/shared": "workspace:*",

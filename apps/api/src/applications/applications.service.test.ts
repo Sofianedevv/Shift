@@ -49,18 +49,18 @@ function serviceWith(status: string, latest: object) {
 
 it('valide, envoie, puis annule l’envoi de la dernière révision vérifiée', async () => {
   const { service, draft } = serviceWith('PREPARING', accepted);
-  await service.update('id', { status: 'READY_TO_SEND', revisionId: 'rev-2' });
+  await service.update('moi', 'id', { status: 'READY_TO_SEND', revisionId: 'rev-2' });
   expect(draft.status).toBe('READY_TO_SEND');
-  await service.update('id', { status: 'SENT', revisionId: 'rev-2' });
+  await service.update('moi', 'id', { status: 'SENT', revisionId: 'rev-2' });
   expect(draft.status).toBe('SENT');
-  await service.update('id', { status: 'READY_TO_SEND', revisionId: 'rev-2' });
+  await service.update('moi', 'id', { status: 'READY_TO_SEND', revisionId: 'rev-2' });
   expect(draft.status).toBe('READY_TO_SEND');
 });
 
 it('envoie le CV importé, sans verdict ni PDF produit', async () => {
   const imported = { id: 'rev-2', verdict: null, pdf: null, resumeMode: 'IMPORTED' };
   const { service, draft } = serviceWith('READY_TO_SEND', imported);
-  await service.update('id', { status: 'SENT', revisionId: 'rev-2' });
+  await service.update('moi', 'id', { status: 'SENT', revisionId: 'rev-2' });
   expect(draft.status).toBe('SENT');
 });
 
@@ -71,16 +71,16 @@ it.each([
 ])('refuse de valider : %s', async (_, latest) => {
   const { service, draft } = serviceWith('PREPARING', latest);
   await expect(
-    service.update('id', { status: 'READY_TO_SEND', revisionId: 'rev-2' }),
+    service.update('moi', 'id', { status: 'READY_TO_SEND', revisionId: 'rev-2' }),
   ).rejects.toThrow(ConflictException);
   expect(draft.status).toBe('PREPARING');
 });
 
 it('refuse d’envoyer un dossier non validé', async () => {
   const { service } = serviceWith('PREPARING', accepted);
-  await expect(service.update('id', { status: 'SENT', revisionId: 'rev-2' })).rejects.toThrow(
-    ConflictException,
-  );
+  await expect(
+    service.update('moi', 'id', { status: 'SENT', revisionId: 'rev-2' }),
+  ).rejects.toThrow(ConflictException);
 });
 
 it('réunit dossiers envoyés et candidatures déclarées, les plus récentes d’abord', async () => {

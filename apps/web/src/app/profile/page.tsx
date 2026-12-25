@@ -1,25 +1,25 @@
 import { jobFeedSchema, masterProfileViewSchema } from '@shift/shared';
 import type { Metadata } from 'next';
-import { ProfileGate } from '../../components/profile-gate';
+import { redirect } from 'next/navigation';
+import { ProfileEditor } from '../../components/profile-editor';
 import { TopBar } from '../../components/top-bar';
-import { apiOrNull } from '../../lib/api';
-import { readUserId } from '../../lib/session';
+import { api, apiOrNull } from '../../lib/api';
+import { loginHref } from '../../lib/auth-redirect';
+import { emptyProfile } from '../../lib/profile-draft';
+import { readUser } from '../../lib/session';
 
 export const metadata: Metadata = { title: 'Mon profil CV' };
 
 export default async function ProfilePage() {
-  const userId = await readUserId();
-  const [view, kept, discarded] =
-    userId === null
-      ? [null, null, null]
-      : await Promise.all([
-          apiOrNull(`/profiles/${userId}`, masterProfileViewSchema),
-          apiOrNull(`/jobs?userId=${userId}`, jobFeedSchema),
-          // Les villes à ajouter sont surtout celles des offres que vos critères écartent.
-          apiOrNull(`/jobs?status=DISCARDED&userId=${userId}`, jobFeedSchema),
-        ]);
+  const user = (await readUser()) ?? redirect(loginHref('/profile'));
+  const [view, kept, discarded] = await Promise.all([
+    apiOrNull('/profile', masterProfileViewSchema),
+    api('/jobs', jobFeedSchema),
+    // Les villes à ajouter sont surtout celles des offres que vos critères écartent.
+    api('/jobs?status=DISCARDED', jobFeedSchema),
+  ]);
   // Un identifiant de ville suit celui de sa région : `FR.11.Paris`.
-  const cities = [...(kept?.places ?? []), ...(discarded?.places ?? [])]
+  const cities = [...kept.places, ...discarded.places]
     .filter(({ id }) => id.split('.').length > 2)
     .map(({ name }) => name);
   return (
@@ -34,7 +34,11 @@ export default async function ProfilePage() {
           )
         }
       />
-      <ProfileGate view={view} cities={[...new Set(cities)].sort((a, b) => a.localeCompare(b))} />
+      <ProfileEditor
+        initial={view?.profile ?? emptyProfile(user.email, user.fullName)}
+        resume={view?.resume ?? null}
+        cities={[...new Set(cities)].sort((a, b) => a.localeCompare(b))}
+      />
     </>
   );
 }

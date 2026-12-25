@@ -12,9 +12,9 @@ export type Experience = MasterProfile['experiences'][number];
 export type Project = MasterProfile['projects'][number];
 export type Achievement = Experience['achievements'][number];
 
-export function emptyProfile(email: string): MasterProfile {
+export function emptyProfile(email: string, fullName = ''): MasterProfile {
   return {
-    contact: { fullName: '', email, phone: null, location: null, links: [] },
+    contact: { fullName, email, phone: null, location: null, links: [] },
     experiences: [],
     projects: [],
     skills: [],

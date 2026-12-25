@@ -3,7 +3,6 @@
 import {
   applicationViewSchema,
   type CreateApplication,
-  type CreateProfile,
   importedOfferSchema,
   ingestionRunViewSchema,
   type MasterProfile,
@@ -20,21 +19,11 @@ import { refresh } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { api, ApiError, apiFetch } from './api';
-import { requireUserId, storeTheme, storeUserId } from './session';
+import { type ActionState, attempt } from './attempt';
+import { storeTheme } from './session';
 import { type Theme, themeSchema } from './theme';
 
-export type ActionState = { error: string } | null;
-
-/** Une erreur de l'API s'affiche près du bouton ; toute autre remonte à la page d'erreur. */
-async function attempt(work: () => Promise<void>): Promise<ActionState> {
-  try {
-    await work();
-    return null;
-  } catch (error) {
-    if (error instanceof ApiError) return { error: error.message };
-    throw error;
-  }
-}
+export type { ActionState };
 
 async function resumeImport(
   ...request: Parameters<typeof apiFetch>
@@ -48,42 +37,14 @@ async function resumeImport(
   }
 }
 
-/** Retrouve le profil de cette adresse ; `missing` invite à le créer. */
-export async function openProfile(email: string): Promise<ActionState | 'missing'> {
-  try {
-    const { userId } = await api('/profiles/lookup', masterProfileViewSchema, {
-      method: 'POST',
-      body: { email },
-    });
-    await storeUserId(userId);
-  } catch (error) {
-    if (!(error instanceof ApiError)) throw error;
-    return error.status === 404 ? 'missing' : { error: error.message };
-  }
-  refresh();
-  return null;
-}
-
 export async function saveTheme(theme: Theme): Promise<void> {
   await storeTheme(themeSchema.parse(theme));
   refresh();
 }
 
-export async function createProfile(input: CreateProfile): Promise<ActionState> {
-  return attempt(async () => {
-    const { userId } = await api('/profiles', masterProfileViewSchema, {
-      method: 'POST',
-      body: input,
-    });
-    await storeUserId(userId);
-    refresh();
-  });
-}
-
 export async function saveProfile(profile: MasterProfile): Promise<ActionState> {
-  const userId = await requireUserId();
   return attempt(async () => {
-    await api(`/profiles/${userId}`, masterProfileViewSchema, { method: 'PUT', body: profile });
+    await api('/profile', masterProfileViewSchema, { method: 'PUT', body: profile });
     refresh();
   });
 }
@@ -109,10 +70,9 @@ export async function triageOffer(
   jobOfferId: string,
   decision: TriageDecision | null,
 ): Promise<ActionState> {
-  const userId = await requireUserId();
   const id = z.uuid().parse(jobOfferId);
   return attempt(async () => {
-    await apiFetch(`/jobs/${id}/triage`, { method: 'PUT', body: { userId, decision } });
+    await apiFetch(`/jobs/${id}/triage`, { method: 'PUT', body: { decision } });
     refresh();
   });
 }
@@ -128,12 +88,11 @@ function resumeFile(form: FormData): File | string {
 
 /** Conserve le CV sur le profil, à la place du précédent. */
 export async function keepResume(form: FormData): Promise<ActionState> {
-  const userId = await requireUserId();
   const file = resumeFile(form);
   if (typeof file === 'string') return { error: file };
   return attempt(async () => {
     const query = new URLSearchParams({ fileName: file.name });
-    await apiFetch(`/profiles/${userId}/resume?${query.toString()}`, { method: 'PUT', body: file });
+    await apiFetch(`/profile/resume?${query.toString()}`, { method: 'PUT', body: file });
     refresh();
   });
 }
@@ -143,13 +102,13 @@ export async function startResumeImport(
 ): Promise<NonNullable<ActionState> | ResumeImportView> {
   const file = resumeFile(form);
   if (typeof file === 'string') return { error: file };
-  return resumeImport('/profiles/resume-imports', { method: 'POST', body: file });
+  return resumeImport('/profile/resume-imports', { method: 'POST', body: file });
 }
 
 export async function readResumeImport(
   importId: string,
 ): Promise<NonNullable<ActionState> | ResumeImportView> {
-  return resumeImport(`/profiles/resume-imports/${z.uuid().parse(importId)}`);
+  return resumeImport(`/profile/resume-imports/${z.uuid().parse(importId)}`);
 }
 
 export async function importFromUrl(_: ActionState, form: FormData): Promise<ActionState> {
@@ -179,12 +138,10 @@ export async function prepareApplication(
   _: ActionState,
   form: FormData,
 ): Promise<ActionState> {
-  const userId = await requireUserId();
   return attempt(async () => {
     await api('/applications', applicationViewSchema, {
       method: 'POST',
       body: {
-        userId,
         jobOfferId,
         resume,
         forceCoverLetter: form.get('coverLetter') === 'on',
@@ -199,12 +156,11 @@ export async function prepareOffer(
   jobOfferId: string,
   resume: CreateApplication['resume'],
 ): Promise<ActionState> {
-  const userId = await requireUserId();
   const id = z.uuid().parse(jobOfferId);
   return attempt(async () => {
     await api('/applications', applicationViewSchema, {
       method: 'POST',
-      body: { userId, jobOfferId: id, resume },
+      body: { jobOfferId: id, resume },
     });
     refresh();
   });
