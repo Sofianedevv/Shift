@@ -97,7 +97,10 @@ test('garde, passe et annule sans quitter la liste', async ({ page, request }) =
 });
 
 test('parcourt la liste au clavier, lettres comprises ou non', async ({ page, request }) => {
+  // Le texte de l'offre se charge côté client : une fois lu, la page écoute le clavier.
+  const textLoaded = page.waitForResponse(/\/paragraphs$/);
   await openFeed(page, request);
+  await textLoaded;
   const title = detail(page).getByRole('heading', { level: 2 });
   await page.keyboard.press('ArrowDown');
   await expect(title).toHaveText(MIDDLE);
