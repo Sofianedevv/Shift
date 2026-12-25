@@ -105,7 +105,7 @@ export const applicationStatusSchema = z.enum([
 
 export type ApplicationStatus = z.infer<typeof applicationStatusSchema>;
 
-/** L'utilisateur valide, puis envoie, une révision précise (ADR-003). */
+/** L'utilisateur valide une révision précise, la marque envoyée, ou revient sur cet envoi (ADR-003). */
 export const updateApplicationSchema = z.strictObject({
   status: applicationStatusSchema.extract(['READY_TO_SEND', 'SENT']),
   revisionId: z.uuid(),
@@ -154,6 +154,7 @@ export const applicationQueueSchema = z.array(
     id: z.uuid(),
     status: applicationStatusSchema.extract(['READY_TO_SEND', 'SENT']),
     revisionId: z.uuid(),
+    resumeMode: resumeModeSchema,
     offer: z.strictObject({
       id: z.uuid(),
       title: z.string(),
@@ -164,6 +165,8 @@ export const applicationQueueSchema = z.array(
     pdf: z.strictObject({ fileName: z.string(), pageCount: z.number().nullable() }).nullable(),
     email: z.strictObject({ subject: z.string(), body: z.string() }),
     answers: z.array(z.strictObject({ label: z.string(), value: z.string() })),
+    /** L'offre réclame une lettre : le dossier peut en manquer, avec un CV envoyé tel quel. */
+    asksForCoverLetter: z.boolean(),
     coverLetter: coverLetterSchema.nullable(),
   }),
 );

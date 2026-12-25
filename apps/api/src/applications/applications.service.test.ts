@@ -17,8 +17,14 @@ function serviceWith(status: string, latest: object) {
   const draft = { status };
   const tx = {
     applicationDraft: {
-      updateMany: ({ where, data }: { where: { status: string }; data: { status: string } }) => {
-        if (draft.status !== where.status) return Promise.resolve({ count: 0 });
+      updateMany: ({
+        where,
+        data,
+      }: {
+        where: { status: { in: string[] } };
+        data: { status: string };
+      }) => {
+        if (!where.status.in.includes(draft.status)) return Promise.resolve({ count: 0 });
         draft.status = data.status;
         return Promise.resolve({ count: 1 });
       },
@@ -41,12 +47,14 @@ function serviceWith(status: string, latest: object) {
   return { service, draft };
 }
 
-it('valide puis envoie la dernière révision vérifiée', async () => {
+it('valide, envoie, puis annule l’envoi de la dernière révision vérifiée', async () => {
   const { service, draft } = serviceWith('PREPARING', accepted);
   await service.update('id', { status: 'READY_TO_SEND', revisionId: 'rev-2' });
   expect(draft.status).toBe('READY_TO_SEND');
   await service.update('id', { status: 'SENT', revisionId: 'rev-2' });
   expect(draft.status).toBe('SENT');
+  await service.update('id', { status: 'READY_TO_SEND', revisionId: 'rev-2' });
+  expect(draft.status).toBe('READY_TO_SEND');
 });
 
 it('envoie le CV importé, sans verdict ni PDF produit', async () => {
