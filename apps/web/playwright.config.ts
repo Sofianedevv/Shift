@@ -18,8 +18,10 @@ const env = {
   API_PORT,
   DATABASE_URL: isolated('DATABASE_URL', '/shift_e2e'),
   REDIS_URL: isolated('REDIS_URL', '/15'),
-  // Aucun appel payant ni collecte : le score doit fonctionner sans eux.
-  OPENAI_API_KEY: '',
+  // Ni appel payant ni collecte. Seul le test de préparation ouvre un faux modèle à cette adresse ;
+  // le reste du temps elle refuse la connexion, et le score doit fonctionner sans embeddings.
+  OPENAI_API_KEY: 'e2e',
+  OPENAI_BASE_URL: 'http://127.0.0.1:3202/v1',
   JOB_SYNC_INTERVAL_HOURS: '0',
 };
 
@@ -28,7 +30,16 @@ export default defineConfig({
   testMatch: '*.e2e.ts',
   outputDir: '.playwright',
   forbidOnly: true,
-  use: { ...devices['Desktop Chrome'], baseURL: WEB_URL, trace: 'retain-on-failure' },
+  // Chaque test a son propre profil ; seules les offres, dédoublonnées, sont communes.
+  fullyParallel: true,
+  workers: 4,
+  reporter: process.env.CI ? [['github'], ['list']] : 'list',
+  use: {
+    ...devices['Desktop Chrome'],
+    baseURL: WEB_URL,
+    screenshot: 'only-on-failure',
+    trace: 'retain-on-failure',
+  },
   webServer: [
     {
       name: 'api',
