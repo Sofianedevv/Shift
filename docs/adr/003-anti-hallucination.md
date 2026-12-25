@@ -86,6 +86,8 @@ Le score ne vient pas d'un LLM : du code le calcule pour toutes les offres, et c
 | Expérience  | 15     | Années demandées par le texte, ou niveau de l'intitulé, face aux années du CV               |
 | Contrat     | 10     | Contrat recherché ; 0 si la langue ou un mot exclu de l'intitulé élimine l'offre            |
 
+Une offre qui ne précise pas son contrat n'est pas notée sur ce critère : le total se rapporte aux 90 autres points, et l'interface signale le contrat à vérifier. Le lieu et le mode de travail filtrent les offres sans les noter.
+
 Sans embedding, la part des technologies compte seule. Une offre qui ne cite aucune technologie n'obtient qu'environ un cinquième de cette part : la similarité seule rapprocherait un CV de toute offre écrite dans la même langue.
 
 ## Fournisseur

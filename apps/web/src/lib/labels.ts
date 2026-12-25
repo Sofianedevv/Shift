@@ -82,7 +82,7 @@ export function offerFacts({
 }: Pick<JobDetail, 'location' | 'contractType' | 'remoteMode'>): string {
   return [
     location,
-    contractType === 'UNKNOWN' ? null : CONTRACT_LABELS[contractType],
+    contractType === 'UNKNOWN' ? 'Contrat non précisé' : CONTRACT_LABELS[contractType],
     remoteMode === 'UNKNOWN' ? null : REMOTE_LABELS[remoteMode],
   ]
     .filter((part) => part !== null)

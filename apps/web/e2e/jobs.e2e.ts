@@ -107,6 +107,11 @@ test('classe par score, filtre et ouvre le détail des critères', async ({ page
   await expect(best.getByText('3 ans attendus, 5 ans dans le profil')).toBeVisible();
   await expect(best.getByText('Contrat recherché')).toBeVisible();
 
+  const vague = row(page, LOWEST);
+  await vague.getByText('Détail du score').click();
+  await expect(vague.getByText('Non noté')).toBeVisible();
+  await expect(vague.getByText('Contrat non précisé, à vérifier')).toBeVisible();
+
   await page.getByLabel('Score minimum').fill('80');
   await page.getByRole('button', { name: 'Filtrer' }).click();
   await expect(page).toHaveURL(/minScore=80/);
