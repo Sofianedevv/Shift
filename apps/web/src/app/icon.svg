@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <title>Shift</title>
+  <rect width="24" height="24" rx="6" fill="#1f57c3" />
+  <path d="M12 5 5.5 12H9v6.5h6V12h3.5Z" fill="#fff" stroke="#fff" stroke-width="1.5" stroke-linejoin="round" />
+</svg>

@@ -6,6 +6,7 @@ import { readTheme, readUserId } from '../lib/session';
 import { NavLink } from './nav-link';
 import { SyncStatus } from './sync-status';
 import { ThemeSelect } from './theme-select';
+import { Logo } from './ui/logo';
 
 /** Lu une fois par rendu : la navigation existe en version large et en version mobile. */
 const readOverview = cache(async (): Promise<JobOverview | { error: string } | null> => {
@@ -23,11 +24,8 @@ const readOverview = cache(async (): Promise<JobOverview | { error: string } | n
 export async function AppNav() {
   return (
     <div className="flex h-full flex-col p-3">
-      <Link
-        href="/jobs"
-        className="text-accent hidden h-8 items-center self-start rounded-lg px-2 text-base font-semibold lg:flex"
-      >
-        Shift
+      <Link href="/jobs" className="hidden h-8 items-center self-start rounded-lg px-1.5 lg:flex">
+        <Logo />
       </Link>
       <nav aria-label="Principale" className="grid gap-0.5 lg:mt-4">
         <NavLink href="/jobs" icon="briefcase" label="Offres">
