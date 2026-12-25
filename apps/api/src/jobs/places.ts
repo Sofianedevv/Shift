@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import type { Place } from '@shift/shared';
+import { mentions } from '../facts/terms.js';
 
 type City = { region: string; name: string };
 type Gazetteer = {
@@ -37,7 +38,7 @@ function addTo<T>(index: Map<string, T[]>, names: string[], value: T): void {
 
 let loaded: Gazetteer | undefined;
 
-/** Lu à la première recherche : le worker, qui n'en a pas besoin, ne le garde pas en mémoire. */
+/** Lu à la première recherche. */
 function gazetteer(): Gazetteer {
   if (loaded) return loaded;
   const file = readFileSync(new URL('../../assets/places.tsv', import.meta.url), 'utf8');
@@ -126,6 +127,19 @@ function placesInGroup(group: string): string[] {
   });
   ids.push(...areas);
   return ids.filter((id) => !ids.some((other) => other !== id && isIn(other, id)));
+}
+
+/**
+ * Situe le lieu d'une offre par rapport à un lieu voulu. `null` : l'offre ne nomme aucun lieu connu,
+ * ou seulement une zone qui le contient (« France » pour Lyon).
+ */
+export function isLocatedIn(location: string, wanted: string): boolean | null {
+  if (mentions(location, wanted)) return true;
+  const offered = placesIn(location);
+  const targets = placesIn(wanted);
+  if (offered.some((id) => targets.some((target) => isIn(id, target)))) return true;
+  const vague = offered.some((id) => targets.some((target) => isIn(target, id)));
+  return offered.length === 0 || vague ? null : false;
 }
 
 /** `FR.11.Paris` → `FR`, `FR.11`, `FR.11.Paris`. */

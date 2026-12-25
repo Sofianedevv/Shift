@@ -1,6 +1,5 @@
 import type { MasterProfile, MatchBreakdown, MatchLabel, OfferContent } from '@shift/shared';
 import { snapshotOffer } from '../applications/offer-snapshot.js';
-import { mentions } from '../facts/terms.js';
 import { scoreExperience } from './experience.js';
 import { constraintRefusals } from './prefilter.js';
 import { scoreRole } from './role.js';
@@ -13,7 +12,8 @@ export type ScorableOffer = Pick<
 
 /**
  * Score sur 100, sans appel externe : les mêmes entrées donnent toujours le même résultat.
- * Un niveau, un lieu ou un contrat absent de l'offre vaut environ la moitié des points.
+ * Un niveau ou un contrat absent de l'offre vaut environ la moitié des points. Le lieu et le mode de
+ * travail ne comptent pas : ils servent seulement à filtrer (`prefilter`).
  */
 export function scoreMatch(
   profile: MasterProfile,
@@ -28,14 +28,13 @@ export function scoreMatch(
   const { matched, missing } = compareSkills(profile, text);
   const breakdown = {
     skills: {
-      score: Math.round(45 * skillsRatio(matched.length, missing.length, similarity)),
-      max: 45,
+      score: Math.round(55 * skillsRatio(matched.length, missing.length, similarity)),
+      max: 55,
       matched,
       missing,
     },
     role: scoreRole(profile, offer.title),
     experience: scoreExperience(profile, offer, text, today),
-    location: scoreLocation(profile, offer),
     contract: scoreContract(profile, offer),
   } as const;
   const totalScore = Object.values(breakdown).reduce((sum, { score }) => sum + score, 0);
@@ -46,34 +45,6 @@ export function matchLabel(score: number): MatchLabel {
   if (score >= 80) return 'EXCELLENT';
   if (score >= 60) return 'GOOD';
   return score >= 40 ? 'PARTIAL' : 'LOW';
-}
-
-/** Cinq points pour le mode de travail, cinq pour le lieu. */
-export function scoreLocation(profile: MasterProfile, offer: ScorableOffer) {
-  const { remoteModes, locations } = profile.searchCriteria;
-  const { remoteMode, location } = offer;
-
-  let mode: [number, string];
-  if (remoteModes.length === 0) mode = [5, 'aucun mode de travail imposé'];
-  else if (remoteMode === 'UNKNOWN') mode = [2, 'mode de travail non précisé'];
-  else if (remoteModes.includes(remoteMode)) mode = [5, 'mode de travail recherché'];
-  else mode = [0, 'mode de travail non recherché'];
-
-  let place: [number, string];
-  if (remoteMode === 'REMOTE') place = [5, 'à distance'];
-  else if (locations.length === 0) place = [5, 'aucun lieu imposé'];
-  else if (location === null) place = [3, 'lieu non précisé'];
-  else {
-    const wanted = locations.find((name) => mentions(location, name));
-    place = wanted === undefined ? [0, 'lieu non recherché'] : [5, `lieu recherché (${wanted})`];
-  }
-
-  const reason = `${place[1]}, ${mode[1]}`;
-  return {
-    score: mode[0] + place[0],
-    max: 10,
-    reason: reason.charAt(0).toUpperCase() + reason.slice(1),
-  } as const;
 }
 
 /** Une contrainte éliminatoire (langue, intitulé exclu) annule le critère. */

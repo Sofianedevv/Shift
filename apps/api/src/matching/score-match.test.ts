@@ -2,13 +2,7 @@ import { type MasterProfile, masterProfileSchema, matchBreakdownSchema } from '@
 import { describe, expect, it } from 'vitest';
 import { requiredYears, scoreExperience, yearsOfExperience } from './experience.js';
 import { scoreRole } from './role.js';
-import {
-  matchLabel,
-  type ScorableOffer,
-  scoreContract,
-  scoreLocation,
-  scoreMatch,
-} from './score-match.js';
+import { matchLabel, type ScorableOffer, scoreContract, scoreMatch } from './score-match.js';
 import { compareSkills, skillsRatio } from './skills.js';
 
 const TODAY = new Date('2026-12-25');
@@ -73,6 +67,11 @@ describe('scoreMatch', () => {
     // « Oracle » est ici l'employeur, pas une technologie demandée.
     expect(match.breakdown.skills.missing).toEqual([]);
     expect(matchBreakdownSchema.parse(match)).toEqual(match);
+  });
+
+  it('ne tient compte ni du lieu ni du mode de travail', () => {
+    const elsewhere = { ...offer, location: 'Berlin', remoteMode: 'ONSITE' } as const;
+    expect(scoreMatch(ideal, elsewhere, 0.6, TODAY)).toEqual(scoreMatch(ideal, offer, 0.6, TODAY));
   });
 
   it('additionne les critères et reste dans les bornes sur une offre vide', () => {
@@ -197,24 +196,7 @@ describe('expérience', () => {
   });
 });
 
-describe('lieu et contrat', () => {
-  it.each([
-    [{ locations: ['Paris'], remoteModes: ['HYBRID'] }, {}, 10],
-    [{ locations: ['Lyon'], remoteModes: ['HYBRID'] }, {}, 5],
-    [{ locations: ['Lyon'], remoteModes: ['ONSITE'] }, {}, 0],
-    [{ locations: ['Lyon'] }, { remoteMode: 'REMOTE' }, 10],
-    [
-      { locations: ['Lyon'], remoteModes: ['REMOTE'] },
-      { remoteMode: 'UNKNOWN', location: null },
-      5,
-    ],
-  ] as [Partial<MasterProfile['searchCriteria']>, Partial<ScorableOffer>, number][])(
-    'lieu : %o face à %o → %i',
-    (criteria, change, score) => {
-      expect(scoreLocation(profile({ criteria }), { ...offer, ...change }).score).toBe(score);
-    },
-  );
-
+describe('contrat', () => {
   it.each([
     [{}, 10],
     [{ contractTypes: ['CDI'] }, 10],

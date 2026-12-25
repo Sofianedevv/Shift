@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { filterByPlace, placesIn } from './places.js';
+import { filterByPlace, isLocatedIn, placesIn } from './places.js';
 
 describe('placesIn', () => {
   it.each([
@@ -60,4 +60,17 @@ describe('filterByPlace', () => {
     expect(places.map(({ name }) => name)).toEqual(['Auvergne-Rhône-Alpes', 'France', 'Lyon']);
     expect(matching).toEqual([]);
   });
+});
+
+it.each([
+  ['London', 'Londres', true],
+  ['69 - LYON 03', 'Lyon', true],
+  ['Paris', 'France', true],
+  ['Paris, France; Lyon, France', 'Lyon', true],
+  ['Berlin', 'Lyon', false],
+  ['Paris', 'Lyon', false],
+  ['Anywhere in France', 'Lyon', null],
+  ['Remote', 'Lyon', null],
+])('situe « %s » par rapport à « %s » → %s', (location, wanted, expected) => {
+  expect(isLocatedIn(location, wanted)).toBe(expected);
 });

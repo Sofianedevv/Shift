@@ -1,7 +1,7 @@
 import type { MatchBreakdown } from '@shift/shared';
 import { CRITERION_LABELS } from '../lib/labels';
 
-const CRITERIA = ['skills', 'role', 'experience', 'location', 'contract'] as const;
+const CRITERIA = ['skills', 'role', 'experience', 'contract'] as const;
 
 function skillsReason({ matched, missing }: MatchBreakdown['breakdown']['skills']): string {
   const asked = matched.length + missing.length;
@@ -9,7 +9,7 @@ function skillsReason({ matched, missing }: MatchBreakdown['breakdown']['skills'
   return `${String(matched.length)} sur ${String(asked)} dans votre CV`;
 }
 
-/** Les cinq critères du score : leur somme donne le total affiché. */
+/** Les quatre critères du score : leur somme donne le total affiché. */
 export function ScoreBreakdown({ breakdown }: Pick<MatchBreakdown, 'breakdown'>) {
   return (
     <dl className="grid gap-3 text-sm">

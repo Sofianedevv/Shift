@@ -99,7 +99,7 @@ test('classe par score, filtre et ouvre le détail des critères', async ({ page
   await best.getByText('Détail du score').click();
   await expect(page).toHaveURL('/jobs');
   await expect(best.getByText('3 sur 4 dans votre CV')).toBeVisible();
-  await expect(best.getByText('34 / 45')).toBeVisible();
+  await expect(best.getByText('41 / 55')).toBeVisible();
   await expect(best.getByText('3 ans attendus, 5 ans dans le CV maître')).toBeVisible();
   await expect(best.getByText('Contrat recherché')).toBeVisible();
 
@@ -110,7 +110,7 @@ test('classe par score, filtre et ouvre le détail des critères', async ({ page
 
   await best.getByRole('link', { name: BEST }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(BEST);
-  await expect(page.getByRole('region', { name: 'Détail du score' })).toContainText('34 / 45');
+  await expect(page.getByRole('region', { name: 'Détail du score' })).toContainText('41 / 55');
 });
 
 test('garde, passe, annule et prépare', async ({ page, request }) => {
