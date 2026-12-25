@@ -71,7 +71,7 @@ export function scoreExperience(
   const required = requiredYears(offer, offerText);
   const years = yearsOfExperience(profile, today);
   if (required === null) {
-    return { score: 8, max, reason: 'Niveau attendu non précisé' } as const;
+    return { score: null, max, reason: 'Niveau attendu non précisé' } as const;
   }
   const asked = required === 0 ? 'Débutant accepté' : `${inYears(required)} attendus`;
   const reason = `${asked}, ${inYears(years)} dans le profil`;

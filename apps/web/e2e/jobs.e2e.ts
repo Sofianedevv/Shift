@@ -109,7 +109,8 @@ test('classe par score, filtre et ouvre le détail des critères', async ({ page
 
   const vague = row(page, LOWEST);
   await vague.getByText('Détail du score').click();
-  await expect(vague.getByText('Non noté')).toBeVisible();
+  // Ni le niveau ni le contrat ne sont dans l'offre.
+  await expect(vague.getByText('Non noté')).toHaveCount(2);
   await expect(vague.getByText('Contrat non précisé, à vérifier')).toBeVisible();
 
   await page.getByLabel('Score minimum').fill('80');

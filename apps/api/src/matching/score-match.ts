@@ -12,9 +12,8 @@ export type ScorableOffer = Pick<
 
 /**
  * Score sur 100, sans appel externe : les mêmes entrées donnent toujours le même résultat.
- * Un niveau absent de l'offre vaut environ la moitié des points ; un contrat absent n'est pas noté, et le
- * total se rapporte aux autres critères. Le lieu et le mode de travail servent seulement à filtrer
- * (`prefilter`).
+ * Un niveau ou un contrat absent de l'offre n'est pas noté : le total se rapporte aux autres critères. Le
+ * lieu et le mode de travail servent seulement à filtrer (`prefilter`).
  */
 export function scoreMatch(
   profile: MasterProfile,

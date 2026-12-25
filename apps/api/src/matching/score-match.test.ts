@@ -74,13 +74,22 @@ describe('scoreMatch', () => {
     expect(scoreMatch(ideal, elsewhere, 0.6, TODAY)).toEqual(scoreMatch(ideal, offer, 0.6, TODAY));
   });
 
-  it('ne note pas un contrat non précisé et rapporte le total aux autres critères', () => {
+  it('ne note pas un contrat ou un niveau non précisé et rapporte le total aux autres critères', () => {
     const unknown = { ...offer, contractType: 'UNKNOWN' } as const;
     const perfect = scoreMatch(ideal, unknown, 0.6, TODAY);
     expect(perfect).toMatchObject({ totalScore: 100, breakdown: { contract: { score: null } } });
     expect(matchBreakdownSchema.parse(perfect)).toEqual(perfect);
     // 55 + 0 + 15 sur 90.
     expect(scoreMatch(ideal, { ...unknown, title: 'Comptable' }, 0.6, TODAY).totalScore).toBe(78);
+    // 55 + 0 sur 75 : ni contrat ni niveau.
+    const bare = {
+      ...unknown,
+      title: 'Comptable',
+      descriptionRaw: 'Node.js, TypeScript, Postgres',
+    };
+    const match = scoreMatch(ideal, bare, 0.6, TODAY);
+    expect(match).toMatchObject({ totalScore: 73, breakdown: { experience: { score: null } } });
+    expect(matchBreakdownSchema.parse(match)).toEqual(match);
     const excluded = profile({ criteria: { excludedTitleKeywords: ['backend'] } });
     expect(scoreContract(excluded, unknown).score).toBe(0);
   });
@@ -202,7 +211,7 @@ describe('expérience', () => {
     const dev = { title: 'Dev', contractType: 'CDI' } as const;
     expect(scoreExperience(since('2024-12'), dev, '4 ans d’expérience', TODAY).score).toBe(8);
     expect(scoreExperience(since('2016-01'), dev, '1 an d’expérience', TODAY).score).toBe(9);
-    expect(scoreExperience(since('2016-01'), dev, '', TODAY).score).toBe(8);
+    expect(scoreExperience(since('2016-01'), dev, '', TODAY).score).toBeNull();
   });
 });
 

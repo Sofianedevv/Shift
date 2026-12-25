@@ -10,8 +10,8 @@ export const matchLabelSchema = z.enum(['EXCELLENT', 'GOOD', 'PARTIAL', 'LOW']);
 export type MatchLabel = z.infer<typeof matchLabelSchema>;
 
 /**
- * Score de correspondance sur 100 : la somme des critères notés, rapportée à leur maximum. Le contrat vaut
- * `null` quand l'offre ne le précise pas.
+ * Score de correspondance sur 100 : la somme des critères notés, rapportée à leur maximum. L'expérience
+ * et le contrat valent `null` quand l'offre ne les précise pas.
  */
 export const matchBreakdownSchema = z.strictObject({
   totalScore: z.number().int().min(0).max(100),
@@ -23,7 +23,11 @@ export const matchBreakdownSchema = z.strictObject({
       missing: z.array(z.string()),
     }),
     role: z.strictObject({ ...criterion(20), reason: z.string() }),
-    experience: z.strictObject({ ...criterion(15), reason: z.string() }),
+    experience: z.strictObject({
+      ...criterion(15),
+      score: criterion(15).score.nullable(),
+      reason: z.string(),
+    }),
     contract: z.strictObject({
       ...criterion(10),
       score: criterion(10).score.nullable(),
