@@ -243,8 +243,10 @@ test('choisit contrats et villes dans le profil, ce qui filtre les offres', asyn
 
 test('déclare une candidature, puis se ravise', async ({ page, request }) => {
   await openFeed(page, request);
+  // La carte part avant la réponse : recharger la page plus tôt couperait l'enregistrement.
+  const recorded = page.waitForEvent('requestfinished', (sent) => sent.method() === 'POST');
   await page.getByRole('button', { name: 'Garder' }).click();
-  await expect(card(page)).toHaveText(MIDDLE);
+  await recorded;
   await page.goto('/saved');
   const applied = page.getByRole('region', { name: 'Déjà postulé' });
   await row(page, BEST).getByRole('button', { name: 'J’ai postulé' }).click();
