@@ -43,7 +43,7 @@ export function Sheet({
       onClick={(event) => {
         if (event.target === event.currentTarget) dialog.current?.close();
       }}
-      className={`bg-card text-ink open:flex m-0 max-w-full flex-col overscroll-contain transition-[translate,overlay,display] transition-discrete duration-200 open:translate-0 backdrop:bg-ink/30 ${SIDES[side]}`}
+      className={`bg-card text-ink open:flex m-0 max-w-full flex-col overscroll-contain transition-[translate,overlay,display] transition-discrete duration-200 open:translate-0 backdrop:bg-black/40 ${SIDES[side]}`}
     >
       <div className="border-line flex h-14 shrink-0 items-center justify-between gap-4 border-b pr-2 pl-5">
         <p className="truncate font-semibold">{label}</p>

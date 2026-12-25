@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { AppNav } from '../components/app-nav';
 import { MobileNav } from '../components/mobile-nav';
 import { ToastProvider } from '../components/ui/toast';
+import { readTheme } from '../lib/session';
 import './globals.css';
 
 const geist = Geist({ subsets: ['latin'], variable: '--font-geist' });
@@ -11,9 +12,13 @@ const jetbrains = JetBrains_Mono({ subsets: ['latin'], variable: '--font-jetbrai
 
 export const metadata: Metadata = { title: { default: 'Shift', template: '%s · Shift' } };
 
-export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
+export default async function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
-    <html lang="fr" className={`${geist.variable} ${jetbrains.variable}`}>
+    <html
+      lang="fr"
+      data-theme={await readTheme()}
+      className={`${geist.variable} ${jetbrains.variable}`}
+    >
       <body>
         <a
           href="#main"

@@ -48,7 +48,7 @@ export function TriageBar({ filter, feed }: { filter: JobFilter; feed: JobFeed }
               <Link
                 href={jobsHref({ ...filter, status: tab, page: 1 })}
                 aria-current={status === tab ? 'page' : undefined}
-                className="text-soft hover:text-ink aria-[current=page]:border-ink aria-[current=page]:text-ink flex h-10 items-center border-b-2 border-transparent font-medium whitespace-nowrap transition-colors -outline-offset-2"
+                className="text-soft hover:text-ink aria-[current=page]:border-accent aria-[current=page]:text-accent flex h-10 items-center border-b-2 border-transparent font-medium whitespace-nowrap transition-colors -outline-offset-2"
               >
                 {FEED_STATUS_LABELS[tab]}
               </Link>

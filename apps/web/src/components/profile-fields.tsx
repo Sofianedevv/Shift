@@ -166,7 +166,7 @@ export function TagField({
         {label}
       </label>
       <div
-        className="control has-[input:focus-visible]:outline-ink flex flex-wrap gap-1.5 p-[5px] has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2"
+        className="control has-[input:focus-visible]:outline-accent flex flex-wrap gap-1.5 p-[5px] has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2"
         aria-invalid={error !== undefined}
       >
         {tags.map((tag) => (

@@ -36,7 +36,7 @@ export function OfferRow({
           event.preventDefault();
           onOpen(event.detail === 0);
         }}
-        className="group hover:bg-page aria-[current=true]:lg:bg-raised aria-[current=true]:lg:shadow-[inset_2px_0_0_var(--color-ink)] block px-4 py-3 -outline-offset-1 transition-colors focus-visible:outline-1 lg:pl-6"
+        className="group hover:bg-page aria-[current=true]:lg:bg-accent-wash aria-[current=true]:lg:shadow-[inset_3px_0_0_var(--color-accent)] block px-4 py-3 -outline-offset-1 transition-colors focus-visible:outline-1 lg:pl-6"
       >
         <span className="flex items-center gap-3">
           <span className="min-w-0 flex-1 truncate text-[15px] leading-5 font-medium">

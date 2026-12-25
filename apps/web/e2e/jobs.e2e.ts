@@ -255,6 +255,28 @@ test('refuse un profil invalide dans le formulaire comme dans l’API', async ({
   await expect(name).toHaveValue('Camille Corrigée');
 });
 
+test('suit le thème du système, puis celui choisi', async ({ page, request }) => {
+  await signIn(page, request);
+  const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  const [light, dark] = ['rgb(245, 248, 253)', 'rgb(15, 19, 24)'];
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto('/profile');
+  expect(await background()).toBe(dark);
+  const theme = page.getByRole('combobox', { name: 'Thème' });
+  const name = page.getByLabel('Nom complet');
+  await name.fill('Camille Modifiée');
+  await theme.selectOption('Clair');
+  await expect.poll(background).toBe(light);
+  await expect(name).toHaveValue('Camille Modifiée');
+  await name.fill('Camille Martin');
+  await page.emulateMedia({ colorScheme: 'light' });
+  await theme.selectOption('Sombre');
+  await expect.poll(background).toBe(dark);
+  await page.reload();
+  expect(await background()).toBe(dark);
+  await expect(theme).toHaveValue('dark');
+});
+
 test('ne perd pas une saisie en changeant de page', async ({ page, request }) => {
   await signIn(page, request);
   await page.goto('/profile');

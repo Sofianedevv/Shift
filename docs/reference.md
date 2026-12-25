@@ -14,6 +14,8 @@ Pages, routes HTTP et sources de collecte. Présentation et démarrage : [README
 
 Le navigateur ne parle qu'à Next, qui appelle l'API.
 
+Le thème suit celui du système ; le choix « Clair » ou « Sombre », en bas de la navigation, est gardé dans un cookie.
+
 ## API
 
 | Route                              | Effet                                                                                                                                                                                  |

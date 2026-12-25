@@ -2,22 +2,27 @@
 
 @theme {
   --color-*: initial;
-  --color-page: #fafafa;
-  --color-card: #ffffff;
-  --color-raised: #f3f4f6;
-  --color-line: #e5e7eb;
-  /* Contour d'un champ : 3:1 sur les deux fonds clairs (WCAG 1.4.11). */
-  --color-field: #868d9a;
-  --color-ink: #111827;
-  --color-soft: #4b5563;
-  /* Jamais sur `raised` : 4,39:1, sous le seuil AA. */
-  --color-muted: #6b7280;
+  --color-page: light-dark(#f5f8fd, #0f1318);
+  --color-card: light-dark(#ffffff, #171c23);
+  --color-raised: light-dark(#f3f4f6, #232a34);
+  --color-line: light-dark(#e5e7eb, #2c3540);
+  /* Contour d'un champ : 3:1 sur `page` et `card` (WCAG 1.4.11). */
+  --color-field: light-dark(#868d9a, #707b8a);
+  --color-ink: light-dark(#111827, #e8ecf2);
+  --color-soft: light-dark(#4b5563, #b4bdc9);
+  /* Jamais sur `raised` ni `accent-wash` : sous le seuil AA en thème clair. */
+  --color-muted: light-dark(#6b7280, #919caa);
+  /* Action principale, sélection et focus ; `on-accent` est le texte posé dessus. */
+  --color-accent: light-dark(#1f57c3, #86aef7);
+  --color-accent-strong: light-dark(#17449c, #a9c6fa);
+  --color-accent-wash: light-dark(#eaf1fd, #1c2a42);
+  --color-on-accent: light-dark(#ffffff, #0f1318);
   /* Réservées à la correspondance et aux statuts. */
-  --color-good: #047857;
-  --color-good-wash: #ecfdf5;
-  --color-warn: #b45309;
-  --color-warn-wash: #fffbeb;
-  --color-danger: #b42318;
+  --color-good: light-dark(#047857, #5fd0a3);
+  --color-good-wash: light-dark(#ecfdf5, #12302a);
+  --color-warn: light-dark(#b45309, #e9ae5c);
+  --color-warn-wash: light-dark(#fffbeb, #33281a);
+  --color-danger: light-dark(#b42318, #f59084);
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --default-transition-timing-function: var(--ease-out);
 }
@@ -34,7 +39,15 @@
       transition-duration: 1ms !important;
     }
   }
+  /* Choisit la valeur claire ou sombre de chaque couleur ; sans réglage, celle du système. */
   html {
+    color-scheme: light dark;
+    &[data-theme='light'] {
+      color-scheme: light;
+    }
+    &[data-theme='dark'] {
+      color-scheme: dark;
+    }
     /* Une ancre ou un champ atteint au clavier ne passe pas sous les barres collantes (WCAG 2.4.11). */
     @apply scroll-pt-28 scroll-pb-20;
     &:has(dialog:modal) {
@@ -45,7 +58,7 @@
     @apply bg-page text-ink font-sans text-sm leading-5 antialiased;
   }
   :focus-visible {
-    @apply outline-ink outline-2 outline-offset-2;
+    @apply outline-accent outline-2 outline-offset-2;
   }
   h1,
   h2 {
@@ -70,13 +83,13 @@
       @apply text-soft bg-raised border-line cursor-not-allowed;
     }
     &[aria-pressed='true'] {
-      @apply border-ink bg-raised;
+      @apply border-accent bg-accent-wash text-accent;
     }
   }
   .button-primary {
-    @apply bg-ink text-card border-ink px-4;
+    @apply bg-accent text-on-accent border-accent px-4;
     &:hover:not(:disabled) {
-      @apply bg-soft border-soft;
+      @apply bg-accent-strong border-accent-strong;
     }
   }
   .button-quiet {
@@ -93,10 +106,10 @@
     }
     &[aria-current='true'],
     &:has(:checked) {
-      @apply bg-ink text-card border-ink;
+      @apply bg-accent text-on-accent border-accent;
     }
     &:has(:focus-visible) {
-      @apply outline-ink outline-2 outline-offset-2;
+      @apply outline-accent outline-2 outline-offset-2;
     }
   }
   .control {
@@ -111,7 +124,7 @@
   .link {
     @apply decoration-field underline underline-offset-4 transition-colors;
     &:hover {
-      @apply decoration-ink;
+      @apply decoration-accent;
     }
   }
 }

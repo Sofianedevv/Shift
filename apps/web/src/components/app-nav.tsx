@@ -2,9 +2,10 @@ import { type JobOverview, jobOverviewSchema } from '@shift/shared';
 import Link from 'next/link';
 import { cache, Suspense } from 'react';
 import { ApiError, apiOrNull } from '../lib/api';
-import { readUserId } from '../lib/session';
+import { readTheme, readUserId } from '../lib/session';
 import { NavLink } from './nav-link';
 import { SyncStatus } from './sync-status';
+import { ThemeSelect } from './theme-select';
 
 /** Lu une fois par rendu : la navigation existe en version large et en version mobile. */
 const readOverview = cache(async (): Promise<JobOverview | { error: string } | null> => {
@@ -19,12 +20,12 @@ const readOverview = cache(async (): Promise<JobOverview | { error: string } | n
   }
 });
 
-export function AppNav() {
+export async function AppNav() {
   return (
     <div className="flex h-full flex-col p-3">
       <Link
         href="/jobs"
-        className="hidden h-8 items-center self-start rounded-lg px-2 text-base font-semibold lg:flex"
+        className="text-accent hidden h-8 items-center self-start rounded-lg px-2 text-base font-semibold lg:flex"
       >
         Shift
       </Link>
@@ -41,7 +42,8 @@ export function AppNav() {
         </NavLink>
         <NavLink href="/profile" icon="user" label="Mon profil CV" />
       </nav>
-      <div className="mt-auto">
+      <div className="mt-auto grid gap-2">
+        <ThemeSelect theme={await readTheme()} />
         <Suspense>
           <Sync />
         </Suspense>
