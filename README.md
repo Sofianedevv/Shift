@@ -2,7 +2,7 @@
 
 Agrégateur d'offres d'emploi : correspondance sémantique, adaptation de CV et de lettre de motivation à partir de faits vérifiés, file « Prêt à envoyer » validée par l'utilisateur.
 
-> État : collecte des offres, CV maître, pré-filtre, score de correspondance, adaptation du CV et de la lettre, export PDF du CV, interface de relecture et de suivi. La modification manuelle d'une phrase et l'envoi automatique ne sont pas développés.
+> État : collecte des offres, profil, pré-filtre, score de correspondance, adaptation du CV et de la lettre, export PDF du CV, interface de relecture et de suivi. La modification manuelle d'une phrase et l'envoi automatique ne sont pas développés.
 
 ## Démarrer
 
@@ -25,7 +25,7 @@ Si `API_PORT` change, indiquer l'adresse au web dans `apps/web/.env.local` : `AP
 
 `pnpm dev` lance aussi le worker, qui lit les files Redis (ADR-002).
 
-Renseigner `OPENAI_API_KEY` dans `.env` pour les embeddings et la rédaction. Dès lors, le worker envoie à OpenAI les offres retenues par le pré-filtre et les faits du CV maître, sans les coordonnées ; ces appels sont payants. Sans clé, la collecte et le score fonctionnent, sans similarité sémantique.
+Renseigner `OPENAI_API_KEY` dans `.env` pour les embeddings et la rédaction. Dès lors, le worker envoie à OpenAI les offres retenues par le pré-filtre et les faits du profil, sans les coordonnées ; ces appels sont payants. Sans clé, la collecte et le score fonctionnent, sans similarité sémantique.
 
 ## Tests
 
@@ -33,14 +33,14 @@ Renseigner `OPENAI_API_KEY` dans `.env` pour les embeddings et la rédaction. D�
 
 ## Interface
 
-| Page         | Rôle                                                                                                                                                              |
-| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/profile`   | Ouvre ou crée le CV maître à partir d'une adresse e-mail, puis l'édite ; contrats et villes recherchés en tête de page ; import d'un CV en PDF, conservé tel quel |
-| `/jobs`      | Offres à trier, en pile de cartes : à droite ou cœur pour garder, à gauche ou croix pour passer, clic pour ouvrir                                                 |
-| `/jobs/list` | Toutes les offres classées par score, avec filtres et détail des critères                                                                                         |
-| `/saved`     | Offres gardées et dossiers en préparation                                                                                                                         |
-| `/jobs/[id]` | Offre annotée ; CV importé optimisé ou tel quel, ou autre CV ; relecture phrase par phrase                                                                        |
-| `/queue`     | Dossiers validés : PDF, message et réponses à copier, passage à « envoyée »                                                                                       |
+| Page         | Rôle                                                                                                                                                           |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/profile`   | Ouvre ou crée le profil à partir d'une adresse e-mail, puis l'édite ; contrats et villes recherchés en tête de page ; import d'un CV en PDF, conservé tel quel |
+| `/jobs`      | Offres à trier, en pile de cartes : à droite ou cœur pour garder, à gauche ou croix pour passer, clic pour ouvrir                                              |
+| `/jobs/list` | Toutes les offres classées par score, avec filtres et détail des critères                                                                                      |
+| `/saved`     | Offres gardées et dossiers en préparation                                                                                                                      |
+| `/jobs/[id]` | Offre annotée ; CV importé optimisé ou tel quel, ou autre CV ; relecture phrase par phrase                                                                     |
+| `/queue`     | Dossiers validés : PDF, message et réponses à copier, passage à « envoyée »                                                                                    |
 
 Le navigateur ne parle qu'à Next, qui appelle l'API. Next n'écoute lui aussi que sur `127.0.0.1`.
 
@@ -49,11 +49,11 @@ Le navigateur ne parle qu'à Next, qui appelle l'API. Next n'écoute lui aussi q
 | Route                              | Effet                                                                                                                    |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | `GET /health`                      | État de PostgreSQL et Redis ; `503` si l'un manque                                                                       |
-| `POST /profiles`                   | Crée un utilisateur et son CV maître                                                                                     |
+| `POST /profiles`                   | Crée un utilisateur et son profil                                                                                        |
 | `POST /profiles/lookup`            | Retrouve un profil : `{"email":…}`                                                                                       |
 | `POST /profiles/resume-imports`    | Lit un CV : corps PDF brut en `application/pdf`, 5 Mo au plus                                                            |
 | `GET /profiles/resume-imports/:id` | Suivi, puis brouillon de profil ; effacé après une heure                                                                 |
-| `GET /profiles/:userId`            | Dernière version du CV maître                                                                                            |
+| `GET /profiles/:userId`            | Dernière version du profil                                                                                               |
 | `PUT /profiles/:userId`            | Ajoute une version                                                                                                       |
 | `PUT /profiles/:userId/resume`     | Conserve un CV à la place du précédent : `?fileName=…`, corps PDF brut                                                   |
 | `GET /profiles/:userId/resume`     | CV conservé, en PDF                                                                                                      |

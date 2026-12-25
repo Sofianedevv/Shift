@@ -1,6 +1,6 @@
 import { formatPeriod, type MasterProfile } from '@shift/shared';
 
-/** Noms des compétences et technologies du CV maître, sans doublon. */
+/** Noms des compétences et technologies du profil, sans doublon. */
 export function namedSkills(profile: MasterProfile): string[] {
   return [
     ...new Set([
@@ -16,7 +16,7 @@ function withStack(text: string, stack: string[]): string {
 }
 
 /**
- * Faits citables du CV maître : identifiant de source → texte. Le modèle et le contrôle lisent ce
+ * Faits citables du profil : identifiant de source → texte. Le modèle et le contrôle lisent ce
  * même texte. Les coordonnées et les critères de recherche n'en font pas partie.
  */
 export function buildFacts(profile: MasterProfile): Map<string, string> {

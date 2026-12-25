@@ -4,7 +4,7 @@ import { ProfileGate } from '../../components/profile-gate';
 import { apiOrNull } from '../../lib/api';
 import { readUserId } from '../../lib/session';
 
-export const metadata: Metadata = { title: 'CV maître' };
+export const metadata: Metadata = { title: 'Profil' };
 
 export default async function ProfilePage() {
   const userId = await readUserId();
@@ -19,7 +19,7 @@ export default async function ProfilePage() {
   const cities = (feed?.places ?? []).filter(({ id }) => id.split('.').length > 2);
   return (
     <>
-      <h1>CV maître</h1>
+      <h1>Profil</h1>
       <p className="text-soft mt-2 max-w-[65ch]">
         La seule source de faits sur vous. Une compétence ou un chiffre absent d’ici n’apparaîtra
         dans aucun CV adapté.

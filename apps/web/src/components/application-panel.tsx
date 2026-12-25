@@ -104,8 +104,8 @@ function Prepare({
   if (job.match?.discarded) {
     return (
       <p className="text-missing text-sm">
-        Vos critères de recherche écartent cette offre. Modifiez-les dans le CV maître pour préparer
-        un dossier.
+        Vos critères de recherche écartent cette offre. Modifiez-les dans le profil pour préparer un
+        dossier.
       </p>
     );
   }

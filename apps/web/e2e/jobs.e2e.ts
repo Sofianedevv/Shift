@@ -104,7 +104,7 @@ test('classe par score, filtre et ouvre le détail des critères', async ({ page
   await expect(page).toHaveURL('/jobs/list');
   await expect(best.getByText('3 sur 4 dans votre CV')).toBeVisible();
   await expect(best.getByText('41 / 55')).toBeVisible();
-  await expect(best.getByText('3 ans attendus, 5 ans dans le CV maître')).toBeVisible();
+  await expect(best.getByText('3 ans attendus, 5 ans dans le profil')).toBeVisible();
   await expect(best.getByText('Contrat recherché')).toBeVisible();
 
   await page.getByLabel('Score minimum').fill('80');
@@ -195,7 +195,7 @@ test('choisit contrats et villes dans le profil, ce qui filtre les offres', asyn
   request,
 }) => {
   await openFeed(page, request);
-  await page.getByRole('link', { name: 'CV maître' }).click();
+  await page.getByRole('link', { name: 'Profil' }).click();
   const search = page.getByRole('form', { name: 'Votre recherche' });
   await expect(search.getByLabel('CDI')).toBeChecked();
 

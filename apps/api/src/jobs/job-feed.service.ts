@@ -19,7 +19,7 @@ const PAGE_SIZE = 50;
 export class JobFeedService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Offres jugées pour la dernière version du CV maître, les mieux notées d'abord. */
+  /** Offres jugées pour la dernière version du profil, les mieux notées d'abord. */
   async list({ userId, page, place, ...filter }: ListJobs): Promise<JobFeed> {
     const profileId = await this.latestProfileId(userId);
     const tagRows = await this.prisma.$queryRaw<{ tag: string }[]>`

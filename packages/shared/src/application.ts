@@ -129,7 +129,7 @@ export const applicationViewSchema = z.strictObject({
     issues: contentIssuesSchema,
     /** Texte des faits et passages cités par `content` ; un identifiant inconnu en est absent. */
     sources: z.record(z.string(), z.string()),
-    /** Titre et période des expériences et projets, lus dans le CV maître. */
+    /** Titre et période des expériences et projets, lus dans le profil. */
     headings: z.record(z.string(), z.strictObject({ title: z.string(), period: z.string() })),
     pdf: z
       .strictObject({

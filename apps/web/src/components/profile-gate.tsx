@@ -9,7 +9,7 @@ import { emptyProfile } from '../lib/profile-draft';
 import { TextField } from './text-field';
 
 /**
- * Retrouve un profil existant par son adresse, ou ouvre un CV maître vide. L'éditeur reste monté quand
+ * Retrouve un profil existant par son adresse, ou ouvre un profil vide. L'éditeur reste monté quand
  * l'enregistrement crée le compte : le bilan d'un import demeure affiché.
  */
 export function ProfileGate({
@@ -59,7 +59,7 @@ export function ProfileGate({
         onChange={(event) => {
           setEmail(event.target.value);
         }}
-        hint="Rouvre votre CV maître, ou en commence un nouveau"
+        hint="Rouvre votre profil, ou en commence un nouveau"
         error={error}
       />
       <button type="submit" disabled={pending} className="button button-primary justify-self-start">
