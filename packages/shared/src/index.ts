@@ -7,6 +7,7 @@ export {
   coverLetterSchema,
   createApplicationSchema,
   listApplicationsSchema,
+  sentApplicationsSchema,
   tailoredResumeSchema,
   updateApplicationSchema,
   type ApplicationContent,
@@ -18,6 +19,7 @@ export {
   type ListApplications,
   type QueuedApplication,
   type ResumeMode,
+  type SentApplication,
   type TailoredResume,
   type UpdateApplication,
 } from './application.js';

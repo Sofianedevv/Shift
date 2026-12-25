@@ -14,6 +14,7 @@ import {
   type CreateApplication,
   masterProfileSchema,
   type QueuedApplication,
+  type SentApplication,
   type UpdateApplication,
 } from '@shift/shared';
 import { ENV } from '../config/config.module.js';
@@ -174,6 +175,30 @@ export class ApplicationsService {
           applicationContentSchema.nullable().parse(revision.content)?.coverLetter ?? null,
       };
     });
+  }
+
+  /** Un dossier l'emporte sur une déclaration, comme dans `feedWhere`. */
+  async sent(userId: string): Promise<SentApplication[]> {
+    const select = {
+      updatedAt: true,
+      jobOffer: { select: { id: true, title: true, company: true } },
+    } as const;
+    const [drafts, declared] = await Promise.all([
+      // Un dossier envoyé n'est plus modifié : sa dernière écriture est son envoi.
+      this.prisma.applicationDraft.findMany({ where: { userId, status: 'SENT' }, select }),
+      this.prisma.offerTriage.findMany({
+        where: { userId, decision: 'APPLIED', jobOffer: { drafts: { none: { userId } } } },
+        select,
+      }),
+    ]);
+    return [...drafts, ...declared]
+      .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
+      .map(({ updatedAt, jobOffer: { id, title, company } }) => ({
+        offerId: id,
+        title,
+        company,
+        sentAt: updatedAt.toISOString(),
+      }));
   }
 
   /**
