@@ -1,17 +1,20 @@
-import type { JobFilter } from '@shift/shared';
+import type { JobFilter, Place } from '@shift/shared';
 import Form from 'next/form';
 import Link from 'next/link';
 import { REMOTE_LABELS, STATUS_FILTER_LABELS } from '../lib/labels';
+import { PlaceFields } from './place-fields';
 import { SelectField } from './select-field';
 import { TextField } from './text-field';
 
 export function JobFilters({
   filter,
   tags,
+  places,
   filtered,
 }: {
   filter: JobFilter;
   tags: string[];
+  places: Place[];
   filtered: boolean;
 }) {
   return (
@@ -19,7 +22,7 @@ export function JobFilters({
       // Un nouveau jeu de filtres recrée les champs avec leurs valeurs.
       key={JSON.stringify(filter)}
       action="/jobs"
-      className="mt-8 grid grid-cols-2 items-end gap-3 lg:grid-cols-[1fr_140px_1fr_1fr_auto]"
+      className="mt-8 grid grid-cols-2 items-end gap-3 lg:grid-cols-4"
     >
       <SelectField
         label="Statut"
@@ -37,7 +40,7 @@ export function JobFilters({
         defaultValue={filter.minScore}
       />
       <SelectField
-        label="Lieu de travail"
+        label="Mode de travail"
         name="remote"
         options={REMOTE_LABELS}
         emptyLabel="Tous"
@@ -55,6 +58,7 @@ export function JobFilters({
           <option key={tag} value={tag} />
         ))}
       </datalist>
+      <PlaceFields places={places} selected={filter.place} />
       <div className="col-span-2 flex items-center gap-4 lg:col-span-1">
         <button type="submit" className="button">
           Filtrer

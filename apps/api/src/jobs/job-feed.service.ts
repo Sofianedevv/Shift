@@ -5,6 +5,7 @@ import { PrismaService } from '../database/prisma.service.js';
 import { fold } from '../facts/terms.js';
 import type { JobMatch, Prisma } from '../generated/prisma/client.js';
 import { annotate } from './annotate.js';
+import { filterByPlace } from './places.js';
 
 const PAGE_SIZE = 50;
 
@@ -13,7 +14,7 @@ export class JobFeedService {
   constructor(private readonly prisma: PrismaService) {}
 
   /** Offres jugées pour la dernière version du CV maître, les mieux notées d'abord. */
-  async list({ userId, page, ...filter }: ListJobs): Promise<JobFeed> {
+  async list({ userId, page, place, ...filter }: ListJobs): Promise<JobFeed> {
     const profileId = await this.latestProfileId(userId);
     const tagRows = await this.prisma.$queryRaw<{ tag: string }[]>`
       SELECT DISTINCT unnest(o."stackTags" || m."matchedSkills" || m."gaps") AS "tag"
@@ -21,7 +22,19 @@ export class JobFeedService {
       WHERE m."masterProfileId" = ${profileId}::uuid
       ORDER BY "tag"`;
     const tags = tagRows.map(({ tag }) => tag);
-    const where = feedWhere(profileId, userId, filter, tags);
+    const anywhere = feedWhere(profileId, userId, filter, tags);
+    const locations = await this.prisma.jobOffer.groupBy({
+      by: ['location'],
+      where: { location: { not: null }, matches: { some: anywhere } },
+    });
+    const { places, matching } = filterByPlace(
+      locations.flatMap(({ location }) => location ?? []),
+      place,
+    );
+    const where: Prisma.JobMatchWhereInput =
+      place === undefined
+        ? anywhere
+        : { AND: [anywhere, { jobOffer: { location: { in: matching } } }] };
     const [total, pendingCount, matches] = await Promise.all([
       this.prisma.jobMatch.count({ where }),
       this.prisma.jobOffer.count({ where: { matches: { none: { masterProfileId: profileId } } } }),
@@ -52,6 +65,7 @@ export class JobFeedService {
       pageCount: Math.max(1, Math.ceil(total / PAGE_SIZE)),
       pendingCount,
       tags,
+      places,
     };
   }
 
@@ -98,7 +112,7 @@ export class JobFeedService {
 export function feedWhere(
   masterProfileId: string,
   userId: string,
-  { status, minScore, remote, stack }: Omit<ListJobs, 'userId' | 'page'>,
+  { status, minScore, remote, stack }: Omit<ListJobs, 'userId' | 'page' | 'place'>,
   tags: string[],
 ): Prisma.JobMatchWhereInput {
   const conditions: Prisma.JobMatchWhereInput[] = [];

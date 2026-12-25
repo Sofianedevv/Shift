@@ -52,7 +52,7 @@ Le navigateur ne parle qu'à Next, qui appelle l'API. Next n'écoute lui aussi q
 | `PUT /profiles/:userId/resume`     | Conserve un CV à la place du précédent : `?fileName=…`, corps PDF brut                                                   |
 | `GET /profiles/:userId/resume`     | CV conservé, en PDF                                                                                                      |
 | `DELETE /profiles/:userId`         | Efface l'utilisateur et ses versions ; `409` s'il a des candidatures                                                     |
-| `GET /jobs?userId=…`               | Offres classées ; filtres `status`, `minScore`, `remote`, `stack`, `page`                                                |
+| `GET /jobs?userId=…`               | Offres classées ; filtres `status`, `minScore`, `remote`, `stack`, `place`, `page`                                       |
 | `GET /jobs/:id?userId=…`           | Offre annotée                                                                                                            |
 | `POST /jobs/import`                | Importe une offre : `{"type":"text","offer":…}` ou `{"type":"url","url":…}`                                              |
 | `POST /jobs/sync`                  | Collecte toutes les sources et rend `{fetched, inserted, skippedDuplicates, errorsBySource}` ; `429` avant une minute    |
@@ -110,3 +110,7 @@ Adzuna ne fournit qu'un extrait de chaque description : le score de ces offres r
 - [ADR-002 : API synchrone et workers asynchrones](docs/adr/002-api-et-workers.md)
 - [ADR-003 : stratégie anti-hallucination](docs/adr/003-anti-hallucination.md)
 - [ADR-004 : génération PDF déterministe](docs/adr/004-pdf-deterministe.md)
+
+## Données tierces
+
+Les filtres par pays, région et ville s'appuient sur [GeoNames](https://www.geonames.org/) (licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), réduit par `apps/api/assets/build-places.mjs` dans `apps/api/assets/places.tsv`.

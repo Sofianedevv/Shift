@@ -31,6 +31,7 @@ export {
   type JobFeed,
   type JobFilter,
   type ListJobs,
+  type Place,
   type TextSegment,
 } from './job-feed.js';
 export {
