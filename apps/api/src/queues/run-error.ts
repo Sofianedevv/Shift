@@ -8,3 +8,11 @@ export class RunError extends Error {
     this.retryable = options.retryable ?? false;
   }
 }
+
+/**
+ * BullMQ conserve dans Redis le message d'un job en échec, et celui d'une erreur Prisma peut citer un
+ * CV. L'erreur d'origine est à journaliser avant ce remplacement.
+ */
+export function storableError(error: unknown): RunError {
+  return error instanceof RunError ? error : new RunError('Erreur technique.', { retryable: true });
+}

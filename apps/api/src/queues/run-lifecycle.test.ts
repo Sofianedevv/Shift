@@ -51,7 +51,9 @@ describe('executeRun', () => {
 
   it('n’expose pas le message d’une erreur inconnue', async () => {
     const { row, run } = pending();
-    await expect(run(() => Promise.reject(new Error('contenu privé')))).rejects.toThrow();
+    const failed = run(() => Promise.reject(new Error('contenu privé')));
+    // BullMQ copie ce message dans Redis.
+    await expect(failed).rejects.toThrow(/^Erreur technique\.$/);
     expect(row).toMatchObject({ failureReason: 'Erreur technique.' });
   });
 });

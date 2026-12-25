@@ -3,7 +3,7 @@ import { Logger } from '@nestjs/common';
 import { UnrecoverableError } from 'bullmq';
 import { z } from 'zod';
 import { MAX_ATTEMPTS } from './queue-names.js';
-import { RunError } from './run-error.js';
+import { storableError } from './run-error.js';
 
 const HEARTBEAT_MS = 60_000;
 const STALE_AFTER_MS = 5 * HEARTBEAT_MS;
@@ -66,10 +66,11 @@ export async function executeRun(
   const heartbeat = setInterval(() => void beat(), HEARTBEAT_MS);
   try {
     await work(token);
-  } catch (error) {
-    const known = error instanceof RunError;
-    const permanent = known && !error.retryable;
-    const failureReason = known ? error.message : 'Erreur technique.';
+  } catch (err) {
+    const error = storableError(err);
+    if (error !== err) logger.error({ err, runId: id, msg: 'Erreur technique du traitement' });
+    const permanent = !error.retryable;
+    const failureReason = error.message;
     await table.updateMany({
       where: { id, token, ...(!permanent && { attempts: { gte: MAX_ATTEMPTS } }) },
       data: { status: 'FAILED', token: null, failureReason },
