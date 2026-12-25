@@ -9,6 +9,7 @@ import {
   Query,
   StreamableFile,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import {
   type ApplicationView,
   type CreateApplication,
@@ -27,7 +28,9 @@ import { ApplicationsService } from './applications.service.js';
 export class ApplicationsController {
   constructor(private readonly applications: ApplicationsService) {}
 
+  /** Chaque demande peut coûter trois appels au modèle. */
   @Post()
+  @Throttle({ default: { limit: 10 } })
   @HttpCode(202)
   create(
     @Body({ schema: createApplicationSchema }) body: CreateApplication,

@@ -10,6 +10,7 @@ import {
   Query,
   StreamableFile,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import {
   type CreateProfile,
   createProfileSchema,
@@ -43,6 +44,7 @@ export class ProfileController {
 
   /** En POST : une adresse e-mail dans l'URL finirait dans les journaux. */
   @Post('lookup')
+  @Throttle({ default: { limit: 10 } })
   @HttpCode(200)
   find(@Body({ schema: findProfileSchema }) body: FindProfile): Promise<MasterProfileView> {
     return this.profiles.findByEmail(body.email);
@@ -50,6 +52,7 @@ export class ProfileController {
 
   /** Corps : le PDF brut, en `application/pdf`. Le brouillon lu n'est enregistré nulle part ailleurs. */
   @Post('resume-imports')
+  @Throttle({ default: { limit: 10 } })
   @HttpCode(202)
   importResume(@Body({ schema: pdfSchema }) file: Buffer): Promise<ResumeImportView> {
     return this.resumes.start(file);

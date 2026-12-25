@@ -10,6 +10,7 @@ describe('parseEnv', () => {
   it('applique les valeurs par défaut et convertit les valeurs', () => {
     expect(parseEnv(required)).toEqual({
       ...required,
+      API_HOST: '127.0.0.1',
       API_PORT: 3101,
       OPENAI_API_KEY: '',
       LLM_MODEL: 'gpt-6.2-sol',
@@ -29,6 +30,10 @@ describe('parseEnv', () => {
 
   it.each(['', 'abc', '70000'])('refuse le port "%s" en nommant la variable', (port) => {
     expect(() => parseEnv({ ...required, API_PORT: port })).toThrow(/API_PORT/);
+  });
+
+  it('refuse une adresse d’écoute qui n’est pas une IP', () => {
+    expect(() => parseEnv({ ...required, API_HOST: 'partout' })).toThrow(/API_HOST/);
   });
 
   it.each(['DATABASE_URL', 'REDIS_URL'])('exige %s', (name) => {

@@ -11,6 +11,8 @@ const jsonText = z.string().transform((text, context): unknown => {
 });
 
 const envSchema = z.object({
+  /** L'API n'authentifie personne : `0.0.0.0` seulement dans un conteneur dont le port reste privé. */
+  API_HOST: z.union([z.ipv4(), z.ipv6()]).default('127.0.0.1'),
   API_PORT: z.coerce.number().int().min(1).max(65_535).default(3101),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   REDIS_URL: z.url({ protocol: /^rediss?$/ }),
