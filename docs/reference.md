@@ -4,43 +4,43 @@ Pages, routes HTTP et sources de collecte. Présentation et démarrage : [README
 
 ## Interface
 
-| Page         | Rôle                                                                                                                                                           |
-| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/profile`   | Ouvre ou crée le profil à partir d'une adresse e-mail, puis l'édite ; contrats et villes recherchés en tête de page ; import d'un CV en PDF, conservé tel quel |
-| `/jobs`      | Offres à trier, en pile de cartes : à droite ou cœur pour garder, à gauche ou croix pour passer, clic pour ouvrir                                              |
-| `/jobs/list` | Toutes les offres classées par score, avec filtres et détail des critères                                                                                      |
-| `/saved`     | Offres gardées, dossiers en préparation et offres où l'on a déjà postulé                                                                                       |
-| `/jobs/[id]` | Offre annotée ; CV importé optimisé ou tel quel, ou autre CV ; relecture phrase par phrase                                                                     |
-| `/queue`     | Dossiers validés : PDF, message et réponses à copier, passage à « envoyée »                                                                                    |
+| Page           | Rôle                                                                                                                                                               |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `/profile`     | Ouvre ou crée le profil à partir d'une adresse e-mail, puis l'édite par sections ; montre ce que le score y lit ; import d'un CV en PDF, conservé tel quel         |
+| `/jobs`        | Offres classées par score, par étape (recommandées, à préparer, prêtes, envoyées, écartées), avec filtres et recherche ; détail à côté de la liste, tri au clavier |
+| `/jobs/[id]`   | Dossier d'une offre : CV importé optimisé ou tel quel, ou autre CV ; relecture phrase par phrase face à l'offre annotée                                            |
+| `/jobs/import` | Import d'une offre, par son adresse ou par son texte                                                                                                               |
+| `/queue`       | Dossiers validés : ce qui est prêt, PDF, message et réponses à copier, passage à « envoyée » et annulation                                                         |
 
 Le navigateur ne parle qu'à Next, qui appelle l'API.
 
 ## API
 
-| Route                              | Effet                                                                                                                    |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `GET /health`                      | État de PostgreSQL et Redis ; `503` si l'un manque                                                                       |
-| `POST /profiles`                   | Crée un utilisateur et son profil                                                                                        |
-| `POST /profiles/lookup`            | Retrouve un profil : `{"email":…}`                                                                                       |
-| `POST /profiles/resume-imports`    | Lit un CV : corps PDF brut en `application/pdf`, 5 Mo au plus                                                            |
-| `GET /profiles/resume-imports/:id` | Suivi, puis brouillon de profil ; effacé après une heure                                                                 |
-| `GET /profiles/:userId`            | Dernière version du profil                                                                                               |
-| `PUT /profiles/:userId`            | Ajoute une version                                                                                                       |
-| `PUT /profiles/:userId/resume`     | Conserve un CV à la place du précédent : `?fileName=…`, corps PDF brut                                                   |
-| `GET /profiles/:userId/resume`     | CV conservé, en PDF                                                                                                      |
-| `DELETE /profiles/:userId`         | Efface l'utilisateur et ses versions ; `409` s'il a des candidatures                                                     |
-| `GET /jobs?userId=…`               | Offres classées ; filtres `status`, `minScore`, `remote`, `stack`, `place`, `page`                                       |
-| `GET /jobs/:id?userId=…`           | Offre annotée                                                                                                            |
-| `PUT /jobs/:id/triage`             | Trie une offre : `{"userId":…,"decision":"KEPT"}`, `"PASSED"`, `"APPLIED"` (déjà postulé) ou `null`                      |
-| `POST /jobs/import`                | Importe une offre : `{"type":"text","offer":…}` ou `{"type":"url","url":…}`                                              |
-| `POST /jobs/sync`                  | Collecte toutes les sources et rend `{fetched, inserted, skippedDuplicates, errorsBySource}` ; `429` avant une minute    |
-| `POST /jobs/ingestions`            | Lance la collecte d'une source : `{"source":"nom"}`                                                                      |
-| `GET /jobs/ingestions/:id`         | Suivi d'une collecte ou d'un import par URL                                                                              |
-| `POST /applications`               | Adapte le CV à une offre : `{"userId":…,"jobOfferId":…}` ; `422` si le pré-filtre l'écarte                               |
-| `GET /applications?userId=…`       | Dossiers validés ou envoyés                                                                                              |
-| `PATCH /applications/:id`          | Valide ou marque envoyée une révision : `{"status":…,"revisionId":…}` ; `409` si elle est remplacée, refusée ou sans PDF |
-| `GET /applications/:id/pdf`        | PDF de la dernière révision                                                                                              |
-| `GET /applications/:id`            | État, contenu, alertes et PDF de la dernière révision                                                                    |
+| Route                              | Effet                                                                                                                                                                                  |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /health`                      | État de PostgreSQL et Redis ; `503` si l'un manque                                                                                                                                     |
+| `POST /profiles`                   | Crée un utilisateur et son profil                                                                                                                                                      |
+| `POST /profiles/lookup`            | Retrouve un profil : `{"email":…}`                                                                                                                                                     |
+| `POST /profiles/resume-imports`    | Lit un CV : corps PDF brut en `application/pdf`, 5 Mo au plus                                                                                                                          |
+| `GET /profiles/resume-imports/:id` | Suivi, puis brouillon de profil ; effacé après une heure                                                                                                                               |
+| `GET /profiles/:userId`            | Dernière version du profil                                                                                                                                                             |
+| `PUT /profiles/:userId`            | Ajoute une version                                                                                                                                                                     |
+| `PUT /profiles/:userId/resume`     | Conserve un CV à la place du précédent : `?fileName=…`, corps PDF brut                                                                                                                 |
+| `GET /profiles/:userId/resume`     | CV conservé, en PDF                                                                                                                                                                    |
+| `DELETE /profiles/:userId`         | Efface l'utilisateur et ses versions ; `409` s'il a des candidatures                                                                                                                   |
+| `GET /jobs?userId=…`               | Offres classées d'une étape : `status` vaut `NEW` (par défaut), `TO_PREPARE`, `READY`, `SENT` ou `DISCARDED` ; filtres `q`, `minScore`, `remote`, `contract`, `stack`, `place`, `page` |
+| `GET /jobs/overview?userId=…`      | Nombre d'offres à trier et de dossiers prêts, date de la dernière collecte                                                                                                             |
+| `GET /jobs/:id?userId=…`           | Offre annotée                                                                                                                                                                          |
+| `PUT /jobs/:id/triage`             | Trie une offre : `{"userId":…,"decision":"KEPT"}`, `"PASSED"`, `"APPLIED"` (déjà postulé) ou `null`                                                                                    |
+| `POST /jobs/import`                | Importe une offre : `{"type":"text","offer":…}` ou `{"type":"url","url":…}`                                                                                                            |
+| `POST /jobs/sync`                  | Collecte toutes les sources et rend `{fetched, inserted, skippedDuplicates, errorsBySource}` ; `429` avant une minute                                                                  |
+| `POST /jobs/ingestions`            | Lance la collecte d'une source : `{"source":"nom"}`                                                                                                                                    |
+| `GET /jobs/ingestions/:id`         | Suivi d'une collecte ou d'un import par URL                                                                                                                                            |
+| `POST /applications`               | Adapte le CV à une offre : `{"userId":…,"jobOfferId":…}` ; `422` si le pré-filtre l'écarte                                                                                             |
+| `GET /applications?userId=…`       | Dossiers validés ou envoyés                                                                                                                                                            |
+| `PATCH /applications/:id`          | Valide une révision, la marque envoyée, ou annule cet envoi : `{"status":…,"revisionId":…}` ; `409` si elle est remplacée, refusée ou sans PDF                                         |
+| `GET /applications/:id/pdf`        | PDF de la dernière révision                                                                                                                                                            |
+| `GET /applications/:id`            | État, contenu, alertes et PDF de la dernière révision                                                                                                                                  |
 
 `resume` choisit le CV : `"OPTIMIZED"` réécrit le CV importé pour l'offre en gardant sa mise en page, `"IMPORTED"` l'envoie tel quel, sans génération, et `"TAILORED"` (par défaut) en compose un autre. `"forceCoverLetter": true` demande une lettre même si l'offre n'en réclame pas.
 
