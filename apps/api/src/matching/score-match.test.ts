@@ -74,7 +74,18 @@ describe('scoreMatch', () => {
     expect(scoreMatch(ideal, elsewhere, 0.6, TODAY)).toEqual(scoreMatch(ideal, offer, 0.6, TODAY));
   });
 
-  it('additionne les critères et reste dans les bornes sur une offre vide', () => {
+  it('ne note pas un contrat non précisé et rapporte le total aux autres critères', () => {
+    const unknown = { ...offer, contractType: 'UNKNOWN' } as const;
+    const perfect = scoreMatch(ideal, unknown, 0.6, TODAY);
+    expect(perfect).toMatchObject({ totalScore: 100, breakdown: { contract: { score: null } } });
+    expect(matchBreakdownSchema.parse(perfect)).toEqual(perfect);
+    // 55 + 0 + 15 sur 90.
+    expect(scoreMatch(ideal, { ...unknown, title: 'Comptable' }, 0.6, TODAY).totalScore).toBe(78);
+    const excluded = profile({ criteria: { excludedTitleKeywords: ['backend'] } });
+    expect(scoreContract(excluded, unknown).score).toBe(0);
+  });
+
+  it('reste dans les bornes sur une offre vide', () => {
     const vague = {
       ...offer,
       title: '?',
@@ -84,9 +95,8 @@ describe('scoreMatch', () => {
       descriptionRaw: '-',
     } as const;
     for (const candidate of [ideal, profile()]) {
-      const match = matchBreakdownSchema.parse(scoreMatch(candidate, vague, null, TODAY));
-      const sum = Object.values(match.breakdown).reduce((total, { score }) => total + score, 0);
-      expect(match.totalScore).toBe(sum);
+      const match = scoreMatch(candidate, vague, null, TODAY);
+      expect(matchBreakdownSchema.parse(match)).toEqual(match);
     }
   });
 

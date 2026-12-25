@@ -9,7 +9,7 @@ function skillsReason({ matched, missing }: MatchBreakdown['breakdown']['skills'
   return `${String(matched.length)} sur ${String(asked)} dans votre CV`;
 }
 
-/** Les quatre critères du score : leur somme donne le total affiché. */
+/** Les quatre critères du score ; le total affiché ne compte que ceux qui sont notés. */
 export function ScoreBreakdown({ breakdown }: Pick<MatchBreakdown, 'breakdown'>) {
   return (
     <dl className="grid gap-3 text-sm">
@@ -19,18 +19,24 @@ export function ScoreBreakdown({ breakdown }: Pick<MatchBreakdown, 'breakdown'>)
         return (
           <div
             key={key}
-            className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 sm:grid-cols-[104px_96px_56px_minmax(0,1fr)]"
+            className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 sm:grid-cols-[104px_96px_64px_minmax(0,1fr)]"
           >
             <dt className="font-medium">{CRITERION_LABELS[key]}</dt>
             <dd aria-hidden className="bg-raised hidden h-1 rounded-sm sm:block">
               <div
                 className="bg-accent h-full rounded-sm"
-                style={{ width: `${String((100 * score) / max)}%` }}
+                style={{ width: `${String((100 * (score ?? 0)) / max)}%` }}
               />
             </dd>
             <dd className="text-right tabular-nums">
-              {score}
-              <span className="text-muted"> / {max}</span>
+              {score === null ? (
+                <span className="text-muted">Non noté</span>
+              ) : (
+                <>
+                  {score}
+                  <span className="text-muted"> / {max}</span>
+                </>
+              )}
             </dd>
             <dd className="text-soft col-span-2 sm:col-span-1">{reason}</dd>
           </div>

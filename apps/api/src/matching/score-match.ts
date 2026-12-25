@@ -12,8 +12,9 @@ export type ScorableOffer = Pick<
 
 /**
  * Score sur 100, sans appel externe : les mêmes entrées donnent toujours le même résultat.
- * Un niveau ou un contrat absent de l'offre vaut environ la moitié des points. Le lieu et le mode de
- * travail ne comptent pas : ils servent seulement à filtrer (`prefilter`).
+ * Un niveau absent de l'offre vaut environ la moitié des points ; un contrat absent n'est pas noté, et le
+ * total se rapporte aux autres critères. Le lieu et le mode de travail servent seulement à filtrer
+ * (`prefilter`).
  */
 export function scoreMatch(
   profile: MasterProfile,
@@ -37,7 +38,14 @@ export function scoreMatch(
     experience: scoreExperience(profile, offer, text, today),
     contract: scoreContract(profile, offer),
   } as const;
-  const totalScore = Object.values(breakdown).reduce((sum, { score }) => sum + score, 0);
+  let points = 0;
+  let available = 0;
+  for (const { score, max } of Object.values(breakdown)) {
+    if (score === null) continue;
+    points += score;
+    available += max;
+  }
+  const totalScore = Math.round((100 * points) / available);
   return { totalScore, label: matchLabel(totalScore), breakdown };
 }
 
@@ -54,12 +62,12 @@ export function scoreContract(profile: MasterProfile, offer: ScorableOffer) {
   if (refusals.length) {
     return { score: 0, max, reason: `Éliminatoire : ${refusals.join(' ; ')}` } as const;
   }
+  if (offer.contractType === 'UNKNOWN') {
+    return { score: null, max, reason: 'Contrat non précisé, à vérifier' } as const;
+  }
   const { contractTypes } = profile.searchCriteria;
   if (contractTypes.length === 0) {
     return { score: max, max, reason: 'Aucun contrat imposé' } as const;
-  }
-  if (offer.contractType === 'UNKNOWN') {
-    return { score: 5, max, reason: 'Contrat non précisé' } as const;
   }
   return contractTypes.includes(offer.contractType)
     ? ({ score: max, max, reason: 'Contrat recherché' } as const)
