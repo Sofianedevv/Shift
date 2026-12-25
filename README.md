@@ -33,12 +33,14 @@ Renseigner `OPENAI_API_KEY` dans `.env` pour les embeddings et la rédaction. D�
 
 ## Interface
 
-| Page         | Rôle                                                                                                                 |
-| ------------ | -------------------------------------------------------------------------------------------------------------------- |
-| `/profile`   | Ouvre ou crée le CV maître à partir d'une adresse e-mail, puis l'édite ; import d'un CV en PDF, conservé tel quel    |
-| `/jobs`      | Offres classées par score, détail des critères, tri « Garder / Passer / Préparer » ; import par adresse ou par texte |
-| `/jobs/[id]` | Offre annotée ; CV importé optimisé ou tel quel, ou autre CV ; relecture phrase par phrase                           |
-| `/queue`     | Dossiers validés : PDF, message et réponses à copier, passage à « envoyée »                                          |
+| Page         | Rôle                                                                                                              |
+| ------------ | ----------------------------------------------------------------------------------------------------------------- |
+| `/profile`   | Ouvre ou crée le CV maître à partir d'une adresse e-mail, puis l'édite ; import d'un CV en PDF, conservé tel quel |
+| `/jobs`      | Offres à trier, en pile de cartes : à droite ou cœur pour garder, à gauche ou croix pour passer, clic pour ouvrir |
+| `/jobs/list` | Toutes les offres classées par score, avec filtres et détail des critères                                         |
+| `/saved`     | Offres gardées et dossiers en préparation                                                                         |
+| `/jobs/[id]` | Offre annotée ; CV importé optimisé ou tel quel, ou autre CV ; relecture phrase par phrase                        |
+| `/queue`     | Dossiers validés : PDF, message et réponses à copier, passage à « envoyée »                                       |
 
 Le navigateur ne parle qu'à Next, qui appelle l'API. Next n'écoute lui aussi que sur `127.0.0.1`.
 
@@ -93,7 +95,11 @@ Adzuna ne fournit qu'un extrait de chaque description : le score de ces offres r
 
 ```json
 [
-  { "name": "mon-flux", "format": "xml", "url": "https://exemple.fr/offres.rss" },
+  {
+    "name": "mon-flux",
+    "format": "xml",
+    "url": "https://exemple.fr/offres.rss"
+  },
   {
     "name": "mon-api",
     "format": "json",

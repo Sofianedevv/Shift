@@ -15,7 +15,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
     <html lang="fr" className={`${instrument.variable} ${newsreader.variable}`}>
       <body>
         <header className="border-line bg-card border-b">
-          <div className="mx-auto flex h-14 max-w-[1440px] items-center gap-4 px-4 sm:gap-8 sm:px-8">
+          <div className="mx-auto flex h-14 max-w-[1440px] items-center gap-2 px-4 sm:gap-8 sm:px-8">
             <Link href="/jobs" className="text-lg font-semibold">
               Shift
             </Link>

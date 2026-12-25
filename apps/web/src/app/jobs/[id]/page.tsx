@@ -1,4 +1,9 @@
-import { applicationViewSchema, jobDetailSchema, masterProfileViewSchema } from '@shift/shared';
+import {
+  applicationViewSchema,
+  type JobDetail,
+  jobDetailSchema,
+  masterProfileViewSchema,
+} from '@shift/shared';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -44,11 +49,12 @@ export default async function JobPage({ params, searchParams }: PageProps<'/jobs
           {job.match?.discarded && (
             <p className="text-missing mt-3 text-sm">{job.match.justification}</p>
           )}
-          {job.match?.discarded === false && job.status === 'NEW' && (
-            <div className="mt-4">
+          <div className="mt-4 flex flex-wrap items-start gap-2">
+            <ApplyLink job={job} />
+            {job.match?.discarded === false && job.status === 'NEW' && (
               <TriageActions jobId={job.id} title={job.title} triage={job.triage} />
-            </div>
-          )}
+            )}
+          </div>
         </div>
         <Score match={job.match} />
       </header>
@@ -72,4 +78,29 @@ export default async function JobPage({ params, searchParams }: PageProps<'/jobs
       </div>
     </>
   );
+}
+
+/** Shift n'envoie rien : l'utilisateur postule chez l'employeur (ADR-003). */
+function ApplyLink({ job }: { job: JobDetail }) {
+  if (job.applyUrl !== null) {
+    return (
+      <a
+        href={job.applyUrl}
+        target="_blank"
+        rel="noreferrer"
+        className="button button-primary"
+        title="Ouvre l’annonce d’origine"
+      >
+        Postuler
+      </a>
+    );
+  }
+  if (job.applyEmail !== null) {
+    return (
+      <a href={`mailto:${encodeURIComponent(job.applyEmail)}`} className="button button-primary">
+        Postuler par e-mail
+      </a>
+    );
+  }
+  return null;
 }

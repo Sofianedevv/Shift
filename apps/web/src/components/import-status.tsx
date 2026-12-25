@@ -9,9 +9,9 @@ function describe({
   if (status === 'FAILED') return `Import impossible : ${failureReason ?? 'motif inconnu.'}`;
   if (status !== 'SUCCEEDED') return 'Lecture de la page de l’offre…';
   if (createdCount > 0) {
-    return 'Offre ajoutée. Si elle n’apparaît pas ci-dessous, vos critères l’ont écartée.';
+    return 'Offre ajoutée. Elle prend sa place dans la pile selon son score, sauf si vos critères l’écartent.';
   }
-  if (duplicateCount > 0) return 'Cette offre était déjà dans votre liste.';
+  if (duplicateCount > 0) return 'Cette offre était déjà connue.';
   return 'Cette page ne contient pas d’offre complète. Collez plutôt le texte de l’annonce.';
 }
 

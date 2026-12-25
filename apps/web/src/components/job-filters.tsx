@@ -21,7 +21,7 @@ export function JobFilters({
     <Form
       // Un nouveau jeu de filtres recrée les champs avec leurs valeurs.
       key={JSON.stringify(filter)}
-      action="/jobs"
+      action="/jobs/list"
       className="mt-8 grid grid-cols-2 items-end gap-3 lg:grid-cols-4"
     >
       <SelectField
@@ -64,7 +64,7 @@ export function JobFilters({
           Filtrer
         </button>
         {filtered && (
-          <Link href="/jobs" className="link text-sm">
+          <Link href="/jobs/list" className="link text-sm">
             Effacer
           </Link>
         )}
