@@ -106,7 +106,7 @@ export class JobFeedService {
     };
   }
 
-  /** Garde ou passe une offre ; `null` la remet à étudier. */
+  /** Garde ou passe une offre, ou la déclare postulée ; `null` la remet à étudier. */
   async triage(jobOfferId: string, { userId, decision }: TriageOffer): Promise<void> {
     if (decision === null) {
       await this.prisma.offerTriage.deleteMany({ where: { userId, jobOfferId } });
@@ -156,7 +156,7 @@ export function feedWhere(
       prefilterPassed: true,
       jobOffer: { ...undrafted, triages: { none: { userId } } },
     });
-  } else if (status === 'KEPT' || status === 'PASSED') {
+  } else if (status === 'KEPT' || status === 'PASSED' || status === 'APPLIED') {
     conditions.push({
       jobOffer: { ...undrafted, triages: { some: { userId, decision: status } } },
     });

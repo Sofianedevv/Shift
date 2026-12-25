@@ -19,13 +19,16 @@ it('masque par défaut les offres écartées ou passées, sauf candidature comme
   expect(where({ status: 'DISCARDED' })).toEqual([{ prefilterPassed: false }]);
 });
 
-it('sépare les offres à étudier, gardées et passées', () => {
+it('sépare les offres à étudier, gardées et postulées', () => {
   const drafts = { none: { userId: 'moi' } };
   expect(where({ status: 'NEW' })).toEqual([
     { prefilterPassed: true, jobOffer: { drafts, triages: { none: { userId: 'moi' } } } },
   ]);
   expect(where({ status: 'KEPT' })).toEqual([
     { jobOffer: { drafts, triages: { some: { userId: 'moi', decision: 'KEPT' } } } },
+  ]);
+  expect(where({ status: 'APPLIED' })).toEqual([
+    { jobOffer: { drafts, triages: { some: { userId: 'moi', decision: 'APPLIED' } } } },
   ]);
 });
 

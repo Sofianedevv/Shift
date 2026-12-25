@@ -8,6 +8,7 @@ import { triageOffer } from '../lib/actions';
 const DECISIONS = [
   ['KEPT', 'Garder'],
   ['PASSED', 'Passer'],
+  ['APPLIED', 'J’ai postulé'],
 ] as const;
 
 /** Le choix s'affiche aussitôt ; un refus de l'API rétablit l'état enregistré. */
@@ -26,6 +27,12 @@ export function TriageActions({
   const [current, setCurrent] = useOptimistic(triage);
   const [error, setError] = useState<string | null>(null);
 
+  // Dans une liste, on ne déclare une candidature que pour une offre déjà gardée.
+  const decisions = DECISIONS.filter(
+    ([decision]) =>
+      decision !== 'APPLIED' || !prepare || current === 'KEPT' || current === 'APPLIED',
+  );
+
   const decide = (decision: TriageDecision | null) => {
     startTransition(async () => {
       setCurrent(decision);
@@ -37,14 +44,16 @@ export function TriageActions({
   return (
     <div role="group" aria-label={`Trier : ${title}`} className="relative grid gap-2">
       <div className="flex flex-wrap gap-2">
-        {DECISIONS.map(([decision, label]) => (
+        {decisions.map(([decision, label]) => (
           <button
             key={decision}
             type="button"
             aria-pressed={current === decision}
             className="button aria-pressed:border-accent aria-pressed:text-accent px-3"
             onClick={() => {
-              decide(current === decision ? null : decision);
+              // Une candidature déclarée par erreur retrouve sa place parmi les offres gardées.
+              if (current !== decision) decide(decision);
+              else decide(decision === 'APPLIED' ? 'KEPT' : null);
             }}
           >
             {label}

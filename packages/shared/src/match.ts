@@ -27,8 +27,11 @@ export const matchBreakdownSchema = z.strictObject({
 
 export type MatchBreakdown = z.infer<typeof matchBreakdownSchema>;
 
-/** Tri de l'utilisateur : une offre gardée est mise de côté, une offre passée quitte le feed. */
-export const triageDecisionSchema = z.enum(['KEPT', 'PASSED']);
+/**
+ * Tri de l'utilisateur : une offre gardée est mise de côté, une offre passée quitte le feed. `APPLIED` :
+ * l'utilisateur déclare avoir postulé lui-même, Shift n'envoie rien.
+ */
+export const triageDecisionSchema = z.enum(['KEPT', 'PASSED', 'APPLIED']);
 
 export type TriageDecision = z.infer<typeof triageDecisionSchema>;
 

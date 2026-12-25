@@ -220,3 +220,26 @@ test('choisit contrats et villes dans le profil, ce qui filtre les offres', asyn
     await expect(titles(page)).toHaveCount(3, { timeout: 500 });
   }).toPass();
 });
+
+test('déclare une candidature, puis se ravise', async ({ page, request }) => {
+  await openFeed(page, request);
+  await page.getByRole('button', { name: 'Garder' }).click();
+  await expect(card(page)).toHaveText(MIDDLE);
+  await page.goto('/saved');
+  const applied = page.getByRole('region', { name: 'Déjà postulé' });
+  await row(page, BEST).getByRole('button', { name: 'J’ai postulé' }).click();
+  await expect(applied.getByRole('heading', { name: BEST })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Aucune offre gardée' })).toBeVisible();
+
+  await row(page, BEST).getByRole('link', { name: BEST }).click();
+  const button = page.getByRole('button', { name: 'J’ai postulé' });
+  await expect(button).toHaveAttribute('aria-pressed', 'true');
+  await button.click();
+  await expect(page.getByRole('button', { name: 'Garder' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await page.goto('/saved');
+  await expect(titles(page)).toHaveText([BEST]);
+  await expect(applied).toHaveCount(0);
+});

@@ -22,6 +22,7 @@ export const STATUS_FILTER_LABELS: Record<NonNullable<JobFilter['status']>, stri
   PREPARING: STATUS_LABELS.PREPARING,
   READY_TO_SEND: STATUS_LABELS.READY_TO_SEND,
   SENT: STATUS_LABELS.SENT,
+  APPLIED: 'Déjà postulé',
   PASSED: 'Passées',
   DISCARDED: 'Écartées par vos critères',
 };

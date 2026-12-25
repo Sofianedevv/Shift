@@ -38,7 +38,7 @@ Renseigner `OPENAI_API_KEY` dans `.env` pour les embeddings et la rédaction. D�
 | `/profile`   | Ouvre ou crée le profil à partir d'une adresse e-mail, puis l'édite ; contrats et villes recherchés en tête de page ; import d'un CV en PDF, conservé tel quel |
 | `/jobs`      | Offres à trier, en pile de cartes : à droite ou cœur pour garder, à gauche ou croix pour passer, clic pour ouvrir                                              |
 | `/jobs/list` | Toutes les offres classées par score, avec filtres et détail des critères                                                                                      |
-| `/saved`     | Offres gardées et dossiers en préparation                                                                                                                      |
+| `/saved`     | Offres gardées, dossiers en préparation et offres où l'on a déjà postulé                                                                                       |
 | `/jobs/[id]` | Offre annotée ; CV importé optimisé ou tel quel, ou autre CV ; relecture phrase par phrase                                                                     |
 | `/queue`     | Dossiers validés : PDF, message et réponses à copier, passage à « envoyée »                                                                                    |
 
@@ -60,7 +60,7 @@ Le navigateur ne parle qu'à Next, qui appelle l'API. Next n'écoute lui aussi q
 | `DELETE /profiles/:userId`         | Efface l'utilisateur et ses versions ; `409` s'il a des candidatures                                                     |
 | `GET /jobs?userId=…`               | Offres classées ; filtres `status`, `minScore`, `remote`, `stack`, `place`, `page`                                       |
 | `GET /jobs/:id?userId=…`           | Offre annotée                                                                                                            |
-| `PUT /jobs/:id/triage`             | Garde ou passe une offre : `{"userId":…,"decision":"KEPT"}`, `"PASSED"` ou `null`                                        |
+| `PUT /jobs/:id/triage`             | Trie une offre : `{"userId":…,"decision":"KEPT"}`, `"PASSED"`, `"APPLIED"` (déjà postulé) ou `null`                      |
 | `POST /jobs/import`                | Importe une offre : `{"type":"text","offer":…}` ou `{"type":"url","url":…}`                                              |
 | `POST /jobs/sync`                  | Collecte toutes les sources et rend `{fetched, inserted, skippedDuplicates, errorsBySource}` ; `429` avant une minute    |
 | `POST /jobs/ingestions`            | Lance la collecte d'une source : `{"source":"nom"}`                                                                      |

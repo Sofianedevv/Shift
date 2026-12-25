@@ -51,7 +51,7 @@ export default async function JobPage({ params, searchParams }: PageProps<'/jobs
           )}
           <div className="mt-4 flex flex-wrap items-start gap-2">
             <ApplyLink job={job} />
-            {job.match?.discarded === false && job.status === 'NEW' && (
+            {job.match && job.status === 'NEW' && (!job.match.discarded || job.triage !== null) && (
               <TriageActions jobId={job.id} title={job.title} triage={job.triage} />
             )}
           </div>

@@ -50,6 +50,8 @@ enum ResumeMode {
 enum TriageDecision {
   KEPT
   PASSED
+  /// L'utilisateur déclare avoir postulé chez l'employeur, sans dossier Shift.
+  APPLIED
 }
 
 enum DraftStatus {
