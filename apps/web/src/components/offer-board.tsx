@@ -1,6 +1,6 @@
 'use client';
 
-import type { JobFeed, JobFilter, TriageDecision } from '@shift/shared';
+import type { JobFeed, JobFilter, ResumeMode } from '@shift/shared';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
   type ReactNode,
@@ -18,14 +18,14 @@ import { useOfferText } from '../lib/offer-text';
 import { OfferActions, OfferBody, OfferTitle } from './offer-panel';
 import { OfferRow, rowId } from './offer-row';
 import { ShortcutHints } from './shortcut-hints';
+import type { Decision } from './triage-buttons';
 import { Sheet } from './ui/sheet';
 import { useToast } from './ui/toast';
 
 const DETAIL = 'Détail de l’offre';
 
-const TRIAGE_MESSAGES: Record<TriageDecision, string> = {
-  KEPT: 'Offre gardée',
-  PASSED: 'Offre écartée',
+const TRIAGE_MESSAGES: Record<Decision, string> = {
+  KEPT: 'Offre ajoutée à votre liste « À préparer »',
   APPLIED: 'Candidature notée comme envoyée',
 };
 
@@ -50,11 +50,13 @@ function focusRow(jobId: string) {
 export function OfferBoard({
   items,
   status,
+  hasResume,
   empty,
   children,
 }: {
   items: JobFeed['items'];
   status: JobFilter['status'];
+  hasResume: boolean;
   /** Remplace la liste quand elle n'a plus rien à montrer. */
   empty: ReactNode;
   /** Suite de la liste : la pagination. */
@@ -66,16 +68,28 @@ export function OfferBoard({
   const [letters, setLetters] = useShortcuts();
   const opened = useSearchParams().get('offer');
   const [cursor, setCursor] = useState(opened);
-  /** Copie de l'offre ouverte : la feuille garde son contenu pendant qu'elle se referme. */
-  const [sheetJob, setSheetJob] = useState(() => items.find(({ id }) => id === opened));
+  /**
+   * Copie de l'offre ouverte et sa place dans la liste : elle reste affichée quand une action la
+   * change d'étape, et la feuille garde son contenu pendant qu'elle se referme.
+   */
+  const [held, setHeld] = useState(() => {
+    const at = items.findIndex(({ id }) => id === opened);
+    const job = items[at];
+    return job && { job, at };
+  });
   const [jobs, change] = useOptimistic(
     items,
     (current, { id, ...update }: Pick<Job, 'id'> & Partial<Job>) =>
       current.map((job) => (job.id === id ? { ...job, ...update } : job)),
   );
-  const visible = jobs.filter((job) => feedStatusOf(job) === status);
+  const inStage = jobs.filter((job) => feedStatusOf(job) === status);
+  const visible =
+    isWide && held?.job.id === cursor && !inStage.some(({ id }) => id === cursor)
+      ? inStage.toSpliced(held.at, 0, held.job)
+      : inStage;
   const selected = visible.find(({ id }) => id === cursor) ?? visible[0];
-  const sheetOpen = !isWide && opened !== null && sheetJob !== undefined;
+  const sheetOpen = !isWide && opened !== null && held !== undefined;
+  const sheetJob = held?.job;
   const shown = isWide ? selected : sheetOpen ? sheetJob : undefined;
   const [text, retry] = useOfferText(shown?.id);
   const panel = useRef<HTMLElement>(null);
@@ -111,11 +125,11 @@ export function OfferBoard({
 
   function open(job: Job, fromKeyboard: boolean) {
     setCursor(job.id);
+    setHeld({ job, at: visible.findIndex(({ id }) => id === job.id) });
     if (isWide) {
       if (fromKeyboard) panel.current?.focus();
       return;
     }
-    setSheetJob(job);
     pushed.current = true;
     window.history.pushState(null, '', addressOf(job.id));
   }
@@ -133,47 +147,49 @@ export function OfferBoard({
     focusRow(next.id);
   }
 
-  /** Applique le changement sans attendre ; un refus de l'API rétablit la ligne. */
+  /** Applique le changement sans attendre, l'offre restant ouverte ; un refus de l'API le rétablit. */
   function act(
     job: Job,
     update: Partial<Pick<Job, 'status' | 'triage'>>,
     work: () => Promise<ActionState>,
-    done: Parameters<typeof toast>[0],
+    done?: Parameters<typeof toast>[0],
   ) {
-    if (feedStatusOf({ ...job, ...update }) !== status) {
-      const at = visible.findIndex(({ id }) => id === job.id);
-      const next = visible[at + 1] ?? visible[at - 1];
-      setCursor(next?.id ?? null);
-      // Sinon le focus se perdrait avec la ligne qui quitte la liste.
-      if (next && document.activeElement?.id === rowId(job.id)) focusRow(next.id);
-    }
-    if (sheetOpen) closeSheet();
+    const at = visible.findIndex(({ id }) => id === job.id);
+    // Annuler depuis le message ne doit pas remplacer une autre offre ouverte dans la feuille.
+    setHeld((current) =>
+      isWide || current?.job.id === job.id ? { job: { ...job, ...update }, at } : current,
+    );
+    setCursor(job.id);
     startTransition(async () => {
       change({ id: job.id, ...update });
       const failure = await work();
-      toast(failure ? { message: failure.error, tone: 'danger' } : done);
+      if (failure) {
+        setHeld((current) => (current?.job.id === job.id ? { job, at } : current));
+        toast({ message: failure.error, tone: 'danger' });
+      } else if (done) toast(done);
     });
   }
 
-  function triage(job: Job, decision: TriageDecision | null) {
+  function triage(job: Job, decision: Decision | null) {
     act(job, { triage: decision }, () => triageOffer(job.id, decision), {
-      message: decision === null ? 'Offre remise à trier' : TRIAGE_MESSAGES[decision],
+      message: decision === null ? 'Offre retirée de votre liste' : TRIAGE_MESSAGES[decision],
       action: {
         label: 'Annuler',
         run: () => {
-          setCursor(job.id);
-          startTransition(async () => {
-            const failure = await triageOffer(job.id, job.triage);
-            if (failure) toast({ message: failure.error, tone: 'danger' });
-          });
+          act({ ...job, triage: decision }, { triage: job.triage }, () =>
+            triageOffer(job.id, job.triage),
+          );
         },
       },
     });
   }
 
-  function prepare(job: Job) {
-    act(job, { status: 'PREPARING' }, () => prepareOffer(job.id), {
-      message: 'Dossier en préparation…',
+  function prepare(job: Job, mode: ResumeMode) {
+    // Un CV envoyé tel quel n'a rien à relire : son dossier est prêt aussitôt.
+    const ready = mode === 'IMPORTED';
+    const status = ready ? 'READY_TO_SEND' : 'PREPARING';
+    act(job, { status }, () => prepareOffer(job.id, mode), {
+      message: ready ? 'Dossier prêt à envoyer' : 'Dossier en préparation…',
       action: {
         label: 'Ouvrir',
         run: () => {
@@ -193,7 +209,7 @@ export function OfferBoard({
     else if ((key === 'ArrowUp' && !inPanel) || letter === 'k') move(-1);
     else if (key === 'Enter' && target === document.body) open(selected, true);
     // Une lettre tenue enfoncée trierait toute la liste.
-    else if (!event.repeat && ['s', 'd', 'p'].includes(letter)) {
+    else if (!event.repeat && ['s', 'p'].includes(letter)) {
       // Le raccourci actionne le bouton affiché : mêmes règles, et rien si l'action est impossible.
       panel.current?.querySelector<HTMLElement>(`[aria-keyshortcuts="${letter}"]`)?.click();
     } else return;
@@ -236,7 +252,12 @@ export function OfferBoard({
               <header className="bg-card border-line sticky top-0 z-1 border-b px-8 pt-6 pb-4">
                 <OfferTitle job={selected} />
                 <div className="mt-4">
-                  <OfferActions job={selected} onPrepare={prepare} onTriage={triage} />
+                  <OfferActions
+                    job={selected}
+                    hasResume={hasResume}
+                    onPrepare={prepare}
+                    onTriage={triage}
+                  />
                 </div>
               </header>
               <OfferBody job={selected} text={text} onRetry={retry} />
@@ -249,6 +270,7 @@ export function OfferBoard({
       {selected && (
         <ShortcutHints
           job={selected}
+          hasResume={hasResume}
           enabled={letters}
           onToggle={() => {
             setLetters(!letters);
@@ -261,7 +283,16 @@ export function OfferBoard({
           side="bottom"
           label={DETAIL}
           onClose={closeSheet}
-          footer={sheetJob && <OfferActions job={sheetJob} onPrepare={prepare} onTriage={triage} />}
+          footer={
+            sheetJob && (
+              <OfferActions
+                job={sheetJob}
+                hasResume={hasResume}
+                onPrepare={prepare}
+                onTriage={triage}
+              />
+            )
+          }
         >
           {sheetJob && (
             <>

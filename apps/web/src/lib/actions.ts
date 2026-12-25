@@ -104,7 +104,7 @@ export async function syncOffers(): Promise<ActionState | SyncResult> {
   }
 }
 
-/** Garde ou passe une offre, ou la déclare postulée ; `null` annule. */
+/** Met une offre dans la liste, ou la déclare postulée ; `null` annule. */
 export async function triageOffer(
   jobOfferId: string,
   decision: TriageDecision | null,
@@ -194,15 +194,17 @@ export async function prepareApplication(
   });
 }
 
-/** En un clic : réécrit le CV importé pour l'offre, ou en compose un si aucun ne l'a été. */
-export async function prepareOffer(jobOfferId: string): Promise<ActionState> {
+/** En un clic depuis la liste : une lettre n'est rédigée que si l'offre en demande une. */
+export async function prepareOffer(
+  jobOfferId: string,
+  resume: CreateApplication['resume'],
+): Promise<ActionState> {
   const userId = await requireUserId();
   const id = z.uuid().parse(jobOfferId);
   return attempt(async () => {
-    const { resume } = await api(`/profiles/${userId}`, masterProfileViewSchema);
     await api('/applications', applicationViewSchema, {
       method: 'POST',
-      body: { userId, jobOfferId: id, resume: resume ? 'OPTIMIZED' : 'TAILORED' },
+      body: { userId, jobOfferId: id, resume },
     });
     refresh();
   });

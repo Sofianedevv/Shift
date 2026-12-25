@@ -137,6 +137,7 @@ export const applicationViewSchema = z.strictObject({
         failureReason: z.string().nullable(),
         fileName: z.string().nullable(),
         pageCount: z.number().nullable(),
+        letterFileName: z.string().nullable(),
       })
       .nullable(),
   }),
@@ -163,6 +164,8 @@ export const applicationQueueSchema = z.array(
       applyEmail: z.string().nullable(),
     }),
     pdf: z.strictObject({ fileName: z.string(), pageCount: z.number().nullable() }).nullable(),
+    /** PDF de la lettre, s'il a été produit. */
+    letterFileName: z.string().nullable(),
     email: z.strictObject({ subject: z.string(), body: z.string() }),
     answers: z.array(z.strictObject({ label: z.string(), value: z.string() })),
     /** L'offre réclame une lettre : le dossier peut en manquer, avec un CV envoyé tel quel. */

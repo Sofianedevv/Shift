@@ -22,7 +22,11 @@ export function TodoList({ overview }: { overview: JobOverview }) {
     },
     {
       count: keptOffers,
-      label: plural(keptOffers, 'offre gardée sans dossier', 'offres gardées sans dossier'),
+      label: plural(
+        keptOffers,
+        'offre de votre liste sans dossier',
+        'offres de votre liste sans dossier',
+      ),
       action: 'Choisir une offre',
       href: '/jobs?status=TO_PREPARE',
     },

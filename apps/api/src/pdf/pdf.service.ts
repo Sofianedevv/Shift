@@ -14,7 +14,8 @@ import { PrismaService } from '../database/prisma.service.js';
 import { JobQueues } from '../queues/job-queues.service.js';
 import { RunError } from '../queues/run-error.js';
 import { executeRun, recoverRuns } from '../queues/run-lifecycle.js';
-import { resumeFileName } from './file-name.js';
+import { documentFileName } from './file-name.js';
+import { renderLetterHtml } from './letter-template.js';
 import { PdfRenderer } from './pdf-renderer.js';
 import { ResumeEditor } from './resume-editor.js';
 import { renderResumeHtml, TEMPLATE_VERSION } from './resume-template.js';
@@ -59,11 +60,19 @@ export class PdfService {
         : await this.compose(profile, content);
 
     // Un dossier par révision : deux candidats peuvent viser le même poste.
-    const { company, title } = revision.draft.jobOffer;
-    const fileName = resumeFileName(company, title);
+    const offer = revision.draft.jobOffer;
+    const fileName = documentFileName('CV', offer.company, offer.title);
     const path = `${revision.id}/${fileName}`;
     await mkdir(join(this.env.PDF_DIR, revision.id), { recursive: true });
     await writeFile(join(this.env.PDF_DIR, path), pdf);
+    let letter = null;
+    if (content.coverLetter) {
+      const html = renderLetterHtml(profile, content.coverLetter, offer);
+      const letterFileName = documentFileName('Lettre', offer.company, offer.title);
+      const printed = await this.renderer.print(html);
+      await writeFile(join(this.env.PDF_DIR, revision.id, letterFileName), printed.pdf);
+      letter = { letterFileName, letterInputHash: hash(html) };
+    }
     await this.prisma.pdfRender.updateMany({
       where: { id, token },
       data: {
@@ -74,6 +83,7 @@ export class PdfService {
         pageCount,
         templateVersion,
         inputHash,
+        ...letter,
       },
     });
   }

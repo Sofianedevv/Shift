@@ -109,7 +109,13 @@ it.each([
 });
 
 describe('stageOf', () => {
-  const pdf = { status: 'PENDING', failureReason: null, fileName: null, pageCount: null } as const;
+  const pdf = {
+    status: 'PENDING',
+    failureReason: null,
+    fileName: null,
+    pageCount: null,
+    letterFileName: null,
+  } as const;
   const revision = {
     id: 'rev',
     status: 'PENDING',

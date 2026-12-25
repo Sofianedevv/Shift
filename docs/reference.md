@@ -32,7 +32,7 @@ Le thème suit celui du système ; le choix « Clair » ou « Sombre », en bas 
 | `GET /profiles/:userId/resume`     | CV conservé, en PDF                                                                                                                                                                    |
 | `DELETE /profiles/:userId`         | Efface l'utilisateur et ses versions ; `409` s'il a des candidatures                                                                                                                   |
 | `GET /jobs?userId=…`               | Offres classées d'une étape : `status` vaut `NEW` (par défaut), `TO_PREPARE`, `READY`, `SENT` ou `DISCARDED` ; filtres `q`, `minScore`, `remote`, `contract`, `stack`, `place`, `page` |
-| `GET /jobs/overview?userId=…`      | Offres à trier, dossiers prêts ou à terminer, offres gardées sans dossier, date de la dernière collecte                                                                                |
+| `GET /jobs/overview?userId=…`      | Offres à trier, dossiers prêts ou à terminer, offres de la liste sans dossier, date de la dernière collecte                                                                            |
 | `GET /jobs/:id?userId=…`           | Offre annotée                                                                                                                                                                          |
 | `PUT /jobs/:id/triage`             | Trie une offre : `{"userId":…,"decision":"KEPT"}`, `"PASSED"`, `"APPLIED"` (déjà postulé) ou `null`                                                                                    |
 | `POST /jobs/import`                | Importe une offre : `{"type":"text","offer":…}` ou `{"type":"url","url":…}`                                                                                                            |
@@ -43,6 +43,7 @@ Le thème suit celui du système ; le choix « Clair » ou « Sombre », en bas 
 | `GET /applications?userId=…`       | Dossiers validés ou envoyés                                                                                                                                                            |
 | `GET /applications/sent?userId=…`  | Candidatures envoyées ou déclarées, avec leur date, les plus récentes d'abord                                                                                                          |
 | `PATCH /applications/:id`          | Valide une révision, la marque envoyée, ou annule cet envoi : `{"status":…,"revisionId":…}` ; `409` si elle est remplacée, refusée ou sans PDF                                         |
+| `GET /applications/:id/letter`     | PDF de la lettre de la dernière révision ; `404` sans lettre                                                                                                                           |
 | `GET /applications/:id/pdf`        | PDF de la dernière révision                                                                                                                                                            |
 | `GET /applications/:id`            | État, contenu, alertes et PDF de la dernière révision                                                                                                                                  |
 
