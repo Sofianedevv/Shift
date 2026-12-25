@@ -5,7 +5,7 @@ export default function Loading() {
   return (
     <>
       <TopBar title="Accueil" />
-      <div className="grid max-w-5xl gap-8 px-4 py-6 lg:px-6">
+      <div className="mx-auto grid max-w-5xl gap-8 px-4 py-6 lg:px-6">
         <div className="panel divide-line grid grid-cols-2 divide-x">
           {Array.from({ length: 2 }, (_, index) => (
             <div key={index} className="px-5 py-4 lg:px-6">

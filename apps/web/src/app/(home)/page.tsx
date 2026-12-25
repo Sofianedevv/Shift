@@ -30,7 +30,7 @@ export default async function HomePage() {
   return (
     <>
       <TopBar title="Accueil" />
-      <div className="grid max-w-5xl gap-8 px-4 py-6 lg:px-6">
+      <div className="mx-auto grid max-w-5xl gap-8 px-4 py-6 lg:px-6">
         <dl className="panel divide-line grid grid-cols-2 divide-x">
           {figures.map(({ label, value }) => (
             <div key={label} className="px-5 py-4 lg:px-6">
