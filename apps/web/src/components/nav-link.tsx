@@ -23,7 +23,7 @@ export function NavLink({
     <Link
       href={href}
       aria-current={current ? 'page' : undefined}
-      className="text-soft hover:text-ink aria-[current=page]:bg-accent-wash aria-[current=page]:text-accent flex h-8 items-center gap-2.5 rounded-lg pr-1.5 pl-2 font-medium transition-colors"
+      className="text-soft hover:text-ink aria-[current=page]:text-accent flex h-8 items-center gap-2.5 rounded-lg pr-1.5 pl-2 font-medium transition-colors"
     >
       <Icon name={icon} />
       {label}

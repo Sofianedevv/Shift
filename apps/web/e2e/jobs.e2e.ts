@@ -417,6 +417,25 @@ test('suit le thème du système, puis celui choisi', async ({ page, request }) 
   await expect(theme).toHaveValue('dark');
 });
 
+test('fait glisser le repère de la navigation vers la page ouverte', async ({ page, request }) => {
+  await signIn(page, request);
+  await page.goto('/');
+  const nav = page.getByRole('navigation', { name: 'Principale' });
+  const mark = nav.locator('.nav-mark');
+  await mark.evaluate((element) => {
+    element.addEventListener('transitionend', () => {
+      element.dataset.slides = String(Number(element.dataset.slides ?? 0) + 1);
+    });
+  });
+  for (const [index, name] of ['Offres', 'Mon profil CV', 'File d’envoi', 'Accueil'].entries()) {
+    const link = nav.getByRole('link', { name });
+    await link.click();
+    await expect(link).toHaveAttribute('aria-current', 'page');
+    await expect(mark).toHaveAttribute('data-slides', String(index + 1));
+    expect(await mark.boundingBox()).toEqual(await link.boundingBox());
+  }
+});
+
 test('ne perd pas une saisie en changeant de page', async ({ page, request }) => {
   await signIn(page, request);
   await page.goto('/profile');
