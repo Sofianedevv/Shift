@@ -67,8 +67,8 @@ export async function Landing() {
               prépare un CV pour chacune. Il ne vous reste qu’à relire et à postuler.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <AuthButton mode="login" className={`button button-primary ${LARGE}`}>
-                Espace candidat
+              <AuthButton mode="register" className={`button button-primary ${LARGE}`}>
+                Créer mon compte
               </AuthButton>
               <Link href="/jobs" className={`button ${LARGE}`}>
                 Voir les offres
@@ -234,10 +234,10 @@ export async function Landing() {
             </p>
           </div>
           <AuthButton
-            mode="login"
+            mode="register"
             className={`button text-ink focus-visible:outline-on-accent ${LARGE}`}
           >
-            Espace candidat
+            Créer mon compte
           </AuthButton>
         </div>
       </section>
