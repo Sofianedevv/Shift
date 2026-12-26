@@ -120,6 +120,8 @@ it.each([
 it.each([
   ['CDI', 'CDI'],
   ['Contrat en alternance (CDD)', 'APPRENTICESHIP'],
+  ['Unbefristeter Arbeitsvertrag', 'CDI'],
+  ['Befristeter Arbeitsvertrag', 'CDD'],
   ['International', 'UNKNOWN'],
   ['FULL_TIME', 'UNKNOWN'],
 ])('lit le contrat « %s »', (text, expected) => {

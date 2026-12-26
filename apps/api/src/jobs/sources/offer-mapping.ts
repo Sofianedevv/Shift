@@ -100,7 +100,7 @@ export function parseContractType(text: string | null): OfferContent['contractTy
   }
   if (/freelance|contractor|ind[ée]pendant/i.test(text)) return 'FREELANCE';
   if (/\bcdd\b|temporary|fixed.term|\bbefristet/i.test(text)) return 'CDD';
-  if (/\bcdi\b|permanent/i.test(text)) return 'CDI';
+  if (/\bcdi\b|permanent|unbefristet/i.test(text)) return 'CDI';
   return 'UNKNOWN';
 }
 
@@ -129,7 +129,12 @@ export function mapOffer(item: unknown, fields: FieldPaths): SourcedOffer | null
     company: toText(read('company')),
     location: toText(read('location')),
     remoteMode: parseRemoteMode(toText(read('remoteMode'))),
-    contractType: parseContractType(toText(read('contractType'))),
+    // Une liste mêle niveau, durée et contrat : « Experienced », puis « fulltime permanent ».
+    contractType:
+      [read('contractType')]
+        .flat()
+        .map((label) => parseContractType(toText(label)))
+        .find((contract) => contract !== 'UNKNOWN') ?? 'UNKNOWN',
     applyUrl: toText(read('applyUrl')),
     applyEmail: toText(read('applyEmail')),
     descriptionRaw: decodeEntities(toText(read('descriptionRaw')) ?? ''),

@@ -115,7 +115,8 @@ it('ArbeitnowAdapter lit une offre', async () => {
     remote: true,
     url: 'https://www.arbeitnow.com/jobs/dev-berlin-1',
     tags: ['React'],
-    job_types: ['Permanent employment'],
+    // Le niveau vient souvent avant le contrat.
+    job_types: ['Experienced', 'fulltime permanent'],
     location: 'Berlin',
   };
   const { offers } = await new ArbeitnowAdapter(respond({ data: [offer] })).fetchOffers();
