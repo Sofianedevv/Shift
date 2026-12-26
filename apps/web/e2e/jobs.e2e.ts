@@ -436,6 +436,30 @@ test('fait glisser le repère de la navigation vers la page ouverte', async ({ p
   }
 });
 
+test('fait glisser le trait des étapes vers l’onglet ouvert', async ({ page, request }) => {
+  await signIn(page, request);
+  await page.goto('/jobs');
+  const tabs = page.getByRole('navigation', { name: 'Étapes' });
+  const mark = tabs.locator('.tab-mark');
+  await mark.evaluate((element) => {
+    element.addEventListener('transitionend', (event) => {
+      if (!(event instanceof TransitionEvent) || event.propertyName !== 'left') return;
+      element.dataset.slides = String(Number(element.dataset.slides ?? 0) + 1);
+    });
+  });
+  const span = async (locator: typeof mark) => {
+    const box = await locator.boundingBox();
+    return box && [Math.round(box.x), Math.round(box.width)];
+  };
+  for (const [index, name] of ['À préparer', 'Écartées', 'Envoyées', 'Recommandées'].entries()) {
+    const tab = tabs.getByRole('link', { name });
+    await tab.click();
+    await expect(tab).toHaveAttribute('aria-current', 'page');
+    await expect(mark).toHaveAttribute('data-slides', String(index + 1));
+    await expect.poll(async () => (await span(mark))?.join()).toBe((await span(tab))?.join());
+  }
+});
+
 test('ne perd pas une saisie en changeant de page', async ({ page, request }) => {
   await signIn(page, request);
   await page.goto('/profile');
