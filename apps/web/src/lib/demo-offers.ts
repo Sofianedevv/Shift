@@ -8,6 +8,7 @@ const base = {
   applyEmail: null,
   status: 'NEW',
   triage: null,
+  revision: null,
 } satisfies Partial<Job>;
 const screened = { discarded: false, justification: '' };
 const contract = { score: 10, max: 10, reason: 'Contrat recherché' } as const;

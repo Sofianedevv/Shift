@@ -154,7 +154,7 @@ describe('stageOf', () => {
     ['CV importé', { ...revision, status: 'SUCCEEDED', resumeMode: 'IMPORTED' }, { kind: 'ready' }],
     ['prêt', { ...accepted, pdf: { ...pdf, status: 'SUCCEEDED' } }, { kind: 'ready' }],
   ] as const)('%s', (_, value, expected) => {
-    expect(stageOf({ ...value, issues: [] })).toEqual(expected);
+    expect(stageOf(value)).toEqual(expected);
   });
 });
 

@@ -39,6 +39,7 @@ export {
   jobFeedSchema,
   jobFilterSchema,
   jobOverviewSchema,
+  type FeedRevision,
   type FeedStatus,
   type JobDetail,
   type JobFeed,

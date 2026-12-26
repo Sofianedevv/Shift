@@ -82,6 +82,8 @@ test('prépare un dossier, refuse une invention, le valide, puis note son envoi'
     expect(model.received[1]).toContain(invented);
     await expect(page.getByText(HONEST)).toBeVisible();
     await expect(page.getByText(invented)).toHaveCount(0);
+    await page.goto('/jobs?status=TO_PREPARE');
+    await expect(detail(page).getByRole('link', { name: 'Relire le dossier' })).toBeVisible();
 
     // Rien n'entre dans la file sans validation humaine.
     await page.goto('/queue');
@@ -133,6 +135,11 @@ test('relance la même demande après une réponse inutilisable', async ({ page,
     });
     await capture(page, 'dossier-echec');
     await expect(page.locator('input[type=hidden][name=design]')).toHaveValue('MODERN');
+    const dossier = page.url();
+    await page.goto('/jobs?status=TO_PREPARE');
+    await expect(detail(page).getByRole('link', { name: 'Voir le dossier' })).toBeVisible();
+    await expect(detail(page).getByRole('link', { name: 'Relire le dossier' })).toHaveCount(0);
+    await page.goto(dossier);
     await page.getByRole('button', { name: 'Réessayer' }).click();
     await expect(page.getByRole('button', { name: 'Valider ce dossier' })).toBeVisible({
       timeout: 30_000,

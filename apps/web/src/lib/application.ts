@@ -1,4 +1,4 @@
-import type { ApplicationView, CoverLetter } from '@shift/shared';
+import type { CoverLetter, FeedRevision } from '@shift/shared';
 
 export type Stage =
   | { kind: 'working'; label: string }
@@ -7,13 +7,7 @@ export type Stage =
   | { kind: 'ready' };
 
 /** Où en est la dernière révision, de la mise en file au PDF. */
-export function stageOf({
-  status,
-  failureReason,
-  verdict,
-  resumeMode,
-  pdf,
-}: ApplicationView['revision']): Stage {
+export function stageOf({ status, failureReason, verdict, resumeMode, pdf }: FeedRevision): Stage {
   if (resumeMode === 'IMPORTED') return { kind: 'ready' };
   const run = status === 'SUCCEEDED' && verdict === 'ACCEPTED' ? pdf : { status, failureReason };
   if (verdict === 'REJECTED') return { kind: 'rejected' };
