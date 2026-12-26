@@ -25,7 +25,10 @@ export function stageOf({
   if (status === 'RUNNING') return { kind: 'working', label: 'Rédaction et contrôle des sources' };
   return {
     kind: 'working',
-    label: failureReason === null ? 'En file d’attente' : `Nouvel essai après : ${failureReason}`,
+    label:
+      failureReason === null
+        ? 'En file d’attente'
+        : 'Un problème est survenu, nouvel essai automatique',
   };
 }
 

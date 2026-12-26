@@ -3,12 +3,12 @@
 import { type MasterProfile, masterProfileSchema } from '@shift/shared';
 import { useRouter } from 'next/navigation';
 import { type ComponentProps, useRef, useState, useTransition } from 'react';
-import { type ActionState, saveProfile } from '../lib/actions';
+import { saveProfile } from '../lib/actions';
 import { completeOnly, factsOf, mergeResume } from '../lib/profile-draft';
 import { OnboardingSheet } from './onboarding-sheet';
 import { ProfileEditor } from './profile-editor';
 import { CityField, ContractChoices } from './profile-form';
-import { uploadResume } from './resume-import';
+import { type UploadFailure, uploadResume } from './resume-import';
 import { Disclosure } from './ui/disclosure';
 import { Icon } from './ui/icon';
 import { LogoMark } from './ui/logo';
@@ -52,7 +52,7 @@ function Onboarding({
   const [profile, setProfile] = useState(initial);
   /** Points à vérifier du CV lu ; nul si aucun ne l'a été. */
   const [notes, setNotes] = useState<string[] | null>(null);
-  const [failure, setFailure] = useState<ActionState>(null);
+  const [failure, setFailure] = useState<UploadFailure | null>(null);
   const [reading, startReading] = useTransition();
   const [saving, startSaving] = useTransition();
   const top = useRef<HTMLDivElement>(null);
@@ -76,8 +76,8 @@ function Onboarding({
     setFailure(null);
     startReading(async () => {
       const draft = await uploadResume(file);
-      if (typeof draft === 'string') {
-        setFailure({ error: draft });
+      if ('error' in draft) {
+        setFailure(draft);
         return;
       }
       setProfile(mergeResume(profile, draft));
@@ -118,9 +118,20 @@ function Onboarding({
               <div className="grid gap-4">
                 <ResumeDrop pending={reading} onFile={importFile} />
                 {failure && (
-                  <p role="alert" className="text-danger">
-                    {failure.error}
-                  </p>
+                  <div role="alert" className="grid justify-items-start gap-3">
+                    <p className="text-danger">{failure.error}</p>
+                    {failure.retry && (
+                      <button
+                        type="button"
+                        className="button"
+                        onClick={() => {
+                          if (failure.retry) importFile(failure.retry);
+                        }}
+                      >
+                        Réessayer
+                      </button>
+                    )}
+                  </div>
                 )}
                 <p id="resume-help" className="text-muted max-w-[65ch] text-[13px]">
                   Le PDF est conservé pour vos candidatures. Son texte est envoyé au fournisseur du

@@ -128,6 +128,8 @@ export const applicationViewSchema = z.strictObject({
     failureReason: z.string().nullable(),
     verdict: z.enum(['ACCEPTED', 'REJECTED']).nullable(),
     resumeMode: resumeModeSchema,
+    design: resumeDesignSchema,
+    withCoverLetter: z.boolean(),
     content: applicationContentSchema.nullable(),
     /** Motifs du refus ; pour un contenu accepté, réécritures abandonnées au profit de l'original. */
     issues: contentIssuesSchema,

@@ -116,6 +116,35 @@ test('prépare un dossier, refuse une invention, le valide, puis note son envoi'
   await expect(dossier).toBeVisible();
 });
 
+test('relance la même demande après une réponse inutilisable', async ({ page, request }) => {
+  await signIn(page, request);
+  const ids = await importOffers(request, offers);
+  const model = await fakeModel([
+    {},
+    reply(HONEST, [[{ kind: 'connective', text: 'Madame, Monsieur,' }]]),
+  ]);
+  try {
+    await page.goto(`/jobs/${ids[offers.findIndex(({ title }) => title === BEST)] ?? ''}`);
+    await page.getByRole('radio', { name: 'Moderne' }).check();
+    await page.getByLabel('Rédiger aussi une lettre').check();
+    await page.getByRole('button', { name: 'Créer un nouveau CV' }).click();
+    await expect(page.getByText('L’IA a rendu une réponse inutilisable.')).toBeVisible({
+      timeout: 30_000,
+    });
+    await capture(page, 'dossier-echec');
+    await expect(page.locator('input[type=hidden][name=design]')).toHaveValue('MODERN');
+    await page.getByRole('button', { name: 'Réessayer' }).click();
+    await expect(page.getByRole('button', { name: 'Valider ce dossier' })).toBeVisible({
+      timeout: 30_000,
+    });
+    // Lettre comprise : le modèle reçoit deux fois la même demande.
+    expect(model.received).toHaveLength(2);
+    expect(model.received[1]).toBe(model.received[0]);
+  } finally {
+    model.close();
+  }
+});
+
 test('guide la première connexion : CV lu, critères, puis offres classées', async ({
   page,
   request,
@@ -131,6 +160,7 @@ test('guide la première connexion : CV lu, critères, puis offres classées', a
     stack: ['TypeScript', 'PostgreSQL'],
   };
   const model = await fakeModel([
+    {},
     {
       // La seconde n'a pas de date dans le CV : elle est à compléter.
       experiences: [experience, { ...experience, company: 'Globex', startDate: null }],
@@ -156,7 +186,11 @@ test('guide la première connexion : CV lu, critères, puis offres classées', a
     await page
       .getByLabel('CV au format PDF')
       .setInputFiles({ name: 'cv.pdf', mimeType: 'application/pdf', buffer });
-    // Choisir le fichier suffit : la lecture commence aussitôt.
+    // Choisir le fichier suffit : la lecture commence aussitôt. La première réponse est illisible.
+    await expect(page.getByText('L’IA a rendu une réponse inutilisable.')).toBeVisible({
+      timeout: 30_000,
+    });
+    await page.getByRole('button', { name: 'Réessayer' }).click();
     await expect(page.getByText('Votre CV est lu')).toBeVisible({ timeout: 30_000 });
   } finally {
     model.close();

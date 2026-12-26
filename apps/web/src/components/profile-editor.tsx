@@ -74,7 +74,16 @@ export function ProfileEditor({
 
   async function importFile(file: FormData): Promise<ImportOutcome> {
     const draft = await uploadResume(file);
-    return typeof draft === 'string' ? { error: draft, notes: [] } : importDraft(draft);
+    return 'error' in draft ? { ...draft, notes: [] } : importDraft(draft);
+  }
+
+  function submitImport(file: FormData) {
+    setOutcome(null);
+    startImport(async () => {
+      setOutcome(await importFile(file));
+      top.current?.scrollIntoView();
+      top.current?.focus({ preventScroll: true });
+    });
   }
 
   /** Enregistre aussitôt ce que le CV donne en entier ; le reste attend dans le formulaire. */
@@ -145,19 +154,10 @@ export function ProfileEditor({
         className="mx-auto grid max-w-[1280px] items-start gap-6 px-4 py-6 outline-none lg:grid-cols-[minmax(0,1fr)_304px] lg:px-6"
       >
         <div>
-          <ResumeImport
-            resume={resume}
-            pending={importing}
-            onSubmit={(file) => {
-              setOutcome(null);
-              startImport(async () => {
-                setOutcome(await importFile(file));
-                top.current?.scrollIntoView();
-                top.current?.focus({ preventScroll: true });
-              });
-            }}
-          />
-          <div role="status">{outcome && <ImportReport outcome={outcome} />}</div>
+          <ResumeImport resume={resume} pending={importing} onSubmit={submitImport} />
+          <div role="status">
+            {outcome && <ImportReport outcome={outcome} onRetry={submitImport} />}
+          </div>
         </div>
         <aside
           aria-label="Aperçu du profil"

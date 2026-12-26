@@ -23,18 +23,24 @@ async function readResume(form: FormData): Promise<ResumeDraft | string> {
   return result.error;
 }
 
+/** `retry` : le fichier est bon, seule sa lecture est à relancer. */
+export type UploadFailure = { error: string; retry?: FormData };
+
 /** Conserve le fichier avant de le lire : un échec du modèle ne le perd pas. */
-export async function uploadResume(file: FormData): Promise<ResumeDraft | string> {
+export async function uploadResume(file: FormData): Promise<ResumeDraft | UploadFailure> {
   const failure = await keepResume(file);
-  if (failure) return failure.error;
+  if (failure) return failure;
   const draft = await readResume(file);
   return typeof draft === 'string'
-    ? `Votre CV est conservé, mais le profil n’a pas été rempli. ${draft}`
+    ? {
+        error: `Votre CV est conservé, mais le profil n’a pas été rempli. ${draft}`,
+        retry: file,
+      }
     : draft;
 }
 
 export type ImportOutcome = { notes: string[] } & (
-  | { error: string }
+  | UploadFailure
   /** Éléments incomplets, non enregistrés. */
   | { missing: number }
 );
@@ -118,13 +124,31 @@ export function ResumeImport({
   );
 }
 
-export function ImportReport({ outcome }: { outcome: ImportOutcome }) {
+export function ImportReport({
+  outcome,
+  onRetry,
+}: {
+  outcome: ImportOutcome;
+  onRetry: (file: FormData) => void;
+}) {
+  const retry = 'error' in outcome ? outcome.retry : undefined;
   return (
     <div className="panel mt-4 px-5 py-4 lg:px-6">
       {'error' in outcome ? (
         <p className="text-danger">{outcome.error}</p>
       ) : (
         <p className="font-medium">Informations du CV enregistrées dans votre profil</p>
+      )}
+      {retry && (
+        <button
+          type="button"
+          className="button mt-3"
+          onClick={() => {
+            onRetry(retry);
+          }}
+        >
+          Réessayer
+        </button>
       )}
       {'missing' in outcome && outcome.missing > 0 && (
         <p className="text-danger mt-1">

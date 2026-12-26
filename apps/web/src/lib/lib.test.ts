@@ -122,6 +122,8 @@ describe('stageOf', () => {
     failureReason: null,
     verdict: null,
     resumeMode: 'OPTIMIZED',
+    design: 'CLASSIC',
+    withCoverLetter: false,
     content: null,
     issues: [],
     sources: {},
@@ -132,6 +134,11 @@ describe('stageOf', () => {
 
   it.each([
     ['en file', revision, { kind: 'working', label: 'En file d’attente' }],
+    [
+      'entre deux essais',
+      { ...revision, failureReason: 'Panne.' },
+      { kind: 'working', label: 'Un problème est survenu, nouvel essai automatique' },
+    ],
     [
       'échec',
       { ...revision, status: 'FAILED', failureReason: 'Panne.' },
