@@ -42,23 +42,35 @@ export class JobFeedService {
       WHERE m."masterProfileId" = ${profileId}::uuid
       ORDER BY "tag"`;
     const tags = tagRows.map(({ tag }) => tag);
-    const anywhere = feedWhere(profileId, userId, filter, tags);
-    const locations = await this.prisma.jobOffer.groupBy({
-      by: ['location'],
-      where: { location: { not: null }, matches: { some: anywhere } },
-    });
-    const { places, matching } = filterByPlace(
-      locations.flatMap(({ location }) => location ?? []),
+    const locationsOf = async (matches: Prisma.JobMatchWhereInput): Promise<string[]> => {
+      const rows = await this.prisma.jobOffer.groupBy({
+        by: ['location'],
+        where: { location: { not: null }, matches: { some: matches } },
+      });
+      return rows.flatMap(({ location }) => location ?? []);
+    };
+    const { places } = filterByPlace(
+      await locationsOf(feedWhere(profileId, userId, filter, tags)),
       place,
     );
-    const where: Prisma.JobMatchWhereInput =
-      place === undefined
-        ? anywhere
-        : { AND: [anywhere, { jobOffer: { location: { in: matching } } }] };
-    const [total, matches] = await Promise.all([
-      this.prisma.jobMatch.count({ where }),
+    const located: Prisma.JobMatchWhereInput = {};
+    if (place !== undefined) {
+      // Lieux de toutes les étapes : chacune est comptée.
+      const { matching } = filterByPlace(await locationsOf({ masterProfileId: profileId }), place);
+      located.jobOffer = { location: { in: matching } };
+    }
+    const whereOf = (status: FeedStatus): Prisma.JobMatchWhereInput => ({
+      AND: [feedWhere(profileId, userId, { ...filter, status }, tags), located],
+    });
+    const count = (status: FeedStatus) => this.prisma.jobMatch.count({ where: whereOf(status) });
+    const [NEW, TO_PREPARE, READY, SENT, DISCARDED, matches] = await Promise.all([
+      count('NEW'),
+      count('TO_PREPARE'),
+      count('READY'),
+      count('SENT'),
+      count('DISCARDED'),
       this.prisma.jobMatch.findMany({
-        where,
+        where: whereOf(filter.status),
         orderBy: [{ score: 'desc' }, { jobOffer: { createdAt: 'desc' } }, { id: 'asc' }],
         skip: (page - 1) * PAGE_SIZE,
         take: PAGE_SIZE,
@@ -89,6 +101,8 @@ export class JobFeedService {
         },
       }),
     ]);
+    const counts = { NEW, TO_PREPARE, READY, SENT, DISCARDED };
+    const total = counts[filter.status];
     return {
       items: matches.map(({ jobOffer, ...match }) => ({
         ...toSummary(jobOffer),
@@ -98,6 +112,7 @@ export class JobFeedService {
         revision: jobOffer.drafts[0]?.revisions[0] ?? null,
       })),
       total,
+      counts,
       pageCount: Math.max(1, Math.ceil(total / PAGE_SIZE)),
       pendingCount,
       tags,
@@ -143,6 +158,7 @@ export class JobFeedService {
         revision: null,
       })),
       total,
+      counts: null,
       pageCount: Math.max(1, Math.ceil(total / PAGE_SIZE)),
       pendingCount: 0,
       tags,

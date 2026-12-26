@@ -75,6 +75,8 @@ export const jobFeedSchema = z.strictObject({
     }),
   ),
   total: z.number(),
+  /** Offres de chaque étape avec les mêmes filtres ; nul quand les offres n'ont pas d'étape. */
+  counts: z.record(feedStatusSchema, z.number()).nullable(),
   pageCount: z.number(),
   /** Offres que le pré-filtre n'a pas encore lues pour cette version du profil. */
   pendingCount: z.number(),
