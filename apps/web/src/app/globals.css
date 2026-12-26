@@ -132,6 +132,48 @@
   }
 }
 
+/* Fond du lien actif de la navigation : il glisse d'un lien à l'autre. Les liens ont tous sa hauteur. */
+.nav-list {
+  @apply relative isolate;
+  &:has(> :nth-child(1)[aria-current]) {
+    --at: 0;
+  }
+  &:has(> :nth-child(2)[aria-current]) {
+    --at: 1;
+  }
+  &:has(> :nth-child(3)[aria-current]) {
+    --at: 2;
+  }
+  &:has(> :nth-child(4)[aria-current]) {
+    --at: 3;
+  }
+  &:not(:has(> [aria-current])) .nav-mark {
+    display: none;
+  }
+}
+.nav-mark {
+  @apply bg-accent-wash absolute inset-x-0 top-0 -z-10 h-8 rounded-lg;
+  translate: 0 calc(var(--at) * (100% + var(--spacing) * 0.5));
+  transition: translate 300ms var(--ease-out);
+}
+
+/* Trait de l'onglet actif : il glisse d'un onglet à l'autre. Sans prise en charge, la bordure reste. */
+@supports (anchor-name: --tab) {
+  .tab-list [aria-current] {
+    anchor-name: --tab;
+    border-color: transparent;
+  }
+  .tab-mark {
+    @apply bg-accent absolute bottom-0 h-0.5;
+    position-anchor: --tab;
+    left: anchor(left);
+    right: anchor(right);
+    transition:
+      left 300ms var(--ease-out),
+      right 300ms var(--ease-out);
+  }
+}
+
 /* Parcours de première connexion : ce qui arrive monte légèrement, à son tour (`--i`). */
 @media (prefers-reduced-motion: no-preference) {
   .step-enter {

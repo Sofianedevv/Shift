@@ -27,7 +27,7 @@ export async function AppNav() {
       <Link href="/" className="hidden h-8 items-center self-start rounded-lg px-1.5 lg:flex">
         <Logo />
       </Link>
-      <nav aria-label="Principale" className="grid gap-0.5 lg:mt-4">
+      <nav aria-label="Principale" className="nav-list grid gap-0.5 lg:mt-4">
         <NavLink href="/" icon="home" label="Accueil" />
         <NavLink href="/jobs" icon="briefcase" label="Offres">
           <Suspense>
@@ -40,6 +40,7 @@ export async function AppNav() {
           </Suspense>
         </NavLink>
         <NavLink href="/profile" icon="user" label="Mon profil CV" />
+        <span aria-hidden className="nav-mark" />
       </nav>
       <div className="mt-auto grid gap-2">
         <Suspense>

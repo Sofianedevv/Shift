@@ -45,7 +45,7 @@ export function TriageBar({
   return (
     <div className="border-line shrink-0 border-b">
       {personal && (
-        <nav aria-label="Étapes" className="overflow-x-auto px-4 lg:px-6">
+        <nav aria-label="Étapes" className="tab-list relative overflow-x-auto px-4 lg:px-6">
           <ul className="flex gap-5">
             {TABS.map((tab) => (
               <li key={tab}>
@@ -60,6 +60,7 @@ export function TriageBar({
               </li>
             ))}
           </ul>
+          <span aria-hidden className="tab-mark" />
         </nav>
       )}
       <div className="flex items-center gap-2 overflow-x-auto px-4 pt-1 pb-3 lg:px-6">
