@@ -161,7 +161,8 @@ test('la présentation se dévoile au défilement, sans rien cacher à qui rédu
   // Le texte attend hors de l'écran, puis se place quand sa section arrive.
   const text = page.getByRole('heading', { name: 'Un geste pour trier, un CV prêt à relire' });
   const left = async () => (await text.boundingBox())?.x;
-  expect(await left()).toBeLessThan(0);
+  // À la première image, le défilement ne pilote pas encore l'animation : le texte est à sa place.
+  await expect.poll(left).toBeLessThan(0);
   await page.getByLabel(/^Démonstration/).evaluate((demo) => {
     demo.scrollIntoView({ block: 'center' });
   });
