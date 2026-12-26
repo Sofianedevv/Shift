@@ -97,7 +97,7 @@ test('prépare un dossier, refuse une invention, le valide, puis note son envoi'
   }
 
   const dossier = page.getByRole('article').filter({ hasText: BEST });
-  await expect(dossier).toContainText('Anti-hallucination vérifié');
+  await expect(dossier).toContainText('Nombres et noms vérifiés');
   await expect(dossier.getByRole('link', { name: 'Ouvrir la candidature' })).toHaveAttribute(
     'href',
     'https://exemple.fr/postuler',
@@ -136,7 +136,9 @@ test('relance la même demande après une réponse inutilisable', async ({ page,
     await page.goto(`/jobs/${ids[offers.findIndex(({ title }) => title === BEST)] ?? ''}`);
     await page.getByRole('radio', { name: 'Moderne' }).check();
     await page.getByLabel('Rédiger aussi une lettre').check();
-    await page.getByRole('button', { name: 'Créer un nouveau CV' }).click();
+    // Sans CV importé, il n'y en a pas d'« autre » à créer.
+    await expect(page.getByRole('heading', { name: 'Créer un CV', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Créer mon CV' }).click();
     await expect(page.getByText('L’IA a rendu une réponse inutilisable.')).toBeVisible({
       timeout: 30_000,
     });

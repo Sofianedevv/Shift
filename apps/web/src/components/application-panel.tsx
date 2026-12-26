@@ -193,12 +193,16 @@ function Prepare({
         </>
       )}
       <Choice
-        title="Créer un autre CV"
-        action={generate('TAILORED', 'Créer un nouveau CV', resumeName === null)}
+        title={resumeName === null ? 'Créer un CV' : 'Créer un autre CV'}
+        action={generate(
+          'TAILORED',
+          resumeName === null ? 'Créer mon CV' : 'Créer un nouveau CV',
+          resumeName === null,
+        )}
       >
         <p>
-          L’IA compose un document différent à partir de votre profil, dans le design de votre
-          choix.
+          L’IA compose un {resumeName === null ? 'CV' : 'document différent'} à partir de votre
+          profil, dans le design de votre choix.
         </p>
       </Choice>
     </div>

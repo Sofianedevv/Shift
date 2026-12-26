@@ -17,8 +17,7 @@ export default function ImportPage() {
           <section className="p-5 lg:p-6">
             <h2>Depuis une adresse</h2>
             <p className="text-soft mt-1 mb-4">
-              Fonctionne avec les sites qui publient leurs annonces au format schema.org. Sinon,
-              collez le texte plus bas.
+              Shift lit l’annonce si le site le permet. Sinon, collez le texte plus bas.
             </p>
             <ActionForm
               action={importFromUrl}

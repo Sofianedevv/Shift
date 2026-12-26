@@ -58,9 +58,7 @@ export function QueueCard({ application }: { application: QueuedApplication }) {
           {resumeMode === 'IMPORTED' ? (
             <Check label="CV importé, tel quel">Aucun texte généré</Check>
           ) : (
-            <Check label="Anti-hallucination vérifié">
-              Nombres et noms retrouvés dans votre profil
-            </Check>
+            <Check label="Nombres et noms vérifiés">Retrouvés dans votre profil</Check>
           )}
         </ul>
       </div>

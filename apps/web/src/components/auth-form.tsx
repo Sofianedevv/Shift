@@ -42,6 +42,7 @@ export function AuthForm({
   /** Nul avant le premier envoi : rien n'est signalé pendant la première saisie. */
   const [errors, setErrors] = useState<FieldErrors | null>(null);
   const [failure, setFailure] = useState<ActionState>(null);
+  const [shown, setShown] = useState(false);
   const [pending, startTransition] = useTransition();
 
   const read = (target: HTMLFormElement) => Object.fromEntries(new FormData(target));
@@ -62,6 +63,8 @@ export function AuthForm({
       target.querySelector<HTMLInputElement>(`[name="${first}"]`)?.focus();
       return;
     }
+    // En clair, le navigateur le garderait dans son historique de saisie.
+    setShown(false);
     const values = read(target);
     startTransition(async () => {
       setFailure(
@@ -100,19 +103,31 @@ export function AuthForm({
           required
           error={errors?.get('email')}
         />
-        <TextField
-          label="Mot de passe"
-          name="password"
-          type="password"
-          autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-          required
-          hint={
-            mode === 'register'
-              ? '12 caractères au moins, dont une lettre et un chiffre'
-              : undefined
-          }
-          error={errors?.get('password')}
-        />
+        <div className="relative">
+          <TextField
+            label="Mot de passe"
+            name="password"
+            type={shown ? 'text' : 'password'}
+            autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+            required
+            hint={
+              mode === 'register'
+                ? '12 caractères au moins, dont une lettre et un chiffre'
+                : undefined
+            }
+            error={errors?.get('password')}
+          />
+          <button
+            type="button"
+            className="link text-soft absolute -top-0.5 right-0 h-6 cursor-pointer text-[13px]"
+            onClick={() => {
+              setShown(!shown);
+            }}
+          >
+            {shown ? 'Masquer' : 'Afficher'}
+            <span className="sr-only"> le mot de passe</span>
+          </button>
+        </div>
         {failure && (
           <p role="alert" className="text-danger">
             {failure.error}

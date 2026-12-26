@@ -134,8 +134,8 @@ function Onboarding({
                   </div>
                 )}
                 <p id="resume-help" className="text-muted max-w-[65ch] text-[13px]">
-                  Le PDF est conservé pour vos candidatures. Son texte est envoyé au fournisseur du
-                  modèle, sans les coordonnées reconnues, ce que ce fournisseur facture.
+                  Le PDF est conservé pour vos candidatures. Son texte est envoyé à un service d’IA,
+                  sans les coordonnées reconnues. Cette lecture consomme du crédit d’IA.
                 </p>
               </div>
               <button
