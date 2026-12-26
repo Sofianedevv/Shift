@@ -6,7 +6,7 @@ import {
   type MasterProfile,
   type OfferContent,
 } from '@shift/shared';
-import { type APIRequestContext, expect, type Page, test } from '@playwright/test';
+import { type APIRequestContext, expect, type Locator, type Page, test } from '@playwright/test';
 import {
   API,
   BEST,
@@ -455,6 +455,16 @@ test('affiche chaque page sans débordement ni erreur, en grand et en petit', as
   expect((await readFile(await letterFile.path())).subarray(0, 5).toString()).toBe('%PDF-');
   await page.goto(`/jobs/${withLetter ?? ''}?document=letter`);
   await expect(page.getByRole('link', { name: 'Télécharger la lettre' })).toBeVisible();
+  // Le trait suit l'onglet ouvert.
+  const documents = page.getByRole('navigation', { name: 'Documents' });
+  const left = async (locator: Locator) => Math.round((await locator.boundingBox())?.x ?? NaN);
+  for (const name of ['CV', 'Lettre']) {
+    const tab = documents.getByRole('link', { name });
+    await tab.click();
+    await expect(tab).toHaveAttribute('aria-current', 'page');
+    await expect.poll(() => left(documents.locator('.tab-mark'))).toBe(await left(tab));
+  }
+  await capture(page, 'dossier-lettre');
 
   const errors: string[] = [];
   page.on('pageerror', ({ message }) => errors.push(message));

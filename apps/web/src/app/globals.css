@@ -174,6 +174,60 @@
   }
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  /* Le contenu d'une page apparaît en fondu ; sa barre de titre, présente partout, ne clignote pas. */
+  .page > :not(header, dialog, :has(> header)),
+  .page > :has(> header) > :not(header, dialog) {
+    animation: page-enter 250ms var(--ease-out);
+  }
+  .button,
+  .pill {
+    transition-property: color, background-color, border-color, scale;
+    &:active:not(:disabled) {
+      scale: 0.97;
+    }
+  }
+  dialog::backdrop {
+    transition:
+      background-color 200ms,
+      overlay 200ms allow-discrete,
+      display 200ms allow-discrete;
+  }
+  dialog:not([open])::backdrop {
+    background-color: transparent;
+  }
+  @starting-style {
+    dialog[open]::backdrop {
+      background-color: transparent;
+    }
+  }
+  /* Sans prise en charge, le bloc s'ouvre d'un coup. La marge laisse voir le contour du focus. */
+  @supports (interpolate-size: allow-keywords) {
+    .disclosure {
+      interpolate-size: allow-keywords;
+      &::details-content {
+        height: 0;
+        opacity: 0;
+        overflow: clip;
+        overflow-clip-margin: 8px;
+        transition:
+          height 250ms var(--ease-out),
+          opacity 250ms var(--ease-out),
+          content-visibility 250ms allow-discrete;
+      }
+      &[open]::details-content {
+        height: auto;
+        opacity: 1;
+      }
+    }
+  }
+}
+@keyframes page-enter {
+  from {
+    opacity: 0;
+  }
+}
+
 /* Parcours de première connexion : ce qui arrive monte légèrement, à son tour (`--i`). */
 @media (prefers-reduced-motion: no-preference) {
   .step-enter {

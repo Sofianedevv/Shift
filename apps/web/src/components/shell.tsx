@@ -20,7 +20,7 @@ export function Shell({
   return (
     <div className={bare ? '' : 'lg:grid lg:grid-cols-[224px_minmax(0,1fr)]'}>
       {!bare && nav}
-      <main id="main" className="min-w-0">
+      <main id="main" className={`min-w-0 ${bare ? '' : 'page'}`}>
         {children}
       </main>
     </div>
