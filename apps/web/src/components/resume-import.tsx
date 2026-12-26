@@ -61,8 +61,8 @@ export function ResumeImport({
         {resume
           ? 'Un nouveau PDF remplace celui-ci et complète votre profil.'
           : 'Votre PDF, de 5 Mo au plus, est conservé ici pour vos candidatures et remplit votre profil.'}{' '}
-        Son texte est envoyé au fournisseur du modèle, sans les coordonnées reconnues. Les offres
-        sont ensuite reclassées, ce que le fournisseur facture. Ce que vous avez déjà saisi est
+        Son texte est envoyé à un service d’IA, sans les coordonnées reconnues, puis les offres sont
+        reclassées : ces deux étapes consomment du crédit d’IA. Ce que vous avez déjà saisi est
         conservé.
       </p>
       <form

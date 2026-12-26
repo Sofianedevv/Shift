@@ -339,7 +339,7 @@ test('choisit contrats et villes dans le profil, ce qui filtre les offres', asyn
 }) => {
   await openDeck(page, request);
   await page.getByRole('link', { name: 'Mon profil CV' }).click();
-  const criteria = page.getByRole('region', { name: 'Contraintes' });
+  const criteria = page.getByRole('region', { name: 'Critères de recherche' });
   await expect(criteria.getByLabel('CDI')).toBeChecked();
 
   await criteria.getByRole('button', { name: 'Retirer Lyon' }).click();

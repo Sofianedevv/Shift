@@ -38,9 +38,9 @@ export const SECTIONS = [
   ['identite', 'Identité'],
   ['experiences', 'Expériences'],
   ['projets', 'Projets'],
-  ['stack', 'Stack'],
+  ['stack', 'Compétences'],
   ['formation', 'Formation et langues'],
-  ['contraintes', 'Contraintes'],
+  ['contraintes', 'Critères de recherche'],
 ] as const;
 
 type SectionId = (typeof SECTIONS)[number][0];
@@ -246,7 +246,7 @@ export function ProfileForm({
       <Section id="stack" note="En plus des technologies de vos expériences et projets">
         <TagField
           path="skills"
-          label="Compétences"
+          label="Autres compétences"
           items={profile.skills.map(({ name }) => name)}
           onChange={(names) => {
             onChange({ skills: renameSkills(profile, names) });

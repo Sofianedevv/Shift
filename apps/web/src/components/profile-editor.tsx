@@ -225,7 +225,7 @@ export function ProfileEditor({
               </p>
             ) : (
               <p className="text-muted text-[13px]">
-                Enregistrer reclasse les offres, ce que le fournisseur du modèle facture
+                Enregistrer reclasse les offres et consomme du crédit d’IA
               </p>
             )}
           </div>

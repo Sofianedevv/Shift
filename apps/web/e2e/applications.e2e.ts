@@ -97,7 +97,7 @@ test('prépare un dossier, refuse une invention, le valide, puis note son envoi'
   }
 
   const dossier = page.getByRole('article').filter({ hasText: BEST });
-  await expect(dossier).toContainText('Anti-hallucination vérifié');
+  await expect(dossier).toContainText('Nombres et noms vérifiés');
   await expect(dossier.getByRole('link', { name: 'Ouvrir la candidature' })).toHaveAttribute(
     'href',
     'https://exemple.fr/postuler',
