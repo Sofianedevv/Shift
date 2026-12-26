@@ -9,6 +9,7 @@ import {
 import { getDocument, type PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { afterAll, describe, expect, it } from 'vitest';
 import { documentFileName } from './file-name.js';
+import { printOnePage } from './fit-resume.js';
 import { renderLetterHtml } from './letter-template.js';
 import { PdfRenderer } from './pdf-renderer.js';
 import { renderResumeHtml } from './resume-template.js';
@@ -148,6 +149,34 @@ describe('PdfRenderer', () => {
       'Je développe <b>vite</b>. Vous cherchez un profil TypeScript.',
     ]);
     expect(text.trimEnd().endsWith('Camille Łukasz')).toBe(true);
+  });
+
+  it.each(resumeDesignSchema.options)(
+    'tient sur une page sans rien omettre : %s',
+    async (design) => {
+      const texts = Array.from(
+        { length: 24 },
+        (_, index) =>
+          `Réalisation ${String(index)}. ${'Service livré, suivi et documenté avec soin. '.repeat(3)}`,
+      );
+      const long = {
+        ...resume,
+        experiences: [{ experienceId: 'exp-new', bullets: texts.map(claim) }],
+      };
+      const { pdf } = await printOnePage(renderer, profile, long, design);
+      const document = await getDocument({ data: new Uint8Array(pdf), verbosity: 0 }).promise;
+      expect(document.numPages).toBe(1);
+      expectInOrder(await textOf(await document.getPage(1)), [
+        ...texts.map((_, index) => `Réalisation ${String(index)}.`),
+        'Français (langue maternelle)',
+      ]);
+    },
+  );
+
+  it('échoue plutôt que de couper un CV illisible sur une page', async () => {
+    const bullets = Array.from({ length: 300 }, () => claim('Une réalisation de plus.'));
+    const long = { ...resume, experiences: [{ experienceId: 'exp-new', bullets }] };
+    await expect(printOnePage(renderer, profile, long, 'CLASSIC')).rejects.toThrow('une page');
   });
 
   it('compte les pages d’un CV trop long', async () => {

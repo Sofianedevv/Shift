@@ -3,18 +3,17 @@ import { httpUrlSchema, runStatusSchema } from './job-offer.js';
 
 const sentence = z.string().min(1).max(600);
 const sourceIds = z.array(z.string().min(1).max(200)).min(1).max(10);
-const claims = z.array(z.strictObject({ text: sentence, sourceIds }));
+/** Texte sans maximum : une réalisation du profil peut être reprise telle quelle. */
+const claims = z.array(z.strictObject({ text: z.string().min(1), sourceIds }));
 
 /** Le modèle ne rend que des textes sourcés et des identifiants ; le gabarit remplit le reste (ADR-003). */
 export const tailoredResumeSchema = z.strictObject({
   summary: claims.max(3),
   experiences: z
-    .array(z.strictObject({ experienceId: z.string(), bullets: claims.min(1).max(8) }))
-    .max(20),
-  projects: z
-    .array(z.strictObject({ projectId: z.string(), bullets: claims.min(1).max(5) }))
-    .max(10),
-  skillIds: z.array(z.string()).max(40),
+    .array(z.strictObject({ experienceId: z.string(), bullets: claims.max(100) }))
+    .max(100),
+  projects: z.array(z.strictObject({ projectId: z.string(), bullets: claims.max(100) })).max(100),
+  skillIds: z.array(z.string()).max(200),
 });
 
 export type TailoredResume = z.infer<typeof tailoredResumeSchema>;

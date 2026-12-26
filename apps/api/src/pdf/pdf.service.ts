@@ -16,12 +16,11 @@ import { JobQueues } from '../queues/job-queues.service.js';
 import { RunError } from '../queues/run-error.js';
 import { executeRun, recoverRuns } from '../queues/run-lifecycle.js';
 import { documentFileName } from './file-name.js';
+import { printOnePage } from './fit-resume.js';
 import { renderLetterHtml } from './letter-template.js';
 import { PdfRenderer } from './pdf-renderer.js';
 import { ResumeEditor } from './resume-editor.js';
-import { renderResumeHtml, TEMPLATE_VERSION } from './resume-template.js';
-
-const MAX_PAGES = 2;
+import { TEMPLATE_VERSION } from './resume-template.js';
 
 @Injectable()
 export class PdfService {
@@ -95,14 +94,8 @@ export class PdfService {
     design: ResumeDesign,
   ) {
     if (!resume) throw new RunError('Le contenu du CV manque.');
-    const html = renderResumeHtml(profile, resume, design);
-    const { pdf, pageCount } = await this.renderer.print(html);
-    if (pageCount > MAX_PAGES) {
-      throw new RunError(
-        `Le CV occupe ${String(pageCount)} pages, pour ${String(MAX_PAGES)} au plus.`,
-      );
-    }
-    return { pdf, pageCount, templateVersion: TEMPLATE_VERSION, inputHash: hash(html) };
+    const { html, pdf } = await printOnePage(this.renderer, profile, resume, design);
+    return { pdf, pageCount: 1, templateVersion: TEMPLATE_VERSION, inputHash: hash(html) };
   }
 }
 

@@ -32,7 +32,7 @@ Le HTML contient du texte issu d'un LLM et d'offres externes. Toute valeur est �
 
 Le rendu a lieu dans le worker (ADR-002). Un navigateur est réutilisé entre les jobs, avec un contexte neuf pour chacun, et le nombre de rendus simultanés est limité.
 
-Si le contenu dépasse deux pages, le traitement passe à `failed` avec un motif explicite, sans nouvel essai, et la candidature n'entre pas dans « Prêt à envoyer ». Le texte n'est ni tronqué ni réduit en silence.
+Un CV composé tient toujours sur une page, sans rien omettre. S'il déborde, le même contenu est réimprimé avec des marges et des espacements resserrés, puis par paliers de 2,5 % jusqu'à 65 % de sa taille ; le premier palier qui tient est gardé. Au-delà, soit environ 6,5 pt, le texte serait illisible : le traitement passe à `failed` avec un motif explicite, sans nouvel essai, et la candidature n'entre pas dans « Prêt à envoyer ». Le texte n'est jamais tronqué.
 
 ### Designs
 
