@@ -52,7 +52,7 @@ export function SentButton({
     <button
       type="button"
       disabled={pending}
-      className="button button-primary justify-start px-3"
+      className="button justify-start"
       onClick={() => {
         startUpdate(markSent);
       }}

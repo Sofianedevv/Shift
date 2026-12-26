@@ -102,6 +102,13 @@ test('prépare un dossier, refuse une invention, le valide, puis note son envoi'
     'href',
     'https://exemple.fr/postuler',
   );
+  await expect(
+    dossier.getByRole('list', { name: 'Envoyer cette candidature' }).getByRole('listitem'),
+  ).toContainText([
+    /^1.*Télécharger le CV/,
+    /^2.*Ouvrir la candidature/,
+    /^3.*Marquer comme envoyé/,
+  ]);
   const download = page.waitForEvent('download');
   await dossier.getByRole('link', { name: 'Télécharger le CV' }).click();
   const file = await readFile(await (await download).path());

@@ -11,7 +11,7 @@ export default function Loading() {
           {Array.from({ length: 3 }, (_, index) => (
             <div
               key={index}
-              className="panel grid gap-x-8 gap-y-5 p-5 lg:grid-cols-[minmax(0,1fr)_224px] lg:p-6"
+              className="panel grid gap-x-8 gap-y-5 p-5 lg:grid-cols-[minmax(0,1fr)_256px] lg:p-6"
             >
               <div>
                 <Skeleton className="h-5 w-64" />

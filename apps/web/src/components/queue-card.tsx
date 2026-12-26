@@ -27,7 +27,7 @@ export function QueueCard({ application }: { application: QueuedApplication }) {
     </Link>
   );
   return (
-    <article className="panel grid gap-x-8 gap-y-4 p-5 lg:grid-cols-[minmax(0,1fr)_224px] lg:grid-rows-[auto_1fr] lg:p-6">
+    <article className="panel grid gap-x-8 gap-y-4 p-5 lg:grid-cols-[minmax(0,1fr)_256px] lg:grid-rows-[auto_1fr] lg:p-6">
       <div className="min-w-0">
         <h2 className="wrap-anywhere">
           <Link href={`/jobs/${offer.id}`} className="hover:underline hover:underline-offset-4">
@@ -64,30 +64,35 @@ export function QueueCard({ application }: { application: QueuedApplication }) {
           )}
         </ul>
       </div>
-      <div
-        role="group"
-        aria-label="Envoyer cette candidature"
-        className="grid content-start gap-2 sm:grid-cols-2 lg:row-span-2 lg:grid-cols-1"
-      >
-        {pdf && (
-          <a href={`/queue/${id}/pdf`} className="button justify-start">
-            <Icon name="download" />
-            Télécharger le CV
-          </a>
-        )}
-        {letterFileName !== null && (
-          <a href={`/queue/${id}/letter`} className="button justify-start">
-            <Icon name="download" />
-            Télécharger la lettre
-          </a>
-        )}
-        <CopyButton text={email.body} label="Copier le message" className="justify-start" />
-        {letter !== null && (
-          <CopyButton text={letter} label="Copier la lettre" className="justify-start" />
-        )}
-        <OpenApplication offer={offer} email={email} />
-        <SentButton application={application} />
-      </div>
+      <ol aria-label="Envoyer cette candidature" className="grid content-start gap-4 lg:row-span-2">
+        <Step number={1}>
+          {pdf && (
+            <a href={`/queue/${id}/pdf`} className="button justify-start">
+              <Icon name="download" />
+              Télécharger le CV
+            </a>
+          )}
+          {letterFileName !== null && (
+            <a href={`/queue/${id}/letter`} className="button justify-start">
+              <Icon name="download" />
+              Télécharger la lettre
+            </a>
+          )}
+          {!pdf && letterFileName === null && (
+            <p className="text-muted text-[13px]">Aucun fichier à télécharger</p>
+          )}
+        </Step>
+        <Step number={2}>
+          <OpenApplication offer={offer} email={email} />
+          <CopyButton text={email.body} label="Copier le message" className="justify-start" />
+          {letter !== null && (
+            <CopyButton text={letter} label="Copier la lettre" className="justify-start" />
+          )}
+        </Step>
+        <Step number={3}>
+          <SentButton application={application} />
+        </Step>
+      </ol>
       <Disclosure
         label={
           letter === null
@@ -126,6 +131,19 @@ export function QueueCard({ application }: { application: QueuedApplication }) {
   );
 }
 
+function Step({ number, children }: { number: number; children: ReactNode }) {
+  return (
+    <li className="flex gap-3">
+      <span className="num border-line text-soft mt-1 grid size-7 shrink-0 place-items-center rounded-full border text-[13px]">
+        {number}
+      </span>
+      <div className="grid min-w-0 flex-1 items-center gap-2 sm:grid-cols-2 lg:grid-cols-1">
+        {children}
+      </div>
+    </li>
+  );
+}
+
 function Check({
   label,
   missing = false,
@@ -153,7 +171,12 @@ function Check({
 function OpenApplication({ offer, email }: Pick<QueuedApplication, 'offer' | 'email'>) {
   if (offer.applyUrl !== null) {
     return (
-      <a href={offer.applyUrl} target="_blank" rel="noreferrer" className="button justify-start">
+      <a
+        href={offer.applyUrl}
+        target="_blank"
+        rel="noreferrer"
+        className="button button-primary justify-start px-3"
+      >
         <Icon name="external" />
         Ouvrir la candidature
       </a>
@@ -168,7 +191,7 @@ function OpenApplication({ offer, email }: Pick<QueuedApplication, 'offer' | 'em
   return (
     <a
       href={`mailto:${encodeURIComponent(offer.applyEmail)}?subject=${subject}&body=${body}`}
-      className="button justify-start"
+      className="button button-primary justify-start px-3"
     >
       <Icon name="external" />
       Ouvrir la candidature
