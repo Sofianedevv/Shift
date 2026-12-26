@@ -72,6 +72,14 @@ test('un visiteur lit une offre, s’inscrit pour préparer son CV et la retrouv
   await page.getByLabel('Nom complet').fill('Dominique Test');
   await page.getByLabel('Adresse e-mail').fill(`e2e-${crypto.randomUUID()}@exemple.fr`);
   const password = page.getByLabel('Mot de passe');
+  await password.fill('visible');
+  await page.getByRole('button', { name: 'Afficher le mot de passe' }).click();
+  await expect(password).toHaveAttribute('type', 'text');
+  await expect(password).toHaveValue('visible');
+  await capture(page, 'mot-de-passe-affiche');
+  await page.getByRole('button', { name: 'Masquer le mot de passe' }).click();
+  await expect(password).toHaveAttribute('type', 'password');
+  await password.clear();
   await password.fill('court');
   await expect(password).toHaveAccessibleDescription('12 caractères au moins');
   await capture(page, 'register-erreur-desktop');
