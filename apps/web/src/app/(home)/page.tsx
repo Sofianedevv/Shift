@@ -2,20 +2,39 @@ import { jobFeedSchema, jobOverviewSchema, sentApplicationsSchema } from '@shift
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import { Suspense } from 'react';
+import { Landing } from '../../components/landing';
 import { TodoList } from '../../components/todo-list';
 import { TopBar } from '../../components/top-bar';
 import { Badge } from '../../components/ui/badge';
 import { api, apiOrNull } from '../../lib/api';
 import { formatDay, MATCH_TONES, sentThisWeek } from '../../lib/labels';
 import { isSignedIn } from '../../lib/session';
+import { HomeSkeleton } from './skeleton';
 
-export const metadata: Metadata = { title: 'Accueil' };
+export async function generateMetadata(): Promise<Metadata> {
+  if (await isSignedIn()) return { title: 'Accueil' };
+  return {
+    title: { absolute: 'Shift · Trouvez les bonnes offres, envoyez le bon CV' },
+    description:
+      'Shift rassemble des offres d’emploi, vous montre celles qui vous correspondent et prépare un CV pour chacune, à partir de votre vrai parcours.',
+  };
+}
 
 const SHOWN = 5;
 const LIST = 'border-line divide-line mt-3 divide-y border-y';
 
+/** Pas de `loading.tsx` : un visiteur verrait passer le squelette de l'application. */
 export default async function HomePage() {
-  if (!(await isSignedIn())) redirect('/jobs');
+  if (!(await isSignedIn())) return <Landing />;
+  return (
+    <Suspense fallback={<HomeSkeleton />}>
+      <Dashboard />
+    </Suspense>
+  );
+}
+
+async function Dashboard() {
   const [overview, feed, sent] = await Promise.all([
     apiOrNull('/jobs/overview', jobOverviewSchema),
     api('/jobs', jobFeedSchema),

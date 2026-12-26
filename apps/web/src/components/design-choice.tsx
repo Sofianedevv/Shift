@@ -5,7 +5,7 @@ const lines = (x: number, width: number, ys: number[]) =>
   ys.map((y) => <rect key={y} x={x} y={y} width={width} height="2" fill="#c3ccd2" />);
 
 /** Croquis des styles de `resume-template.ts`, aux mêmes couleurs. */
-const DESIGNS: { value: ResumeDesign; label: string; sketch: ReactNode }[] = [
+export const DESIGNS: { value: ResumeDesign; label: string; sketch: ReactNode }[] = [
   {
     value: 'CLASSIC',
     label: 'Classique',
@@ -54,6 +54,15 @@ const DESIGNS: { value: ResumeDesign; label: string; sketch: ReactNode }[] = [
   },
 ];
 
+export function DesignSketch({ className, children }: { className: string; children: ReactNode }) {
+  return (
+    <svg viewBox="0 0 80 113" aria-hidden="true" className={`border-line border ${className}`}>
+      <rect width="80" height="113" fill="#ffffff" />
+      {children}
+    </svg>
+  );
+}
+
 /** Champ `design` d'un formulaire qui crée un CV. */
 export function DesignChoice() {
   return (
@@ -65,10 +74,7 @@ export function DesignChoice() {
             key={value}
             className="border-line hover:bg-raised has-checked:border-accent has-checked:bg-accent-wash has-focus-visible:outline-accent grid cursor-pointer gap-2 rounded-lg border p-2 transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2"
           >
-            <svg viewBox="0 0 80 113" aria-hidden="true" className="border-line w-20 border">
-              <rect width="80" height="113" fill="#ffffff" />
-              {sketch}
-            </svg>
+            <DesignSketch className="w-20">{sketch}</DesignSketch>
             <span className="flex items-center gap-1.5 text-[13px]">
               <input
                 type="radio"

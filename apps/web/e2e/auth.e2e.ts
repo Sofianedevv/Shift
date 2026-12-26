@@ -4,6 +4,7 @@ import {
   API,
   BEST,
   capture,
+  card,
   detail,
   importOffers,
   offers,
@@ -37,7 +38,14 @@ test('un visiteur lit une offre, s’inscrit pour préparer son CV et la retrouv
 
   // Le navigateur, lui, n'a aucune session. La base contient aussi les offres des autres tests.
   await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveAccessibleName(
+    'Chercher un emploi ne devrait pas en être un.',
+  );
+  await expect(navigation(page)).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Importez votre CV', exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'Voir les offres' }).click();
   await expect(page).toHaveURL('/jobs');
+  await expect(navigation(page)).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Étapes' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: /^Score/ })).toHaveCount(0);
   await page.getByRole('searchbox').fill(`${BEST} Initech`);
@@ -71,6 +79,101 @@ test('un visiteur lit une offre, s’inscrit pour préparer son CV et la retrouv
   await page.getByRole('link', { name: 'Préparer le CV' }).click();
   await expect(page).toHaveURL('/profile');
   await expect(page.getByLabel('Nom complet')).toHaveValue('Dominique Test');
+});
+
+test('un visiteur voit la présentation puis la démo, et peut refuser les animations', async ({
+  page,
+}) => {
+  await page.goto('/');
+  // La présentation ouvre la page.
+  const film = page.getByLabel(/^Présentation/);
+  await expect(film).toBeInViewport({ ratio: 1 });
+  await expect(film).toHaveJSProperty('paused', false);
+  // La démo, plus bas, attend d'être visible.
+  const demo = page.getByLabel(/^Démonstration/);
+  await expect(demo).toHaveJSProperty('paused', true);
+  await expect(film).toHaveJSProperty('muted', true);
+  await film.click();
+  await expect(film).toHaveJSProperty('paused', true);
+  await film.click();
+  await expect(film).toHaveJSProperty('paused', false);
+  await page.getByRole('button', { name: 'Activer le son' }).click();
+  await expect(film).toHaveJSProperty('muted', false);
+  await expect(film).toHaveJSProperty('paused', false);
+  await page.getByRole('button', { name: 'Couper le son' }).click();
+  await expect(film).toHaveJSProperty('muted', true);
+
+  await demo.scrollIntoViewIfNeeded();
+  await expect(demo).toHaveJSProperty('paused', false);
+  await expect
+    .poll(() => demo.evaluate((video: HTMLVideoElement) => video.currentTime))
+    .toBeGreaterThan(0);
+  await page.getByRole('button', { name: 'Mettre la démo en pause' }).click();
+  await expect(demo).toHaveJSProperty('paused', true);
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.reload({ waitUntil: 'networkidle' });
+  await expect(page.getByRole('button', { name: 'Lire la présentation' })).toBeVisible();
+  await expect(film).toHaveJSProperty('paused', true);
+  await demo.scrollIntoViewIfNeeded();
+  await expect(page.getByRole('button', { name: 'Lire la démo' })).toBeVisible();
+  await expect(demo).toHaveJSProperty('paused', true);
+});
+
+test('la présentation se dévoile au défilement, sans rien cacher à qui réduit les animations', async ({
+  page,
+}) => {
+  await page.goto('/');
+  // Le texte attend hors de l'écran, puis se place quand sa section arrive.
+  const text = page.getByRole('heading', { name: 'Un geste pour trier, un CV prêt à relire' });
+  const left = async () => (await text.boundingBox())?.x;
+  expect(await left()).toBeLessThan(0);
+  await page.getByLabel(/^Démonstration/).evaluate((demo) => {
+    demo.scrollIntoView({ block: 'center' });
+  });
+  await expect.poll(left).toBeGreaterThan(0);
+
+  const last = page.getByRole('heading', { name: 'Importez votre CV, triez vos premières offres' });
+  await expect(last).toHaveCSS('opacity', '0');
+  await page.keyboard.press('End');
+  await expect(last).toHaveCSS('opacity', '1');
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.reload();
+  await page.keyboard.press('Home');
+  await expect(last).toHaveCSS('opacity', '1');
+});
+
+test('un visiteur arrive en mode jour et peut passer en mode nuit', async ({ page }) => {
+  const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  const [light, dark] = ['rgb(245, 248, 253)', 'rgb(15, 19, 24)'];
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto('/');
+  expect(await background()).toBe(light);
+  await page.getByRole('button', { name: 'Mode nuit' }).click();
+  await expect.poll(background).toBe(dark);
+  await page.reload();
+  expect(await background()).toBe(dark);
+  await page.getByRole('button', { name: 'Mode jour' }).click();
+  await expect.poll(background).toBe(light);
+});
+
+test('un visiteur essaie le tri sur des exemples, puis s’inscrit', async ({ page }) => {
+  await page.goto('/', { waitUntil: 'networkidle' });
+  const deck = page.getByRole('region', { name: 'Offres à trier' });
+  await deck.getByRole('button', { name: 'Voir le détail' }).click();
+  await expect(page.getByRole('dialog', { name: 'Offre d’exemple' })).toContainText('44/55');
+  await page.keyboard.press('Escape');
+  await deck.getByRole('button', { name: 'Favori' }).click();
+  await deck.getByRole('button', { name: 'Annuler' }).click();
+  await expect(card(page, 'Webdesigner')).toBeVisible();
+
+  await deck.getByRole('button', { name: 'Favori' }).click();
+  await deck.getByRole('button', { name: 'Pas intéressé' }).click();
+  await deck.getByRole('button', { name: 'Pas intéressé' }).click();
+  await expect(deck.getByRole('heading', { name: /^1 favori/ })).toBeVisible();
+  await deck.getByRole('link', { name: 'Trier de vraies offres' }).click();
+  await expect(page).toHaveURL('/register');
 });
 
 test('renvoie d’une page privée vers la connexion, puis y revient', async ({ page, request }) => {
@@ -179,9 +282,14 @@ test('affiche les pages de connexion sans débordement', async ({ page }) => {
     ['mobile', { width: 390, height: 844 }],
   ] as const) {
     await page.setViewportSize(viewport);
-    for (const name of ['login', 'register', 'jobs']) {
-      await page.goto(`/${name}`, { waitUntil: 'networkidle' });
-      await capture(page, `${name === 'jobs' ? 'jobs-visiteur' : name}-${size}`);
+    for (const [name, path] of [
+      ['accueil-visiteur', '/'],
+      ['login', '/login'],
+      ['register', '/register'],
+      ['jobs-visiteur', '/jobs'],
+    ] as const) {
+      await page.goto(path, { waitUntil: 'networkidle' });
+      await capture(page, `${name}-${size}`);
     }
   }
 });

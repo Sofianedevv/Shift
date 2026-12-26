@@ -131,3 +131,232 @@
     }
   }
 }
+
+/* Mot bleu de l'accroche : dernière carte d'une pile, dont le fond s'efface une fois les autres balayées. */
+.hook-word {
+  @apply text-accent relative isolate inline-block;
+  &::before {
+    @apply bg-accent absolute inset-x-[-0.1em] inset-y-0 -z-10 rounded-[0.2em] opacity-0 content-[''];
+  }
+}
+/* Le mot vient d'un attribut : décoratif, il n'entre ni dans le titre lu ni dans celui des moteurs. */
+.hook-card {
+  @apply bg-accent text-on-accent absolute inset-x-[-0.1em] inset-y-0 rounded-[0.2em] opacity-0;
+  box-shadow: 0 0 0 2px var(--color-page);
+  &::before {
+    content: attr(data-word) / '';
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hook-word {
+    animation: hook-ink 500ms 2300ms both;
+    &::before {
+      animation: hook-fade 500ms 2300ms both;
+    }
+  }
+  .hook-card {
+    animation: hook-swipe 520ms var(--wait) cubic-bezier(0.5, 0, 0.75, 0.4) both;
+  }
+}
+@keyframes hook-swipe {
+  0% {
+    opacity: 1;
+    transform: none;
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(var(--side) * 2.4em), 0.25em) rotate(calc(var(--side) * 16deg));
+  }
+}
+@keyframes hook-ink {
+  from {
+    color: var(--color-on-accent);
+  }
+}
+@keyframes hook-fade {
+  from {
+    opacity: 1;
+  }
+}
+
+/*
+ * Animations de la présentation, pilotées par le défilement : elles avancent et reculent avec lui.
+ * Sans prise en charge, ou si les animations sont réduites, tout est à sa place d'emblée.
+ */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    /* Donne aussi son avancement à ses enfants, même sous un `overflow: hidden`. */
+    .scroll-rise {
+      view-timeline-name: --rise;
+      animation: scroll-rise linear both;
+      animation-timeline: --rise;
+      animation-range: entry 0px entry min(200px, 30vh);
+      /* Atteint au clavier, il est lisible aussitôt. Pas au clic : le bouton bougerait sous la souris. */
+      &:has(:focus-visible) {
+        animation: none;
+      }
+    }
+    .scroll-follow {
+      --start: calc(130px + var(--i, 0) * 70px);
+      animation: scroll-follow linear both;
+      animation-timeline: --rise;
+      animation-range: entry var(--start) entry calc(var(--start) + 130px);
+      &:nth-child(2) {
+        --i: 1;
+      }
+      &:nth-child(3) {
+        --i: 2;
+      }
+    }
+    .scroll-strike {
+      background: linear-gradient(currentColor, currentColor) 0 55% / 0 1px no-repeat;
+      animation: scroll-strike linear both;
+      animation-timeline: --rise;
+      animation-range: entry 130px entry 260px;
+    }
+    /* Texte et démo entrent chacun par son bord, puis se redressent face à face. */
+    .scroll-stage {
+      view-timeline-name: --stage;
+    }
+    .scroll-from-right {
+      --from: 70vw;
+      --tilt: 14deg;
+      animation: scroll-enter linear both;
+      animation-timeline: view();
+      animation-range: entry 0px entry min(420px, 60vh);
+    }
+    @media (width >= 1024px) {
+      .scroll-from-left {
+        --from: -70vw;
+        --tilt: -8deg;
+        animation: scroll-enter linear both;
+      }
+      .scroll-from-left,
+      .scroll-from-right {
+        animation-timeline: --stage;
+        animation-range: entry 30% entry 100%;
+      }
+    }
+    .scroll-from-left:has(:focus-visible),
+    .scroll-from-right:has(:focus-visible) {
+      animation: none;
+    }
+    /* Texte pâle qui se remplit d'encre, ligne après ligne. */
+    .scroll-ink {
+      background: linear-gradient(currentColor, currentColor) 0 0 / 0 100% no-repeat
+        color-mix(in srgb, currentColor 18%, transparent);
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      animation: scroll-ink linear both;
+      animation-timeline: --rise;
+      animation-range: entry min(100px, 12vh) entry min(380px, 42vh);
+    }
+    /* Carte couchée à plat qui se redresse face au visiteur. */
+    .scroll-stand {
+      animation: scroll-stand linear both;
+      animation-timeline: view();
+      animation-range: entry 10% entry 100%;
+      &:has(:focus-visible) {
+        animation: none;
+      }
+    }
+    .scroll-recede {
+      animation: scroll-recede linear both;
+      animation-timeline: view();
+      animation-range: exit 0% exit 100%;
+    }
+    li:first-child > .scroll-fan {
+      --side: 1;
+    }
+    li:last-child > .scroll-fan {
+      --side: -1;
+    }
+    .scroll-fan {
+      animation: scroll-fan linear both;
+      animation-timeline: --rise;
+      animation-range: entry 100px entry 420px;
+    }
+    .step {
+      /* Sur petit écran, chaque étape arrive à son tour : pas de décalage à ajouter. */
+      --start: 160px;
+      view-timeline-name: --step;
+      @media (width >= 1024px) {
+        --start: calc(160px + var(--i) * 80px);
+      }
+      &:not(:last-child)::after {
+        @apply bg-accent absolute top-10 bottom-0 left-4.5 w-px origin-top content-[''] lg:top-4.5 lg:-right-6 lg:bottom-auto lg:left-9 lg:h-px lg:w-auto lg:origin-left;
+        animation: scroll-draw linear both;
+        animation-timeline: --step;
+        animation-range: entry calc(var(--start) + 40px) entry calc(var(--start) + 120px);
+      }
+    }
+    .step-number {
+      animation: scroll-light linear both;
+      animation-timeline: --step;
+      animation-range: entry var(--start) entry calc(var(--start) + 40px);
+    }
+  }
+}
+@keyframes scroll-rise {
+  from {
+    opacity: 0;
+    translate: 0 40px;
+  }
+}
+@keyframes scroll-enter {
+  from {
+    transform: translateX(var(--from)) rotate(var(--tilt));
+    animation-timing-function: cubic-bezier(0.3, 0.5, 0.4, 1);
+  }
+}
+@keyframes scroll-ink {
+  to {
+    background-size: 100% 100%;
+  }
+}
+@keyframes scroll-stand {
+  from {
+    opacity: 0.4;
+    transform: perspective(1100px) rotateX(62deg) rotateZ(-14deg) scale(0.8);
+  }
+  to {
+    transform: perspective(1100px);
+  }
+}
+@keyframes scroll-follow {
+  from {
+    opacity: 0;
+    translate: -20px 0;
+  }
+}
+@keyframes scroll-strike {
+  to {
+    background-size: 100% 1px;
+  }
+}
+@keyframes scroll-recede {
+  to {
+    opacity: 0.3;
+    scale: 0.9;
+  }
+}
+@keyframes scroll-fan {
+  from {
+    transform: translateX(calc(var(--side, 0) * 106%)) rotate(calc(var(--side, 0) * -7deg));
+  }
+}
+@keyframes scroll-draw {
+  from {
+    scale: 0;
+  }
+}
+@keyframes scroll-light {
+  to {
+    border-color: var(--color-accent);
+    background-color: var(--color-accent);
+    color: var(--color-on-accent);
+  }
+}
