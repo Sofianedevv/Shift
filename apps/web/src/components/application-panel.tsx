@@ -50,9 +50,13 @@ export function ApplicationPanel({
       {revision?.content && (
         <>
           {letter && (
-            <nav aria-label="Documents" className="border-line mt-6 flex gap-5 border-b">
+            <nav
+              aria-label="Documents"
+              className="tab-list border-line relative mt-6 flex gap-5 border-b"
+            >
               <DocumentTab job={job} current={!showLetter} label="CV" />
               <DocumentTab job={job} current={showLetter} label="Lettre" document="letter" />
+              <span aria-hidden className="tab-mark -mb-px" />
             </nav>
           )}
           {letter && showLetter ? (
