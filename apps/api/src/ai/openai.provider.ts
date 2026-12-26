@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import OpenAI, { APIError } from 'openai';
 import { zodTextFormat } from 'openai/helpers/zod';
 import { ENV } from '../config/config.module.js';
@@ -10,13 +10,29 @@ import { type GenerationRequest, LlmProvider } from './llm.provider.js';
 const EMBEDDING_MODEL = 'text-embedding-3-small';
 const EMBEDDING_DIMENSIONS = 1536;
 
-/** Sans la `SyntaxError` d'origine : son message cite la réponse, donc le CV. */
+const logger = new Logger('OpenAiProvider');
+
+/** Le motif technique va au journal, sans extrait de la réponse, qui peut citer le CV. */
+function unusable(detail: string): RunError {
+  logger.warn(`Réponse du modèle inutilisable : ${detail}`);
+  return new RunError('L’IA a rendu une réponse inutilisable. Réessayez.');
+}
+
 function parseJson(text: string): unknown {
   try {
     return JSON.parse(text);
   } catch {
-    throw new RunError('La réponse du modèle n’est pas du JSON.');
+    throw unusable('JSON invalide');
   }
+}
+
+function describeFailure(status: number | undefined): string {
+  if (status === 401) return 'Le service d’IA refuse la clé OPENAI_API_KEY. Vérifiez-la.';
+  if (status === 429) {
+    return 'Le service d’IA a atteint sa limite. Vérifiez votre crédit ou réessayez plus tard.';
+  }
+  if (status === 400) return 'Le service d’IA a refusé la demande. Réessayez.';
+  return 'Le service d’IA est indisponible. Réessayez dans quelques minutes.';
 }
 
 @Injectable()
@@ -58,17 +74,19 @@ export class OpenAiProvider extends LlmProvider {
     );
     // Un refus du modèle ne produit pas de texte : il est donc traité ici aussi.
     if (response.status !== 'completed' || response.output_text === '') {
-      throw new RunError('Le modèle n’a pas rendu de réponse complète.');
+      throw unusable(`réponse vide ou incomplète (${String(response.status)})`);
     }
     const result = schema.safeParse(parseJson(response.output_text));
-    if (!result.success) throw new RunError('La réponse du modèle ne respecte pas le format.');
+    if (!result.success) throw unusable(`format « ${name} » non respecté`);
     return result.data;
   }
 
   private async call<R>(request: (client: OpenAI) => Promise<R>): Promise<R> {
     // Réessayable : la panne vient de l'installation, pas de l'offre ou du CV en cours.
     if (this.apiKey === '') {
-      throw new RunError('OPENAI_API_KEY n’est pas renseignée.', { retryable: true });
+      throw new RunError('L’IA n’est pas configurée : renseignez OPENAI_API_KEY.', {
+        retryable: true,
+      });
     }
     try {
       return await request(new OpenAI({ apiKey: this.apiKey, timeout: 120_000, maxRetries: 1 }));
@@ -76,9 +94,8 @@ export class OpenAiProvider extends LlmProvider {
       if (!(error instanceof APIError)) throw error;
       const status = error.status as number | undefined;
       // Sans `cause` : le message du fournisseur peut citer le contenu envoyé.
-      throw new RunError(`Le fournisseur d’IA a échoué (${String(status ?? 'réseau')}).`, {
-        retryable: status !== 400,
-      });
+      logger.warn(`Échec du fournisseur d’IA (${String(status ?? 'réseau')})`);
+      throw new RunError(describeFailure(status), { retryable: status !== 400 });
     }
   }
 }

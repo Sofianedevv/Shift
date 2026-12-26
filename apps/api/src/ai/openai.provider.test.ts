@@ -44,7 +44,7 @@ it('demande un schéma strict, sans conservation, et valide la réponse', async 
 
 it('produit un schéma accepté par le mode strict pour le CV et la lettre', async () => {
   const { fetch, generate } = setup(200, reply('{}'));
-  await expect(generate(applicationContentSchema)).rejects.toThrow('format');
+  await expect(generate(applicationContentSchema)).rejects.toThrow('inutilisable');
   const body = fetch.mock.lastCall?.[1].body ?? '';
   // `oneOf` et `allOf` n'existent pas dans le mode strict.
   expect(body).not.toMatch(/"(oneOf|allOf)"/);
@@ -66,12 +66,15 @@ it('ne cite pas une réponse illisible, qui peut contenir le CV', async () => {
 });
 
 it.each([
-  [400, false],
-  [401, true],
-])('sur une erreur %i, nouvel essai possible : %s', async (status, retryable) => {
+  [400, false, 'refusé'],
+  [401, true, 'OPENAI_API_KEY'],
+  [429, true, 'limite'],
+  [404, true, 'indisponible'],
+])('sur une erreur %i, nouvel essai possible : %s', async (status, retryable, hint) => {
   const { generate } = setup(status, { error: { message: 'CV de Camille refusé' } });
   const error: unknown = await generate(answer).catch((reason: unknown) => reason);
   expect(error).toMatchObject({ name: 'RunError', retryable });
+  expect(String(error)).toContain(hint);
   expect(String(error)).not.toContain('Camille');
 });
 
