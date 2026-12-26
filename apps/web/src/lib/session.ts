@@ -25,10 +25,11 @@ export const readUser = cache(async (): Promise<User | null> => {
   }
 });
 
-/** Lu par le serveur : la page arrive déjà dans le bon thème. */
+/** Lu par le serveur : la page arrive déjà dans le bon thème. Un visiteur commence en mode jour. */
 export async function readTheme(): Promise<Theme> {
   const store = await cookies();
-  return themeSchema.safeParse(store.get(THEME_COOKIE)?.value).data ?? 'system';
+  const chosen = themeSchema.safeParse(store.get(THEME_COOKIE)?.value).data;
+  return chosen ?? ((await isSignedIn()) ? 'system' : 'light');
 }
 
 export async function storeTheme(theme: Theme): Promise<void> {

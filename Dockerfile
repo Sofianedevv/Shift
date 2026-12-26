@@ -55,6 +55,7 @@ ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=0.0.0.0 PORT=3100
 WORKDIR /repo
 COPY --from=web-build /repo/apps/web/.next/standalone ./
 COPY --from=web-build /repo/apps/web/.next/static apps/web/.next/static
+COPY apps/web/public apps/web/public
 USER node
 EXPOSE 3100
 HEALTHCHECK --interval=10s --timeout=5s --start-period=10s \

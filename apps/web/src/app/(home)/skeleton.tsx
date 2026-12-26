@@ -1,7 +1,7 @@
 import { TopBar } from '../../components/top-bar';
 import { Skeleton } from '../../components/ui/skeleton';
 
-export default function Loading() {
+export function HomeSkeleton() {
   return (
     <>
       <TopBar title="Accueil" />
