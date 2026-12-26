@@ -502,5 +502,10 @@ test('affiche chaque page sans débordement ni erreur, en grand et en petit', as
   await page.getByRole('dialog').getByRole('button', { name: 'Créer un CV' }).click();
   await expect(page.getByRole('radio', { name: 'Classique' })).toBeChecked();
   await capture(page, 'jobs-design-mobile');
+  // Le plus petit téléphone : les trois designs passent à la ligne.
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto(`/jobs/${others[0] ?? ''}`, { waitUntil: 'networkidle' });
+  await page.getByRole('radio', { name: 'Éditorial' }).scrollIntoViewIfNeeded();
+  await capture(page, 'dossier-design-320');
   expect(errors).toEqual([]);
 });
