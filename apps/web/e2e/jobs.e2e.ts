@@ -3,11 +3,15 @@ import { expect, type Page, test } from '@playwright/test';
 import {
   API,
   BEST,
+  capture,
+  card,
   detail,
   expectOffers,
   LOWEST,
   MIDDLE,
+  modal,
   offers,
+  openDeck,
   openFeed,
   profile,
   row,
@@ -46,7 +50,7 @@ test('filtre, cherche et réinitialise', async ({ page, request }) => {
   const filters = page.getByRole('dialog', { name: 'Filtres' });
   await filters.getByLabel('Technologie').fill('Kafka');
   await filters.getByRole('button', { name: 'Appliquer' }).click();
-  await expect(page).toHaveURL('/jobs?stack=Kafka');
+  await expect(page).toHaveURL('/jobs?status=TO_PREPARE&stack=Kafka');
   await expectOffers(page, BEST);
 
   await page.keyboard.press('/');
@@ -86,37 +90,99 @@ test('change d’étape juste après une sélection, même si la page tarde', as
   await expect(page).toHaveURL(/status=DISCARDED$/);
 });
 
-test('ajoute à la liste, retire et annule sans quitter la liste', async ({ page, request }) => {
+/** Glisse la carte du dessus de `distance` pixels. */
+async function drag(page: Page, title: string, distance: number) {
+  const box = await card(page, title).boundingBox();
+  if (!box) throw new Error(`La carte « ${title} » n’est pas affichée.`);
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + distance, y, { steps: 5 });
+  await page.mouse.up();
+}
+
+test('trie en glissant : à gauche en favori, à droite écartée, et annule', async ({
+  page,
+  request,
+}) => {
+  await openDeck(page, request);
+  // Même sur un écran bas, la carte entière, en hauteur, puis ses boutons.
+  const top = await card(page, BEST).boundingBox();
+  const button = page.getByRole('button', { name: 'Pas intéressé' });
+  await expect(button).toBeInViewport({ ratio: 1 });
+  expect(top?.height).toBeGreaterThan(top?.width ?? Infinity);
+  expect((top?.y ?? Infinity) + (top?.height ?? 0)).toBeLessThan(
+    (await button.boundingBox())?.y ?? 0,
+  );
+  await capture(page, 'jobs-bas-desktop');
+  await page.mouse.move(700, 400);
+  await page.mouse.down();
+  await page.mouse.move(600, 400, { steps: 5 });
+  await capture(page, 'jobs-glisse-desktop');
+  await page.mouse.move(700, 400);
+  await page.mouse.up();
+  // Un geste trop court ne trie pas, et n'ouvre pas l'offre.
+  await drag(page, BEST, -60);
+  await expect(modal(page)).toBeHidden();
+  await expect(card(page, BEST)).toBeVisible();
+
+  await drag(page, BEST, -200);
+  await expect(page.getByText('Offre ajoutée à vos favoris')).toBeVisible();
+  await expect(page.getByRole('link', { name: /Offres.*2 à trier/ })).toBeVisible();
+  await drag(page, MIDDLE, 200);
+  await expect(page.getByText('Offre écartée')).toBeVisible();
+  await expect(card(page, LOWEST)).toBeVisible();
+  await page.getByRole('button', { name: 'Annuler' }).click();
+  await expect(card(page, MIDDLE)).toBeVisible();
+
+  await page.keyboard.press('ArrowRight');
+  await expect(card(page, LOWEST)).toBeVisible();
+  await page.getByRole('button', { name: 'Favori', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Plus d’offre à trier' })).toBeVisible();
+  await expect(
+    page.getByText(`Offre ajoutée à vos favoris, dans « À préparer » : ${LOWEST}`),
+  ).toBeVisible();
+
+  await openStage(page, 'À préparer');
+  await expectOffers(page, BEST, LOWEST);
+  await openStage(page, 'Écartées');
+  await expect(row(page, MIDDLE)).toContainText('Passée par vous');
+});
+
+test('ouvre l’offre au clic, sans trier la carte qu’elle cache', async ({ page, request }) => {
+  await openDeck(page, request);
+  await card(page, BEST).click();
+  await expect(modal(page).getByRole('heading', { name: BEST })).toBeVisible();
+  await expect(modal(page).getByRole('region', { name: 'Texte de l’offre' })).toContainText(
+    '3 ans d’expérience',
+  );
+  await expect(modal(page).getByRole('button', { name: 'Créer un CV' })).toBeVisible();
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('Escape');
+  await expect(modal(page)).toBeHidden();
+  await expect(card(page, BEST)).toBeVisible();
+  await expect(page).toHaveURL('/jobs');
+});
+
+test('retire un favori sans quitter la liste, et annule', async ({ page, request }) => {
   await openFeed(page, request);
   const panel = detail(page);
-  await expect(panel.getByRole('button', { name: 'Passer' })).toHaveCount(0);
-  await panel.getByRole('button', { name: 'Ajouter à ma liste' }).click();
-  await expect(page.getByText('Offre ajoutée à votre liste')).toBeVisible();
-  await expect(page.getByRole('link', { name: /Offres.*2 à trier/ })).toBeVisible();
+  await panel.getByRole('button', { name: 'Dans mes favoris', pressed: true }).click();
+  await expect(page.getByText('Offre retirée de vos favoris')).toBeVisible();
   // L'offre reste ouverte, et ne quitte la liste qu'à l'ouverture d'une autre.
   await expect(panel.getByRole('heading', { name: BEST })).toBeVisible();
-  await expect(panel.getByRole('button', { name: 'Dans ma liste', pressed: true })).toBeVisible();
   await expectOffers(page, BEST, MIDDLE, LOWEST);
   await row(page, MIDDLE).click();
   await expectOffers(page, MIDDLE, LOWEST);
 
   await page.keyboard.press('s');
-  await expect(page.getByRole('link', { name: /Offres.*1 à trier/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Offres.*2 à trier/ })).toBeVisible();
   await row(page, LOWEST).click();
   await expectOffers(page, LOWEST);
   await page.getByRole('button', { name: 'Annuler' }).last().click();
   await expectOffers(page, MIDDLE, LOWEST);
-
-  await openStage(page, 'À préparer');
-  await expectOffers(page, BEST);
-  // Cliquer sur le choix enfoncé l'annule.
-  await panel.getByRole('button', { name: 'Dans ma liste', pressed: true }).click();
-  await expect(page.getByText('Offre retirée de votre liste')).toBeVisible();
-  await expect(panel.getByRole('heading', { name: BEST })).toBeVisible();
-  await page.reload();
-  await expect(page.getByRole('heading', { name: 'Aucune offre à préparer' })).toBeVisible();
   await openStage(page, 'Recommandées');
-  await expectOffers(page, BEST, MIDDLE, LOWEST);
+  await expect(card(page, BEST)).toBeVisible();
 });
 
 test('parcourt la liste au clavier, lettres comprises ou non', async ({ page, request }) => {
@@ -155,19 +221,41 @@ test('retrouve l’offre ouverte en revenant de son dossier', async ({ page, req
 });
 
 test.describe('sur petit écran', () => {
-  test.use({ viewport: { width: 390, height: 844 } });
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test('trie au doigt', async ({ page, request }) => {
+    await openDeck(page, request);
+    const touch = await page.context().newCDPSession(page);
+    const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', x?: number) =>
+      touch.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: x === undefined ? [] : [{ x, y: 350 }],
+      });
+    await send('touchStart', 300);
+    // Un arrêt avant de lever le doigt : après un lancer, Chrome ignore le tap suivant.
+    for (const x of [270, 220, 160, 100]) {
+      await send('touchMove', x);
+      await page.waitForTimeout(16);
+    }
+    await page.waitForTimeout(300);
+    await send('touchEnd');
+    await expect(page.getByText('Offre ajoutée à vos favoris')).toBeVisible();
+    await expect(card(page, MIDDLE)).toBeVisible();
+    await card(page, MIDDLE).tap();
+    await expect(modal(page).getByRole('heading', { name: MIDDLE })).toBeVisible();
+  });
 
   test('ouvre l’offre par-dessus la liste, puis la referme', async ({ page, request }) => {
     await openFeed(page, request);
-    const sheet = page.getByRole('dialog', { name: 'Détail de l’offre' });
+    const sheet = modal(page);
     await row(page, MIDDLE).click();
     await expect(sheet.getByRole('heading', { name: MIDDLE })).toBeVisible();
     await page.goBack();
     await expect(sheet).toBeHidden();
 
     await row(page, MIDDLE).click();
-    await sheet.getByRole('button', { name: 'Ajouter à ma liste' }).click();
-    await expect(sheet.getByRole('button', { name: 'Dans ma liste' })).toBeVisible();
+    await sheet.getByRole('button', { name: 'Dans mes favoris' }).click();
+    await expect(sheet.getByRole('button', { name: 'Ajouter aux favoris' })).toBeVisible();
     await page.goBack();
     await expect(sheet).toBeHidden();
     await expectOffers(page, BEST, LOWEST);
@@ -175,10 +263,12 @@ test.describe('sur petit écran', () => {
 });
 
 test('déclare une candidature, puis se ravise', async ({ page, request }) => {
-  await openFeed(page, request);
-  const applied = detail(page).getByRole('button', { name: 'J’ai postulé' });
-  await applied.click();
+  await openDeck(page, request);
+  await card(page, BEST).click();
+  await modal(page).getByRole('button', { name: 'J’ai postulé' }).click();
   await expect(page.getByText('Candidature notée comme envoyée')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(card(page, MIDDLE)).toBeVisible();
   await page.getByRole('link', { name: 'Accueil' }).click();
   const recent = page.getByRole('list', { name: 'Candidatures récentes' });
   await expect(recent.getByRole('listitem')).toHaveText([new RegExp(BEST)]);
@@ -188,19 +278,20 @@ test('déclare une candidature, puis se ravise', async ({ page, request }) => {
   await page.getByRole('link', { name: 'Tout voir' }).click();
   await expectOffers(page, BEST);
 
-  // Une candidature déclarée par erreur revient dans la liste.
+  // Une candidature déclarée par erreur revient dans les favoris.
+  const applied = detail(page).getByRole('button', { name: 'J’ai postulé' });
   await expect(applied).toHaveAttribute('aria-pressed', 'true');
   await applied.click();
-  await expect(page.getByText('Offre ajoutée à votre liste')).toBeVisible();
+  await expect(page.getByText('Offre ajoutée à vos favoris')).toBeVisible();
   await expect(applied).toHaveAttribute('aria-pressed', 'false');
   await openStage(page, 'À préparer');
   await expectOffers(page, BEST);
   await page.goto('/');
   await expect(page.getByText('Aucune candidature envoyée')).toBeVisible();
   await best.getByRole('link', { name: LOWEST }).click();
-  await expect(detail(page).getByRole('heading', { name: LOWEST })).toBeVisible();
+  await expect(modal(page).getByRole('heading', { name: LOWEST })).toBeVisible();
   await page.goBack();
-  await page.getByRole('link', { name: '1 offre de votre liste sans dossier' }).click();
+  await page.getByRole('link', { name: '1 offre favorite sans dossier' }).click();
   await expectOffers(page, BEST);
 });
 
@@ -227,7 +318,7 @@ test('importe une offre à la main, puis la retrouve notée', async ({ page, req
   // Le worker note l'offre après l'import.
   await expect(async () => {
     await page.goto('/jobs');
-    await expect(row(page, title)).toContainText('100 %', { timeout: 500 });
+    await expect(card(page, title)).toContainText('100 %', { timeout: 500 });
   }).toPass();
 });
 
@@ -235,7 +326,7 @@ test('choisit contrats et villes dans le profil, ce qui filtre les offres', asyn
   page,
   request,
 }) => {
-  await openFeed(page, request);
+  await openDeck(page, request);
   await page.getByRole('link', { name: 'Mon profil CV' }).click();
   const criteria = page.getByRole('region', { name: 'Contraintes' });
   await expect(criteria.getByLabel('CDI')).toBeChecked();

@@ -1,9 +1,7 @@
-import { MatchBreakdownSkeleton } from '../../../components/match-breakdown';
-import { OfferTextSkeleton } from '../../../components/offer-panel';
 import { TopBar } from '../../../components/top-bar';
 import { Skeleton } from '../../../components/ui/skeleton';
 
-/** Mêmes gabarits que `OfferRow` et le panneau de détail : rien ne bouge à l'arrivée des offres. */
+/** Même gabarit que la pile de `OfferDeck` : rien ne bouge à l'arrivée des offres. */
 export default function Loading() {
   return (
     <div className="flex flex-col lg:h-dvh">
@@ -23,44 +21,27 @@ export default function Loading() {
           ))}
         </div>
       </div>
-      <div className="min-h-0 flex-1 lg:grid lg:grid-cols-[42fr_58fr]">
-        <div className="bg-card border-line overflow-hidden lg:border-r">
-          {Array.from({ length: 9 }, (_, index) => (
-            <div key={index} className="border-line border-b px-4 py-3 lg:pl-6">
-              <div className="flex h-5 items-center justify-between gap-3">
-                <Skeleton className={`h-4 ${index % 2 ? 'w-56' : 'w-64'}`} />
-                <Skeleton className="h-5 w-11" />
-              </div>
-              <Skeleton className="mt-1.5 h-3.5 w-44" />
-              <div className="mt-2.5 flex gap-1.5">
-                <Skeleton className="h-5 w-18" />
-                <Skeleton className="h-5 w-14" />
-                <Skeleton className="h-5 w-20" />
-              </div>
+      <div className="mx-auto flex w-full max-w-104 flex-1 flex-col px-4 pt-5 lg:justify-center lg:pt-6">
+        <div className="panel flex min-h-[clamp(430px,100dvh-332px,560px)] lg:min-h-[clamp(430px,100dvh-288px,560px)] flex-col overflow-hidden rounded-2xl">
+          <div className="flex-1 p-5">
+            <div className="flex items-start justify-between">
+              <Skeleton className="mt-1 h-5 w-36" />
+              <Skeleton className="h-14 w-28" />
             </div>
-          ))}
+            <Skeleton className="mt-6 h-8 w-4/5" />
+            <Skeleton className="mt-5 h-19 w-32" />
+          </div>
+          <div className="border-line bg-page grid gap-5 border-t p-5">
+            <Skeleton className="h-19" />
+            <Skeleton className="h-13 w-4/5" />
+          </div>
         </div>
-        <div className="bg-card hidden lg:block">
-          <div className="border-line border-b px-8 pt-6 pb-4">
-            <Skeleton className="h-6 w-80" />
-            <Skeleton className="mt-2 h-4 w-56" />
-            <div className="mt-5 flex gap-2">
-              <Skeleton className="h-9 w-44" />
-              <Skeleton className="h-9 w-18" />
-              <Skeleton className="h-9 w-18" />
-              <Skeleton className="h-9 w-24" />
-            </div>
-            <Skeleton className="mt-2 h-5 w-72" />
-          </div>
-          <div className="px-8 py-6">
-            <MatchBreakdownSkeleton />
-            <div className="border-line mt-6 border-t pt-6">
-              <OfferTextSkeleton />
-            </div>
-          </div>
+        <div className="mt-7 mb-12 grid grid-cols-3 gap-2">
+          <Skeleton className="h-11" />
+          <Skeleton className="h-11" />
+          <Skeleton className="h-11" />
         </div>
       </div>
-      <div className="border-line hidden h-9 shrink-0 border-t lg:block" />
     </div>
   );
 }

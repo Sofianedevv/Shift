@@ -6,13 +6,13 @@ import { triageOffer } from '../lib/actions';
 import { useToast } from './ui/toast';
 
 const DECISIONS = [
-  { decision: 'KEPT', label: 'Ajouter à ma liste', chosen: 'Dans ma liste', key: 's' },
+  { decision: 'KEPT', label: 'Ajouter aux favoris', chosen: 'Dans mes favoris', key: 's' },
   { decision: 'APPLIED', label: 'J’ai postulé', chosen: 'J’ai postulé', key: undefined },
 ] as const;
 
 export type Decision = (typeof DECISIONS)[number]['decision'];
 
-/** Cliquer sur le choix enfoncé l'annule ; une candidature déclarée par erreur revient dans la liste. */
+/** Cliquer sur le choix enfoncé l'annule ; une candidature déclarée par erreur revient dans les favoris. */
 export function TriageButtons({
   triage,
   onDecide,

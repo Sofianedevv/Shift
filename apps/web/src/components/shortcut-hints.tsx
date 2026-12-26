@@ -15,7 +15,7 @@ function hintsFor(
   ];
   if (!enabled) return moves;
   if (canTriage(job)) {
-    moves.push([['S'], job.triage === 'KEPT' ? 'Retirer de ma liste' : 'Ajouter à ma liste']);
+    moves.push([['S'], job.triage === 'KEPT' ? 'Retirer des favoris' : 'Ajouter aux favoris']);
   }
   if (gate) moves.push([['P'], PREPARE_LABEL]);
   else if (canPrepare(job)) moves.push([['P'], hasResume ? 'Optimiser mon CV' : 'Créer un CV']);

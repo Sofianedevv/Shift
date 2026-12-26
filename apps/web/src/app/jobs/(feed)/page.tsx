@@ -106,7 +106,7 @@ const EMPTY: Record<FeedStatus, { title: string; text: string }> = {
   },
   TO_PREPARE: {
     title: 'Aucune offre à préparer',
-    text: 'Ajoutez une offre recommandée à votre liste : elle vous attendra ici, avec les dossiers à relire.',
+    text: 'Mettez une offre recommandée en favori : elle vous attendra ici, avec les dossiers à relire.',
   },
   READY: {
     title: 'Aucun dossier prêt',

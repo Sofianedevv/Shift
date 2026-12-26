@@ -1,5 +1,8 @@
 @import 'tailwindcss';
 
+/* Écran bas : ordinateur portable, petit téléphone. */
+@custom-variant short (@media (height < 820px));
+
 @theme {
   --color-*: initial;
   --color-page: light-dark(#f5f8fd, #0f1318);
