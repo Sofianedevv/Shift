@@ -26,17 +26,17 @@ export const MATCH_LABELS: Record<MatchLabel, string> = {
   LOW: 'Correspondance faible',
 };
 
-/** `EXCELLENT` commence à 80 %, `GOOD` à 60 %. */
+/** `GOOD` commence à 60 %. Pas d'orange : un score n'est pas une alerte. */
 export const MATCH_TONES: Record<MatchLabel, Tone> = {
   EXCELLENT: 'good',
-  GOOD: 'warn',
+  GOOD: 'good',
   PARTIAL: 'neutral',
   LOW: 'neutral',
 };
 
-/** Mêmes seuils pour un critère seul. */
+/** Même seuil pour un critère seul. */
 export function toneOf(ratio: number): Tone {
-  return ratio >= 0.8 ? 'good' : ratio >= 0.6 ? 'warn' : 'neutral';
+  return ratio >= 0.6 ? 'good' : 'neutral';
 }
 
 export const CRITERION_LABELS: Record<keyof MatchBreakdown['breakdown'], string> = {
