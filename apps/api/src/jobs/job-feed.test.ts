@@ -1,5 +1,7 @@
+import { jobFilterSchema } from '@shift/shared';
 import { expect, it } from 'vitest';
-import { feedWhere } from './job-feed.service.js';
+import type { PrismaService } from '../database/prisma.service.js';
+import { feedWhere, JobFeedService } from './job-feed.service.js';
 
 const where = (filter: Parameters<typeof feedWhere>[2]) =>
   feedWhere('profil', 'moi', filter, ['React', 'react', 'React Native']).AND;
@@ -51,4 +53,22 @@ it('cumule les filtres et retrouve toutes les casses d’une technologie', () =>
       ],
     },
   ]);
+});
+
+it('n’annonce pas une liste vide et complète si le worker finit pendant la lecture', async () => {
+  // L'offre est notée juste après le premier comptage, quel qu'il soit.
+  let scored = false;
+  const count = (value: () => number) => () => {
+    const result = value();
+    scored = true;
+    return Promise.resolve(result);
+  };
+  const prisma = {
+    masterProfile: { findFirst: () => Promise.resolve({ id: 'profil' }) },
+    $queryRaw: () => Promise.resolve([]),
+    jobOffer: { groupBy: () => Promise.resolve([]), count: count(() => (scored ? 0 : 1)) },
+    jobMatch: { count: count(() => (scored ? 1 : 0)), findMany: () => Promise.resolve([]) },
+  } as unknown as PrismaService;
+  const feed = await new JobFeedService(prisma).list('moi', jobFilterSchema.parse({}));
+  expect(feed).toMatchObject({ total: 1, pendingCount: 1 });
 });

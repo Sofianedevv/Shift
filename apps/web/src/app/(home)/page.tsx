@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
+import { AutoRefresh } from '../../components/auto-refresh';
 import { Landing } from '../../components/landing';
 import { TodoList } from '../../components/todo-list';
 import { TopBar } from '../../components/top-bar';
@@ -49,6 +50,7 @@ async function Dashboard() {
   return (
     <>
       <TopBar title="Accueil" />
+      {feed.pendingCount > 0 && <AutoRefresh />}
       <div className="mx-auto grid max-w-5xl gap-8 px-4 py-6 lg:px-6">
         <dl className="panel divide-line grid grid-cols-2 divide-x">
           {figures.map(({ label, value }) => (
