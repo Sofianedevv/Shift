@@ -61,12 +61,13 @@ describe('FeedAdapter', () => {
 });
 
 describe('JobPostingPageAdapter', () => {
+  const read = (html: string) =>
+    new JobPostingPageAdapter('https://exemple.fr/offre', () => Promise.resolve(html));
   const page = (...postings: object[]) =>
-    new JobPostingPageAdapter('https://exemple.fr/offre', () =>
-      Promise.resolve(
-        `<script type="application/ld+json">{cassé</script>
-         <script type="application/ld+json">${JSON.stringify({ '@graph': postings })}</script>`,
-      ),
+    read(
+      `<script>var a = 1 > 0;</script>
+       <script type="application/ld+json">{cassé</script>
+       <SCRIPT id="offre" type='application/ld+json'>${JSON.stringify({ '@graph': postings })}</SCRIPT>`,
     );
   const posting = {
     '@type': 'JobPosting',
@@ -95,6 +96,15 @@ describe('JobPostingPageAdapter', () => {
     await expect(page().fetchOffers()).rejects.toThrow('importer l');
     await expect(page(posting, posting).fetchOffers()).rejects.toThrow('importer l');
   });
+
+  it.each(['<script ', '<script type="application/ld+json">', '<script type=application/ld+json '])(
+    'ne bloque pas le worker sur une page piégée : « %s »',
+    async (tag) => {
+      const trap = tag.repeat(60_000);
+      await expect(read(trap).fetchOffers()).rejects.toThrow('importer l');
+      await expect(read(`${trap}</script>`).fetchOffers()).rejects.toThrow('importer l');
+    },
+  );
 });
 
 it.each([

@@ -3,8 +3,7 @@ import type { FetchedOffers, JobSourceAdapter } from './job-source-adapter.js';
 import { mapOffer, valueAt } from './offer-mapping.js';
 import { fetchPublicText } from './public-fetch.js';
 
-const JSON_LD =
-  /<script[^>]*type\s*=\s*["']?application\/ld\+json["']?[^>]*>([\s\S]*?)<\/script>/gi;
+const JSON_LD_TYPE = /type\s*=\s*["']?application\/ld\+json/i;
 
 const FIELDS = {
   title: 'title',
@@ -24,8 +23,8 @@ export class JobPostingPageAdapter implements JobSourceAdapter {
 
   async fetchOffers(): Promise<FetchedOffers> {
     const html = await this.fetchText(this.url);
-    const postings = [...html.matchAll(JSON_LD)]
-      .flatMap(([, json]) => parseNodes(json ?? ''))
+    const postings = jsonLdBlocks(html)
+      .flatMap(parseNodes)
       .filter((node) => [valueAt(node, '@type')].flat().includes('JobPosting'));
     // Plusieurs offres : page de résultats, dont aucune n'est « l'offre » demandée.
     const offer = postings.length === 1 ? mapOffer(postings[0], FIELDS) : null;
@@ -39,6 +38,23 @@ export class JobPostingPageAdapter implements JobSourceAdapter {
       rejectedCount: 0,
     };
   }
+}
+
+/**
+ * Contenu des blocs JSON-LD. La page est découpée avant d'y chercher des balises : une seule expression
+ * pour le tout prendrait des minutes sur une page piégée, et bloquerait le worker.
+ */
+function jsonLdBlocks(html: string): string[] {
+  return html
+    .split(/<\/script>/i)
+    .slice(0, -1)
+    .flatMap((part) => {
+      const closedTags = part.slice(0, part.lastIndexOf('>') + 1);
+      for (const { 0: tag, index } of closedTags.matchAll(/<script[^>]*>/gi)) {
+        if (JSON_LD_TYPE.test(tag)) return part.slice(index + tag.length);
+      }
+      return [];
+    });
 }
 
 function parseNodes(json: string): unknown[] {

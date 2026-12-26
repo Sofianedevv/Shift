@@ -1,9 +1,10 @@
 import type { MasterProfile, OfferContent } from '@shift/shared';
 import { fold } from '../facts/terms.js';
 
+// Jamais deux `\s*` de suite, ni de mot sans limite : une offre piégée bloquerait le worker des heures.
 const YEARS =
-  '(\\d{1,2})\\s*\\+?\\s*(?:(?:-|–|a|to|ou|or|bis)\\s*\\d{1,2}\\s*)?\\+?\\s*(?:ans?|annees?|years?|yrs?|jahren?)\\b';
-const EXPERIENCE = '(?:experience|\\p{L}*erfahrung)';
+  '(\\d{1,2})\\s*(?:\\+\\s*)?(?:(?:-|–|a|to|ou|or|bis)\\s*\\d{1,2}\\s*)?(?:\\+\\s*)?(?:ans?|annees?|years?|yrs?|jahren?)\\b';
+const EXPERIENCE = '(?:experience|\\p{L}{0,30}erfahrung)';
 // Sans franchir une phrase ni une ligne : « 5 ans d'existence » n'est pas une exigence.
 const REQUIRED = new RegExp(
   `${YEARS}[^.;\\n]{0,40}?${EXPERIENCE}|${EXPERIENCE}[^.;\\n\\d]{0,40}${YEARS}`,
