@@ -1,7 +1,7 @@
 'use client';
 
 import type { MasterProfileView, ResumeDraft } from '@shift/shared';
-import { readResumeImport, startResumeImport } from '../lib/actions';
+import { keepResume, readResumeImport, startResumeImport } from '../lib/actions';
 import { formatDay } from '../lib/labels';
 import { Disclosure } from './ui/disclosure';
 import { Icon } from './ui/icon';
@@ -10,7 +10,7 @@ const POLL_MS = 1_500;
 const MAX_WAIT_MS = 5 * 60_000;
 
 /** Attend la lecture faite par le worker ; rend un message en cas d'échec. */
-export async function readResume(form: FormData): Promise<ResumeDraft | string> {
+async function readResume(form: FormData): Promise<ResumeDraft | string> {
   let result = await startResumeImport(form);
   const deadline = Date.now() + MAX_WAIT_MS;
   while (!('error' in result)) {
@@ -21,6 +21,16 @@ export async function readResume(form: FormData): Promise<ResumeDraft | string> 
     result = await readResumeImport(result.id);
   }
   return result.error;
+}
+
+/** Conserve le fichier avant de le lire : un échec du modèle ne le perd pas. */
+export async function uploadResume(file: FormData): Promise<ResumeDraft | string> {
+  const failure = await keepResume(file);
+  if (failure) return failure.error;
+  const draft = await readResume(file);
+  return typeof draft === 'string'
+    ? `Votre CV est conservé, mais le profil n’a pas été rempli. ${draft}`
+    : draft;
 }
 
 export type ImportOutcome = { notes: string[] } & (

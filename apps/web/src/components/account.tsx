@@ -1,7 +1,7 @@
-import Link from 'next/link';
 import { ApiError } from '../lib/api';
 import { signOut } from '../lib/auth-actions';
 import { readUser } from '../lib/session';
+import { AuthButton } from './auth-dialog';
 import { ActionForm } from './action-form';
 
 /** Compte connecté, ou accès à la connexion, en bas de la navigation. */
@@ -16,14 +16,9 @@ export async function Account() {
   }
   if (!user) {
     return (
-      <div className="grid grid-cols-2 gap-2">
-        <Link href="/login" className="button">
-          Connexion
-        </Link>
-        <Link href="/register" className="button">
-          Inscription
-        </Link>
-      </div>
+      <AuthButton mode="login" className="button w-full">
+        Espace candidat
+      </AuthButton>
     );
   }
   return (

@@ -1,10 +1,11 @@
 import type { JobDetail } from '@shift/shared';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { type Gate, gateHref, type Job } from '../lib/filters';
+import type { Gate, Job } from '../lib/filters';
 import { offerFacts } from '../lib/labels';
 import type { OfferText } from '../lib/offer-text';
 import { AnnotatedOffer } from './annotated-offer';
+import { AuthButton } from './auth-dialog';
 import { MatchBreakdown } from './match-breakdown';
 import { Icon } from './ui/icon';
 import { Skeleton } from './ui/skeleton';
@@ -66,15 +67,30 @@ export function GatedActions({
   /** Actions ouvertes à tous. */
   children?: ReactNode;
 }) {
-  const href = gateHref(gate, jobId);
+  // Après connexion, on retrouve l'offre et ses actions, où qu'elle soit dans la liste.
+  const actions = [
+    { label: PREPARE_LABEL, shortcut: 'p', className: 'button button-primary' },
+    { label: 'Ajouter aux favoris', shortcut: 's', className: 'button' },
+  ];
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Link href={href} aria-keyshortcuts="p" className="button button-primary">
-        {PREPARE_LABEL}
-      </Link>
-      <Link href={href} aria-keyshortcuts="s" className="button">
-        Ajouter aux favoris
-      </Link>
+      {actions.map(({ label, shortcut, className }) =>
+        gate === 'login' ? (
+          <AuthButton
+            key={label}
+            mode="login"
+            next={`/jobs/${jobId}`}
+            shortcut={shortcut}
+            className={className}
+          >
+            {label}
+          </AuthButton>
+        ) : (
+          <Link key={label} href="/profile" aria-keyshortcuts={shortcut} className={className}>
+            {label}
+          </Link>
+        ),
+      )}
       {children}
       <p className="text-soft basis-full text-[13px]">{GATE_REASONS[gate]}</p>
     </div>

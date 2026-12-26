@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { readTheme } from '../lib/session';
+import { AuthButton } from './auth-dialog';
 import { DemoDeck } from './demo-deck';
 import { DemoVideo } from './demo-video';
 import { DESIGNS, DesignSketch } from './design-choice';
@@ -32,12 +33,9 @@ export async function Landing() {
           <div className="ml-auto">
             <ThemeToggle theme={await readTheme()} />
           </div>
-          <Link href="/login" className="button button-quiet">
-            Connexion
-          </Link>
-          <Link href="/register" className="button button-primary max-sm:hidden">
-            Créer mon compte
-          </Link>
+          <AuthButton mode="login" className="button button-primary">
+            Espace candidat
+          </AuthButton>
         </div>
       </header>
 
@@ -69,9 +67,9 @@ export async function Landing() {
               prépare un CV pour chacune. Il ne vous reste qu’à relire et à postuler.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <Link href="/register" className={`button button-primary ${LARGE}`}>
-                Créer mon compte
-              </Link>
+              <AuthButton mode="login" className={`button button-primary ${LARGE}`}>
+                Espace candidat
+              </AuthButton>
               <Link href="/jobs" className={`button ${LARGE}`}>
                 Voir les offres
               </Link>
@@ -235,12 +233,12 @@ export async function Landing() {
               Votre profil se remplit à partir de votre PDF. Vous corrigez, Shift trie les offres.
             </p>
           </div>
-          <Link
-            href="/register"
+          <AuthButton
+            mode="login"
             className={`button text-ink focus-visible:outline-on-accent ${LARGE}`}
           >
-            Créer mon compte
-          </Link>
+            Espace candidat
+          </AuthButton>
         </div>
       </section>
 
@@ -249,9 +247,9 @@ export async function Landing() {
         <Link href="/jobs" className="link ml-auto">
           Offres
         </Link>
-        <Link href="/login" className="link">
-          Connexion
-        </Link>
+        <AuthButton mode="login" className="link">
+          Espace candidat
+        </AuthButton>
       </footer>
     </>
   );

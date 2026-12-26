@@ -1,10 +1,10 @@
 'use client';
 
-import Link from 'next/link';
 import { useState } from 'react';
 import { useIsWide } from '../lib/browser';
 import { DEMO_OFFERS } from '../lib/demo-offers';
 import type { Job } from '../lib/filters';
+import { AuthButton } from './auth-dialog';
 import { MatchBreakdown } from './match-breakdown';
 import { OfferDeck, type Swipe } from './offer-deck';
 import { OfferTitle } from './offer-panel';
@@ -42,9 +42,9 @@ export function DemoDeck() {
             <p className="text-soft">
               Avec votre compte, la pile contient de vraies offres, notées d’après votre CV.
             </p>
-            <Link href="/register" className="button button-primary mt-2">
+            <AuthButton mode="register" className="button button-primary mt-2">
               Trier de vraies offres
-            </Link>
+            </AuthButton>
           </div>
         }
         onOpen={setOpened}

@@ -354,20 +354,7 @@ export function ProfileForm({
               ))}
             </ul>
           )}
-          <Choices
-            legend="Contrats recherchés"
-            options={[
-              ['CDI', CONTRACT_LABELS.CDI],
-              ['CDD', CONTRACT_LABELS.CDD],
-              ['INTERNSHIP', CONTRACT_LABELS.INTERNSHIP],
-              ['APPRENTICESHIP', CONTRACT_LABELS.APPRENTICESHIP],
-              ['FREELANCE', CONTRACT_LABELS.FREELANCE],
-            ]}
-            selected={searchCriteria.contractTypes}
-            onChange={(contractTypes) => {
-              setCriteria({ contractTypes });
-            }}
-          />
+          <ContractChoices criteria={searchCriteria} onChange={setCriteria} />
           <Choices
             legend="Mode de travail"
             options={[
@@ -380,16 +367,7 @@ export function ProfileForm({
               setCriteria({ remoteModes });
             }}
           />
-          <TagField
-            path="searchCriteria.locations"
-            label="Villes où travailler"
-            hint="Une région ou un pays convient aussi"
-            suggestions={cities}
-            items={searchCriteria.locations}
-            onChange={(locations) => {
-              setCriteria({ locations });
-            }}
-          />
+          <CityField criteria={searchCriteria} cities={cities} onChange={setCriteria} />
           <Choices
             legend="Langue de l’offre"
             options={[
@@ -423,6 +401,45 @@ export function ProfileForm({
         </div>
       </Section>
     </>
+  );
+}
+
+type CriteriaProps = {
+  criteria: MasterProfile['searchCriteria'];
+  onChange: (change: Partial<MasterProfile['searchCriteria']>) => void;
+};
+
+export function ContractChoices({ criteria, onChange }: CriteriaProps) {
+  return (
+    <Choices
+      legend="Contrats recherchés"
+      options={[
+        ['CDI', CONTRACT_LABELS.CDI],
+        ['CDD', CONTRACT_LABELS.CDD],
+        ['INTERNSHIP', CONTRACT_LABELS.INTERNSHIP],
+        ['APPRENTICESHIP', CONTRACT_LABELS.APPRENTICESHIP],
+        ['FREELANCE', CONTRACT_LABELS.FREELANCE],
+      ]}
+      selected={criteria.contractTypes}
+      onChange={(contractTypes) => {
+        onChange({ contractTypes });
+      }}
+    />
+  );
+}
+
+export function CityField({ criteria, cities, onChange }: CriteriaProps & { cities: string[] }) {
+  return (
+    <TagField
+      path="searchCriteria.locations"
+      label="Villes où travailler"
+      hint="Une région ou un pays convient aussi"
+      suggestions={cities}
+      items={criteria.locations}
+      onChange={(locations) => {
+        onChange({ locations });
+      }}
+    />
   );
 }
 

@@ -89,7 +89,7 @@ export default async function JobsPage({ searchParams }: PageProps<'/jobs'>) {
               </Link>
             </Notice>
           ) : (
-            <EmptyStage status={status} />
+            <EmptyStage status={status} pending={feed.pendingCount > 0} />
           )
         }
       >
@@ -122,7 +122,14 @@ const EMPTY: Record<FeedStatus, { title: string; text: string }> = {
   },
 };
 
-function EmptyStage({ status }: { status: FeedStatus }) {
+function EmptyStage({ status, pending }: { status: FeedStatus; pending: boolean }) {
+  if (status === 'NEW' && pending) {
+    return (
+      <Notice title="Vos offres arrivent">
+        <p>Shift les compare à votre profil. Elles s’affichent ici au fur et à mesure.</p>
+      </Notice>
+    );
+  }
   const { title, text } = EMPTY[status];
   return (
     <Notice title={title}>

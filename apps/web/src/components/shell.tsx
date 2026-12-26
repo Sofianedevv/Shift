@@ -3,7 +3,10 @@
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 
-/** Navigation à côté de chaque page, sauf de la présentation qu'un visiteur trouve à l'accueil. */
+/** Pages d'un visiteur qui montrent la présentation. */
+const LANDING = ['/', '/login', '/register'];
+
+/** Navigation à côté de chaque page, sauf de la présentation montrée aux visiteurs. */
 export function Shell({
   visitor,
   nav,
@@ -13,7 +16,7 @@ export function Shell({
   nav: ReactNode;
   children: ReactNode;
 }) {
-  const bare = usePathname() === '/' && visitor;
+  const bare = LANDING.includes(usePathname()) && visitor;
   return (
     <div className={bare ? '' : 'lg:grid lg:grid-cols-[224px_minmax(0,1fr)]'}>
       {!bare && nav}

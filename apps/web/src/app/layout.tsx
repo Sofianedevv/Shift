@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Geist, JetBrains_Mono } from 'next/font/google';
 import type { ReactNode } from 'react';
 import { AppNav } from '../components/app-nav';
+import { AuthProvider } from '../components/auth-dialog';
 import { MobileNav } from '../components/mobile-nav';
 import { Shell } from '../components/shell';
 import { ToastProvider } from '../components/ui/toast';
@@ -14,6 +15,7 @@ const jetbrains = JetBrains_Mono({ subsets: ['latin'], variable: '--font-jetbrai
 export const metadata: Metadata = { title: { default: 'Shift', template: '%s · Shift' } };
 
 export default async function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
+  const visitor = !(await isSignedIn());
   return (
     <html
       lang="fr"
@@ -28,24 +30,26 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
           Aller au contenu
         </a>
         <ToastProvider>
-          <Shell
-            visitor={!(await isSignedIn())}
-            nav={
-              <>
-                <aside
-                  aria-label="Navigation"
-                  className="border-line bg-card sticky top-0 hidden h-dvh border-r lg:block"
-                >
-                  <AppNav />
-                </aside>
-                <MobileNav>
-                  <AppNav />
-                </MobileNav>
-              </>
-            }
-          >
-            {children}
-          </Shell>
+          <AuthProvider visitor={visitor}>
+            <Shell
+              visitor={visitor}
+              nav={
+                <>
+                  <aside
+                    aria-label="Navigation"
+                    className="border-line bg-card sticky top-0 hidden h-dvh border-r lg:block"
+                  >
+                    <AppNav />
+                  </aside>
+                  <MobileNav>
+                    <AppNav />
+                  </MobileNav>
+                </>
+              }
+            >
+              {children}
+            </Shell>
+          </AuthProvider>
         </ToastProvider>
       </body>
     </html>

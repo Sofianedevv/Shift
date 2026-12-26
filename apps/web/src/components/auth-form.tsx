@@ -1,7 +1,6 @@
 'use client';
 
 import { loginSchema, registerSchema } from '@shift/shared';
-import Link from 'next/link';
 import { type SubmitEvent, useState, useTransition } from 'react';
 import type { ActionState } from '../lib/attempt';
 import { signIn, signUp } from '../lib/auth-actions';
@@ -15,20 +14,30 @@ const COPY = {
     pending: 'Connexion…',
     question: 'Pas encore de compte ?',
     other: 'S’inscrire',
-    otherPath: '/register',
+    otherMode: 'register',
   },
   register: {
     intro:
-      'Votre profil classe les offres et sert de seule source aux CV adaptés. Shift n’envoie rien à votre place.',
+      'Créez votre compte, déposez votre CV, et vos offres sont classées. Shift n’envoie rien à votre place.',
     submit: 'Créer mon compte',
     pending: 'Création…',
     question: 'Déjà un compte ?',
     other: 'Se connecter',
-    otherPath: '/login',
+    otherMode: 'login',
   },
 } as const;
 
-export function AuthForm({ mode, next }: { mode: keyof typeof COPY; next: string }) {
+export type AuthMode = keyof typeof COPY;
+
+export function AuthForm({
+  mode,
+  next,
+  onModeChange,
+}: {
+  mode: AuthMode;
+  next: string;
+  onModeChange: (mode: AuthMode) => void;
+}) {
   const copy = COPY[mode];
   /** Nul avant le premier envoi : rien n'est signalé pendant la première saisie. */
   const [errors, setErrors] = useState<FieldErrors | null>(null);
@@ -64,7 +73,7 @@ export function AuthForm({ mode, next }: { mode: keyof typeof COPY; next: string
   }
 
   return (
-    <div className="mx-auto grid max-w-md gap-6 px-6 py-20">
+    <div className="step-enter grid gap-6 px-5 py-6">
       <p className="text-soft">{copy.intro}</p>
       <form
         noValidate
@@ -72,7 +81,7 @@ export function AuthForm({ mode, next }: { mode: keyof typeof COPY; next: string
         onChange={(event) => {
           if (errors) setErrors(check(event.currentTarget));
         }}
-        className="grid gap-4"
+        className="grid gap-5 [&_.control]:h-11"
       >
         {mode === 'register' && (
           <TextField
@@ -109,19 +118,21 @@ export function AuthForm({ mode, next }: { mode: keyof typeof COPY; next: string
             {failure.error}
           </p>
         )}
-        <button
-          type="submit"
-          disabled={pending}
-          className="button button-primary justify-self-start"
-        >
+        <button type="submit" disabled={pending} className="button button-primary h-11">
           {pending ? copy.pending : copy.submit}
         </button>
       </form>
-      <p className="text-soft">
+      <p className="text-soft text-center">
         {copy.question}{' '}
-        <Link href={`${copy.otherPath}?next=${encodeURIComponent(next)}`} className="link">
+        <button
+          type="button"
+          className="link text-ink cursor-pointer font-medium"
+          onClick={() => {
+            onModeChange(copy.otherMode);
+          }}
+        >
           {copy.other}
-        </Link>
+        </button>
       </p>
     </div>
   );

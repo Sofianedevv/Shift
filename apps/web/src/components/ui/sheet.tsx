@@ -8,6 +8,8 @@ const SIDES = {
   right: 'ml-auto h-dvh max-h-dvh w-full max-w-sm translate-x-full starting:open:translate-x-full',
   center:
     'mx-auto my-auto h-[85dvh] w-[min(48rem,100%)] translate-y-[100dvh] rounded-2xl starting:open:translate-y-[100dvh]',
+  compact:
+    'mx-auto my-auto max-h-[85dvh] w-[min(28rem,calc(100%-2rem))] translate-y-[100dvh] rounded-2xl starting:open:translate-y-[100dvh]',
   bottom:
     'mt-auto h-[92dvh] w-full max-w-none translate-y-full rounded-t-2xl starting:open:translate-y-full',
 };

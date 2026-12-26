@@ -1,7 +1,7 @@
 import { jobFeedSchema, masterProfileViewSchema } from '@shift/shared';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
-import { ProfileEditor } from '../../components/profile-editor';
+import { ProfileStart } from '../../components/onboarding';
 import { TopBar } from '../../components/top-bar';
 import { api, apiOrNull } from '../../lib/api';
 import { loginHref } from '../../lib/auth-redirect';
@@ -34,7 +34,8 @@ export default async function ProfilePage() {
           )
         }
       />
-      <ProfileEditor
+      <ProfileStart
+        hasProfile={view !== null}
         initial={view?.profile ?? emptyProfile(user.email, user.fullName)}
         resume={view?.resume ?? null}
         cities={[...new Set(cities)].sort((a, b) => a.localeCompare(b))}
