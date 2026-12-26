@@ -21,6 +21,15 @@ import {
 const openStage = (page: Page, name: string) =>
   page.getByRole('navigation', { name: 'Étapes' }).getByRole('link', { name }).click();
 
+/** Compteurs des onglets. Les offres écartées comptent aussi celles des autres tests. */
+const expectCounts = (page: Page, recommended: number, toPrepare: number, sent: number) =>
+  expect(page.getByRole('navigation', { name: 'Étapes' }).getByRole('link')).toHaveText([
+    `Recommandées ${String(recommended)}`,
+    `À préparer ${String(toPrepare)}`,
+    `Envoyées ${String(sent)}`,
+    /^Écartées \d+$/,
+  ]);
+
 test('classe par score et détaille les critères', async ({ page, request }) => {
   await openFeed(page, request);
   const panel = detail(page);
@@ -52,6 +61,7 @@ test('filtre, cherche et réinitialise', async ({ page, request }) => {
   await filters.getByRole('button', { name: 'Appliquer' }).click();
   await expect(page).toHaveURL('/jobs?status=TO_PREPARE&stack=Kafka');
   await expectOffers(page, BEST);
+  await expectCounts(page, 0, 1, 0);
 
   await page.keyboard.press('/');
   await page.keyboard.type('introuvable');
@@ -145,6 +155,7 @@ test('trie en glissant : à gauche en favori, à droite écartée, et annule', a
 
   await openStage(page, 'À préparer');
   await expectOffers(page, BEST, LOWEST);
+  await expectCounts(page, 0, 2, 0);
   await openStage(page, 'Écartées');
   await expect(row(page, MIDDLE)).toContainText('Passée par vous');
 });

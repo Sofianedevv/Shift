@@ -102,6 +102,13 @@ test('prépare un dossier, refuse une invention, le valide, puis note son envoi'
     'href',
     'https://exemple.fr/postuler',
   );
+  await expect(
+    dossier.getByRole('list', { name: 'Envoyer cette candidature' }).getByRole('listitem'),
+  ).toContainText([
+    /^1.*Télécharger le CV/,
+    /^2.*Ouvrir la candidature/,
+    /^3.*Marquer comme envoyé/,
+  ]);
   const download = page.waitForEvent('download');
   await dossier.getByRole('link', { name: 'Télécharger le CV' }).click();
   const file = await readFile(await (await download).path());
@@ -263,7 +270,9 @@ test('propose les trois CV sur l’offre et utilise le CV importé tel quel', as
   // L'offre reste ouverte, avec la suite à lui donner.
   await expect(panel.getByRole('heading', { name: BEST })).toBeVisible();
   await expect(panel.getByRole('link', { name: 'Voir dans la file d’envoi' })).toBeVisible();
-  await page.goto('/queue');
+  // L'ancien onglet « Prêtes » mène à la file.
+  await page.goto('/jobs?status=READY');
+  await expect(page).toHaveURL('/queue');
   await expect(page.getByRole('article').filter({ hasText: BEST })).toBeVisible();
 });
 

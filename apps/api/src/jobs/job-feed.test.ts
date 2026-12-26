@@ -1,6 +1,7 @@
 import { jobFilterSchema } from '@shift/shared';
 import { expect, it } from 'vitest';
 import type { PrismaService } from '../database/prisma.service.js';
+import { placesIn } from './places.js';
 import { feedWhere, JobFeedService } from './job-feed.service.js';
 
 const where = (filter: Parameters<typeof feedWhere>[2]) =>
@@ -71,4 +72,35 @@ it('n’annonce pas une liste vide et complète si le worker finit pendant la le
   } as unknown as PrismaService;
   const feed = await new JobFeedService(prisma).list('moi', jobFilterSchema.parse({}));
   expect(feed).toMatchObject({ total: 1, pendingCount: 1 });
+});
+
+it('compte chaque étape dans le lieu choisi, même si l’étape ouverte n’y a aucune offre', async () => {
+  const counted: unknown[] = [];
+  const prisma = {
+    masterProfile: { findFirst: () => Promise.resolve({ id: 'profil' }) },
+    $queryRaw: () => Promise.resolve([]),
+    jobOffer: {
+      count: () => Promise.resolve(0),
+      // L'étape ouverte est vide ; les autres ont des offres à Lyon et à Berlin.
+      groupBy: ({ where: { matches } }: { where: { matches: { some: object } } }) =>
+        Promise.resolve(
+          'AND' in matches.some ? [] : [{ location: 'Lyon' }, { location: 'Berlin' }],
+        ),
+    },
+    jobMatch: {
+      count: ({ where: { AND } }: { where: { AND: unknown[] } }) => {
+        counted.push(AND[1]);
+        return Promise.resolve(counted.length);
+      },
+      findMany: () => Promise.resolve([]),
+    },
+  } as unknown as PrismaService;
+  const [place] = placesIn('Lyon');
+  const feed = await new JobFeedService(prisma).list(
+    'moi',
+    jobFilterSchema.parse({ status: 'SENT', place }),
+  );
+  expect(counted).toEqual(Array(5).fill({ jobOffer: { location: { in: ['Lyon'] } } }));
+  expect(feed.counts).toEqual({ NEW: 1, TO_PREPARE: 2, READY: 3, SENT: 4, DISCARDED: 5 });
+  expect(feed.total).toBe(4);
 });

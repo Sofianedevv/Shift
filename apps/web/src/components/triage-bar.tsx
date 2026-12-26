@@ -1,17 +1,11 @@
-import {
-  CONTRACT_LABELS,
-  type FeedStatus,
-  type JobFeed,
-  type JobFilter,
-  REMOTE_LABELS,
-} from '@shift/shared';
+import { CONTRACT_LABELS, type JobFeed, type JobFilter, REMOTE_LABELS } from '@shift/shared';
 import Link from 'next/link';
 import { jobsHref } from '../lib/filters';
 import { FEED_STATUS_LABELS } from '../lib/labels';
 import { JobFilters } from './job-filters';
 import { Icon } from './ui/icon';
 
-const TABS: FeedStatus[] = ['NEW', 'TO_PREPARE', 'READY', 'SENT', 'DISCARDED'];
+const TABS = ['NEW', 'TO_PREPARE', 'SENT', 'DISCARDED'] as const;
 
 type Criteria = Omit<JobFilter, 'status' | 'page'>;
 
@@ -58,9 +52,10 @@ export function TriageBar({
                 <Link
                   href={jobsHref({ ...filter, status: tab, page: 1 })}
                   aria-current={status === tab ? 'page' : undefined}
-                  className="text-soft hover:text-ink aria-[current=page]:border-accent aria-[current=page]:text-accent flex h-10 items-center border-b-2 border-transparent font-medium whitespace-nowrap transition-colors -outline-offset-2"
+                  className="text-soft hover:text-ink aria-[current=page]:border-accent aria-[current=page]:text-accent flex h-10 items-center gap-1.5 border-b-2 border-transparent font-medium whitespace-nowrap transition-colors -outline-offset-2"
                 >
-                  {FEED_STATUS_LABELS[tab]}
+                  {FEED_STATUS_LABELS[tab]}{' '}
+                  {feed.counts && <span className="num text-xs">{feed.counts[tab]}</span>}
                 </Link>
               </li>
             ))}

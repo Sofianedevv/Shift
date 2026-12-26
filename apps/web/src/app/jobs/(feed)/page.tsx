@@ -7,6 +7,7 @@ import {
 } from '@shift/shared';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { AutoRefresh } from '../../../components/auto-refresh';
 import { ImportStatus } from '../../../components/import-status';
@@ -42,6 +43,8 @@ export default async function JobsPage({ searchParams }: PageProps<'/jobs'>) {
   const filter: JobFilter = gate ? { ...asked, status: 'NEW', minScore: undefined } : asked;
 
   const { status, page, ...criteria } = filter;
+  // Les dossiers prêts n'ont qu'une page : celle où on les envoie.
+  if (status === 'READY') redirect('/queue');
   const active = Object.values(criteria).filter((value) => value !== undefined).length;
   const unfiltered = jobsHref({ status, page: 1 });
   const importing = run?.status === 'PENDING' || run?.status === 'RUNNING';
@@ -103,7 +106,9 @@ export default async function JobsPage({ searchParams }: PageProps<'/jobs'>) {
   );
 }
 
-const EMPTY: Record<FeedStatus, { title: string; text: string }> = {
+type Stage = Exclude<FeedStatus, 'READY'>;
+
+const EMPTY: Record<Stage, { title: string; text: string }> = {
   NEW: {
     title: 'Plus d’offre à trier',
     text: 'Actualisez les sources depuis la barre latérale, ou importez une annonce trouvée ailleurs.',
@@ -111,10 +116,6 @@ const EMPTY: Record<FeedStatus, { title: string; text: string }> = {
   TO_PREPARE: {
     title: 'Aucune offre à préparer',
     text: 'Mettez une offre recommandée en favori : elle vous attendra ici, avec les dossiers à relire.',
-  },
-  READY: {
-    title: 'Aucun dossier prêt',
-    text: 'Un dossier arrive ici une fois relu et validé par vous.',
   },
   SENT: {
     title: 'Aucune candidature envoyée',
@@ -126,7 +127,7 @@ const EMPTY: Record<FeedStatus, { title: string; text: string }> = {
   },
 };
 
-function EmptyStage({ status, pending }: { status: FeedStatus; pending: boolean }) {
+function EmptyStage({ status, pending }: { status: Stage; pending: boolean }) {
   if (status === 'NEW' && pending) {
     return (
       <Notice title="Vos offres arrivent">

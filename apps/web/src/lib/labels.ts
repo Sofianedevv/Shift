@@ -11,10 +11,10 @@ import {
 } from '@shift/shared';
 import type { Tone } from '../components/ui/badge';
 
-export const FEED_STATUS_LABELS: Record<FeedStatus, string> = {
+/** Sans `READY` : les dossiers prêts sont dans la file d'envoi. */
+export const FEED_STATUS_LABELS: Record<Exclude<FeedStatus, 'READY'>, string> = {
   NEW: 'Recommandées',
   TO_PREPARE: 'À préparer',
-  READY: 'Prêtes',
   SENT: 'Envoyées',
   DISCARDED: 'Écartées',
 };
