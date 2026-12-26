@@ -30,7 +30,11 @@ export function MobileNav({ children }: { children: ReactNode }) {
         <div
           className="h-full"
           onClick={(event) => {
-            if (event.target instanceof Element && event.target.closest('a')) setOpen(false);
+            if (
+              event.target instanceof Element &&
+              event.target.closest('a, [aria-haspopup="dialog"]')
+            )
+              setOpen(false);
           }}
         >
           {children}

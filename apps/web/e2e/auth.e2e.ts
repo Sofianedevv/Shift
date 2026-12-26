@@ -55,9 +55,17 @@ test('un visiteur lit une offre, s’inscrit pour préparer son CV et la retrouv
   await expect(detail(page)).not.toContainText('%');
   await capture(page, 'jobs-visiteur-desktop');
 
-  await detail(page).getByRole('link', { name: 'Préparer le CV' }).click();
-  await expect(page).toHaveURL(/\/login\?next=%2Fjobs%2F[0-9a-f-]+$/);
-  await page.getByRole('link', { name: 'S’inscrire' }).click();
+  await detail(page).getByRole('button', { name: 'Préparer le CV' }).click();
+  // La modale s'ouvre devant l'offre ; la fermer y ramène.
+  const dialog = page.getByRole('dialog', { name: 'Connexion' });
+  await expect(dialog.getByLabel('Adresse e-mail')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(page).toHaveURL(/\/jobs\?/);
+  await expect(detail(page).getByText('PostgreSQL et Kafka')).toBeVisible();
+  await detail(page).getByRole('button', { name: 'Préparer le CV' }).click();
+  await dialog.getByRole('button', { name: 'S’inscrire' }).click();
+  await expect(page.getByLabel('Nom complet')).toBeFocused();
   const submit = page.getByRole('button', { name: 'Créer mon compte' });
   await submit.click();
   await expect(page.getByLabel('Nom complet')).toBeFocused();
@@ -172,8 +180,14 @@ test('un visiteur essaie le tri sur des exemples, puis s’inscrit', async ({ pa
   await deck.getByRole('button', { name: 'Pas intéressé' }).click();
   await deck.getByRole('button', { name: 'Pas intéressé' }).click();
   await expect(deck.getByRole('heading', { name: /^1 favori/ })).toBeVisible();
-  await deck.getByRole('link', { name: 'Trier de vraies offres' }).click();
-  await expect(page).toHaveURL('/register');
+  await deck.getByRole('button', { name: 'Trier de vraies offres' }).click();
+  // La présentation, avec les réponses déjà données, reste derrière.
+  const dialog = page.getByRole('dialog', { name: 'Inscription' });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Fermer' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page).toHaveURL('/');
+  await expect(deck.getByRole('heading', { name: /^1 favori/ })).toBeInViewport();
 });
 
 test('renvoie d’une page privée vers la connexion, puis y revient', async ({ page, request }) => {
@@ -182,8 +196,12 @@ test('renvoie d’une page privée vers la connexion, puis y revient', async ({ 
     await page.goto(path);
     await expect(page).toHaveURL(`/login?next=${encodeURIComponent(path)}`);
   }
+  // Ouverte directement, la modale se ferme sur l'accueil.
+  await page.getByRole('button', { name: 'Fermer' }).click();
+  await expect(page).toHaveURL('/');
+  await page.goto('/queue');
   await logIn(page, email, 'mauvais-mot-de-passe-1');
-  await expect(page.getByRole('main').getByRole('alert')).toHaveText(
+  await expect(page.getByRole('dialog').getByRole('alert')).toHaveText(
     'Adresse e-mail ou mot de passe incorrect.',
   );
   await logIn(page, email);
@@ -197,8 +215,17 @@ test('renvoie d’une page privée vers la connexion, puis y revient', async ({ 
   await expect(page.getByLabel('E-mail')).toHaveValue(email);
 
   await navigation(page).getByRole('button', { name: 'Déconnexion' }).click();
-  await expect(navigation(page).getByRole('link', { name: 'Connexion' })).toBeVisible();
+  await expect(navigation(page).getByRole('button', { name: 'Espace candidat' })).toBeVisible();
   expect(await sessionOf(page)).toEqual([]);
+
+  // La modale ouverte depuis une page y laisse, puis ne revient pas à la déconnexion.
+  await navigation(page).getByRole('button', { name: 'Espace candidat' }).click();
+  await logIn(page, email);
+  await expect(navigation(page).getByRole('button', { name: 'Déconnexion' })).toBeVisible();
+  await expect(page).toHaveURL('/jobs');
+  await navigation(page).getByRole('button', { name: 'Déconnexion' }).click();
+  await expect(navigation(page).getByRole('button', { name: 'Espace candidat' })).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.goto('/queue');
   await expect(page).toHaveURL('/login?next=%2Fqueue');
 });
@@ -276,7 +303,7 @@ test('limite les essais sur un compte, quelle que soit l’adresse IP', async ({
   expect((await attempt(6)).status()).toBe(429);
 });
 
-test('affiche les pages de connexion sans débordement', async ({ page }) => {
+test('affiche les modales de connexion sans débordement', async ({ page }) => {
   for (const [size, viewport] of [
     ['desktop', { width: 1440, height: 900 }],
     ['mobile', { width: 390, height: 844 }],
@@ -288,7 +315,11 @@ test('affiche les pages de connexion sans débordement', async ({ page }) => {
       ['register', '/register'],
       ['jobs-visiteur', '/jobs'],
     ] as const) {
-      await page.goto(path, { waitUntil: 'networkidle' });
+      // La vidéo de la présentation charge longtemps : le réseau n'est pas un repère.
+      await page.goto(path);
+      if (path === '/login' || path === '/register') {
+        await expect(page.getByRole('dialog')).toBeInViewport({ ratio: 1 });
+      }
       await capture(page, `${name}-${size}`);
     }
   }

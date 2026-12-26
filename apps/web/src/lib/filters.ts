@@ -1,5 +1,4 @@
 import { type FeedStatus, type JobFeed, type JobFilter, jobFilterSchema } from '@shift/shared';
-import { loginHref } from './auth-redirect';
 
 const KEYS = jobFilterSchema.keyof().options;
 const DEFAULTS = jobFilterSchema.parse({});
@@ -41,11 +40,6 @@ export function canTriage({ status, triage, match }: Progress): boolean {
  * Ce qui manque pour agir sur une offre : une session, puis un profil. `null` : rien ne manque.
  */
 export type Gate = 'login' | 'profile' | null;
-
-/** Après connexion, l'utilisateur retrouve l'offre et ses actions, où qu'elle soit dans la liste. */
-export function gateHref(gate: NonNullable<Gate>, jobId: string) {
-  return gate === 'login' ? loginHref(`/jobs/${jobId}`) : '/profile';
-}
 
 /** Rien à préparer pour une offre que vos critères écartent, ou à laquelle vous avez déjà postulé. */
 export function canPrepare({ status, triage, match }: Progress): boolean {
