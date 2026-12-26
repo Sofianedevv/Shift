@@ -11,12 +11,13 @@ import {
   API,
   BEST,
   capture,
+  card,
   detail,
   importOffers,
+  modal,
   offers,
   openFeed,
   profile,
-  row,
   signIn,
 } from './fixtures';
 
@@ -131,10 +132,12 @@ test('propose les trois CV sur l’offre et utilise le CV importé tel quel', as
   await signIn(page, request);
   await importResume(page, request);
   await importOffers(request, offers);
-  await page.goto('/jobs');
-  const panel = detail(page);
+  await page.goto('/jobs', { waitUntil: 'networkidle' });
+  await card(page, BEST).click();
+  const panel = modal(page);
   await expect(panel.getByRole('button', { name: 'Optimiser mon CV' })).toBeVisible();
   await expect(panel.getByRole('button', { name: 'Créer un CV' })).toBeVisible();
+  await capture(page, 'jobs-detail-desktop');
   await panel.getByRole('button', { name: 'Utiliser mon CV' }).click();
   await expect(page.getByText('Dossier prêt à envoyer')).toBeVisible();
   // L'offre reste ouverte, avec la suite à lui donner.
@@ -334,16 +337,22 @@ test('affiche chaque page sans débordement ni erreur, en grand et en petit', as
     ['mobile', { width: 390, height: 844 }],
   ] as const) {
     await page.setViewportSize(viewport);
-    for (const name of ['accueil', 'jobs', 'queue', 'profile']) {
-      await page.goto(name === 'accueil' ? '/' : `/${name}`, { waitUntil: 'networkidle' });
+    for (const [name, path] of [
+      ['accueil', '/'],
+      ['jobs', '/jobs'],
+      ['jobs-liste', '/jobs?status=DISCARDED'],
+      ['queue', '/queue'],
+      ['profile', '/profile'],
+    ] as const) {
+      await page.goto(path, { waitUntil: 'networkidle' });
       await capture(page, `${name}-${size}`);
       await page.emulateMedia({ colorScheme: 'dark' });
       await capture(page, `${name}-${size}-dark`);
       await page.emulateMedia({ colorScheme: 'light' });
     }
   }
-  await page.goto('/jobs');
-  await row(page, 'Lead développeur backend').click();
+  await page.goto('/jobs', { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Voir le détail' }).click();
   await expect(page.getByRole('dialog').getByText('Votre profil')).toBeVisible();
   await capture(page, 'jobs-detail-mobile');
   await page.getByRole('dialog').getByRole('button', { name: 'Créer un CV' }).click();

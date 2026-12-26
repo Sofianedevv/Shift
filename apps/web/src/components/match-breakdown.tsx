@@ -5,10 +5,10 @@ import { Icon } from './ui/icon';
 import { Meter } from './ui/meter';
 import { Skeleton } from './ui/skeleton';
 
-const CRITERIA = ['skills', 'role', 'experience', 'contract'] as const;
+export const CRITERIA = ['skills', 'role', 'experience', 'contract'] as const;
 const ROW =
   'grid grid-cols-[80px_minmax(0,1fr)_52px] items-center gap-x-4 gap-y-0.5 @xl:grid-cols-[80px_176px_52px_minmax(0,1fr)]';
-const TEXT_TONES: Record<Tone, string> = {
+export const TEXT_TONES: Record<Tone, string> = {
   good: 'text-good',
   warn: 'text-warn',
   neutral: 'text-ink',

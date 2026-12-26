@@ -73,7 +73,7 @@ export function GatedActions({
         {PREPARE_LABEL}
       </Link>
       <Link href={href} aria-keyshortcuts="s" className="button">
-        Ajouter à ma liste
+        Ajouter aux favoris
       </Link>
       {children}
       <p className="text-soft basis-full text-[13px]">{GATE_REASONS[gate]}</p>

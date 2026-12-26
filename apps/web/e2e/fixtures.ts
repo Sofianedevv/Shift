@@ -133,9 +133,28 @@ export async function expectOffers(page: Page, ...titles: string[]): Promise<voi
   await expect(rows(page)).toHaveText(titles.map((title) => new RegExp(title)));
 }
 
-export async function openFeed(page: Page, request: APIRequestContext): Promise<void> {
+/** Carte du dessus de la pile à trier : la suivante et celle qui sort de l'écran sont inertes. */
+export const card = (page: Page, title: string) =>
+  page.getByRole('article', { name: title }).and(page.locator(':not([inert])'));
+/** Détail ouvert par-dessus la pile, ou par-dessus la liste sur petit écran. */
+export const modal = (page: Page) => page.getByRole('dialog', { name: 'Détail de l’offre' });
+
+/** Les trois offres, à trier. */
+export async function openDeck(page: Page, request: APIRequestContext): Promise<void> {
   await signIn(page, request);
   await importOffers(request, offers);
-  await page.goto('/jobs');
+  // Le bouton n'agit qu'une fois la page prête : le réseau calme l'annonce.
+  await page.goto('/jobs', { waitUntil: 'networkidle' });
+  await expect(card(page, BEST)).toBeVisible();
+}
+
+/** Les trois offres, déjà en favori : elles s'affichent en liste. */
+export async function openFeed(page: Page, request: APIRequestContext): Promise<void> {
+  await signIn(page, request);
+  for (const id of await importOffers(request, offers)) {
+    const data = { decision: 'KEPT' };
+    await expect(await request.put(`${API}/jobs/${id}/triage`, { data })).toBeOK();
+  }
+  await page.goto('/jobs?status=TO_PREPARE');
   await expectOffers(page, BEST, MIDDLE, LOWEST);
 }

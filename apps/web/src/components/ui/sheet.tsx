@@ -6,11 +6,13 @@ import { Icon } from './icon';
 const SIDES = {
   left: 'mr-auto h-dvh max-h-dvh w-72 -translate-x-full starting:open:-translate-x-full',
   right: 'ml-auto h-dvh max-h-dvh w-full max-w-sm translate-x-full starting:open:translate-x-full',
+  center:
+    'mx-auto my-auto h-[85dvh] w-[min(48rem,100%)] translate-y-[100dvh] rounded-2xl starting:open:translate-y-[100dvh]',
   bottom:
     'mt-auto h-[92dvh] w-full max-w-none translate-y-full rounded-t-2xl starting:open:translate-y-full',
 };
 
-/** Panneau modal posé contre un bord. `<dialog>` gère le focus, Échap et l'inertie de la page. */
+/** Panneau modal, posé contre un bord ou centré. `<dialog>` gère le focus, Échap et l'inertie de la page. */
 export function Sheet({
   open,
   onClose,

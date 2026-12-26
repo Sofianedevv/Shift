@@ -66,7 +66,7 @@ export async function syncOffers(): Promise<ActionState | SyncResult> {
   }
 }
 
-/** Met une offre dans la liste, ou la déclare postulée ; `null` annule. */
+/** Met une offre en favori, l'écarte ou la déclare postulée ; `null` annule. */
 export async function triageOffer(
   jobOfferId: string,
   decision: TriageDecision | null,
