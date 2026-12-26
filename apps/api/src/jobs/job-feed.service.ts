@@ -32,6 +32,10 @@ export class JobFeedService {
     const profileId = userId && (await this.latestProfileId(userId));
     if (!userId || !profileId) return this.publicList(query);
     const { page, place, ...filter } = query;
+    // Lu avant les offres notées : si le worker finit entre-temps, la liste ne paraît pas vide et complète.
+    const pendingCount = await this.prisma.jobOffer.count({
+      where: { matches: { none: { masterProfileId: profileId } } },
+    });
     const tagRows = await this.prisma.$queryRaw<{ tag: string }[]>`
       SELECT DISTINCT unnest(o."stackTags" || m."matchedSkills" || m."gaps") AS "tag"
       FROM "JobMatch" m JOIN "JobOffer" o ON o."id" = m."jobOfferId"
@@ -51,9 +55,8 @@ export class JobFeedService {
       place === undefined
         ? anywhere
         : { AND: [anywhere, { jobOffer: { location: { in: matching } } }] };
-    const [total, pendingCount, matches] = await Promise.all([
+    const [total, matches] = await Promise.all([
       this.prisma.jobMatch.count({ where }),
-      this.prisma.jobOffer.count({ where: { matches: { none: { masterProfileId: profileId } } } }),
       this.prisma.jobMatch.findMany({
         where,
         orderBy: [{ score: 'desc' }, { jobOffer: { createdAt: 'desc' } }, { id: 'asc' }],
