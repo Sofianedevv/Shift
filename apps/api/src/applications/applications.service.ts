@@ -35,7 +35,7 @@ export class ApplicationsService {
 
   /** Ajoute une révision à la candidature de cette offre, créée au besoin. */
   async create(userId: string, request: CreateApplication): Promise<ApplicationView> {
-    const { jobOfferId, resume, forceCoverLetter } = request;
+    const { jobOfferId, resume, design, forceCoverLetter } = request;
     const [profile, offer, resumeFile] = await Promise.all([
       this.prisma.masterProfile.findFirst({ where: { userId }, orderBy: { version: 'desc' } }),
       this.prisma.jobOffer.findUnique({ where: { id: jobOfferId } }),
@@ -78,6 +78,7 @@ export class ApplicationsService {
           masterProfileId: profile.id,
           offerSnapshot,
           resumeMode: resume,
+          design,
           resumeFileId: resumeFile?.id ?? null,
           ...(resume === 'IMPORTED'
             ? { status: 'SUCCEEDED', withCoverLetter: false }

@@ -5,6 +5,7 @@ import { changeStatus, prepareApplication } from '../lib/actions';
 import { letterText, stageOf } from '../lib/application';
 import { ActionForm } from './action-form';
 import { AutoRefresh } from './auto-refresh';
+import { DesignChoice } from './design-choice';
 import { EditsReview, LetterReview, ResumeReview } from './document-review';
 import { Badge, type Tone } from './ui/badge';
 import { CopyButton } from './ui/copy-button';
@@ -137,6 +138,7 @@ function Prepare({
       primary={primary}
       {...(confirmation !== undefined && { confirmation })}
     >
+      {mode === 'TAILORED' && <DesignChoice />}
       {mode !== 'IMPORTED' && !job.asksForCoverLetter && (
         <label className="flex gap-2">
           <input
@@ -195,8 +197,8 @@ function Prepare({
         action={generate('TAILORED', 'Créer un nouveau CV', resumeName === null)}
       >
         <p>
-          L’IA compose un document différent à partir de votre profil, dans la mise en page de
-          Shift.
+          L’IA compose un document différent à partir de votre profil, dans le design de votre
+          choix.
         </p>
       </Choice>
     </div>

@@ -1,4 +1,4 @@
-import type { CoverLetter, MasterProfile } from '@shift/shared';
+import type { CoverLetter, MasterProfile, ResumeDesign } from '@shift/shared';
 import { escape, renderPage } from './resume-template.js';
 
 const STYLE = `
@@ -17,6 +17,7 @@ export function renderLetterHtml(
   { contact }: MasterProfile,
   letter: CoverLetter,
   offer: { title: string; company: string | null },
+  design: ResumeDesign,
 ): string {
   const paragraphs = letter.map(
     (paragraph) => `<p>${escape(paragraph.map(({ text }) => text).join(' '))}</p>`,
@@ -24,6 +25,7 @@ export function renderLetterHtml(
   return renderPage(
     'Lettre de motivation',
     contact,
+    design,
     `${offer.company === null ? '' : `<p class="offer">${escape(offer.company)}</p>`}
 <p class="subject">Objet : candidature au poste « ${escape(offer.title)} »</p>
 <main>${paragraphs.join('\n')}</main>

@@ -10,6 +10,7 @@ import {
   type OfferContent,
   RESUME_MAX_BYTES,
   resumeImportViewSchema,
+  type ResumeDesign,
   type ResumeImportView,
   type SyncResult,
   syncResultSchema,
@@ -144,6 +145,7 @@ export async function prepareApplication(
       body: {
         jobOfferId,
         resume,
+        design: form.get('design') ?? undefined,
         forceCoverLetter: form.get('coverLetter') === 'on',
       },
     });
@@ -155,12 +157,13 @@ export async function prepareApplication(
 export async function prepareOffer(
   jobOfferId: string,
   resume: CreateApplication['resume'],
+  design?: ResumeDesign,
 ): Promise<ActionState> {
   const id = z.uuid().parse(jobOfferId);
   return attempt(async () => {
     await api('/applications', applicationViewSchema, {
       method: 'POST',
-      body: { jobOfferId: id, resume },
+      body: { jobOfferId: id, resume, design },
     });
     refresh();
   });

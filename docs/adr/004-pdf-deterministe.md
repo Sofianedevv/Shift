@@ -34,6 +34,10 @@ Le rendu a lieu dans le worker (ADR-002). Un navigateur est réutilisé entre le
 
 Si le contenu dépasse deux pages, le traitement passe à `failed` avec un motif explicite, sans nouvel essai, et la candidature n'entre pas dans « Prêt à envoyer ». Le texte n'est ni tronqué ni réduit en silence.
 
+### Designs
+
+L'utilisateur choisit l'un des trois designs avant de créer un CV : classique, moderne ou éditorial. Le choix est enregistré avec la révision ; en changer demande une nouvelle révision. Les trois partagent le même HTML et la même police, seul le CSS diffère : le texte et son ordre de lecture par un ATS sont donc identiques. La lettre suit le design du CV.
+
 ### Lettre
 
 La lettre est imprimée dans le même job que le CV, avec la même police et le même en-tête. Le gabarit ajoute les coordonnées, l'entreprise, l'objet et la signature ; le corps est celui de la révision. Elle n'a pas de limite de pages, et ne porte pas de date, car celle de l'envoi n'est pas connue.

@@ -85,9 +85,15 @@ export const resumeModeSchema = z.enum(['OPTIMIZED', 'TAILORED', 'IMPORTED']);
 
 export type ResumeMode = z.infer<typeof resumeModeSchema>;
 
+/** Présentation d'un CV composé par Shift et de sa lettre ; le contenu est le même. */
+export const resumeDesignSchema = z.enum(['CLASSIC', 'MODERN', 'EDITORIAL']);
+
+export type ResumeDesign = z.infer<typeof resumeDesignSchema>;
+
 export const createApplicationSchema = z.strictObject({
   jobOfferId: z.uuid(),
   resume: resumeModeSchema.default('TAILORED'),
+  design: resumeDesignSchema.default('CLASSIC'),
   /** `false` : la lettre n'est rédigée que si l'offre en demande une. */
   forceCoverLetter: z.boolean().default(false),
 });
