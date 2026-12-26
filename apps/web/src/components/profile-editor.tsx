@@ -6,16 +6,17 @@ import {
   type MasterProfileView,
   type ResumeDraft,
 } from '@shift/shared';
-import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
+import { useMemo, useRef, useState, useTransition } from 'react';
 import { flushSync } from 'react-dom';
-import { type ActionState, keepResume, saveProfile } from '../lib/actions';
+import { type ActionState, saveProfile } from '../lib/actions';
 import { completeOnly, factsOf, mergeResume } from '../lib/profile-draft';
 import { describeIssue, fieldErrors } from '../lib/validation';
 import { ValidationContext } from './profile-fields';
 import { ProfileForm, SECTIONS } from './profile-form';
-import { type ImportOutcome, ImportReport, readResume, ResumeImport } from './resume-import';
+import { type ImportOutcome, ImportReport, ResumeImport, uploadResume } from './resume-import';
 import { ScoreInputs } from './score-inputs';
 import { useToast } from './ui/toast';
+import { useUnsavedGuard } from './use-unsaved-guard';
 
 const FORM_ID = 'profile-form';
 
@@ -35,19 +36,22 @@ function focusFirstError(form: HTMLFormElement | null) {
 
 export function ProfileEditor({
   initial,
+  draft,
   resume,
   cities,
 }: {
   initial: MasterProfile;
+  /** Modifications non enregistrées par lesquelles commencer, erreurs affichées. */
+  draft?: MasterProfile | undefined;
   resume: MasterProfileView['resume'];
   /** Villes des offres connues, proposées à la saisie. */
   cities: string[];
 }) {
   const toast = useToast();
   const [saved, setSaved] = useState(initial);
-  const [profile, setProfile] = useState(initial);
+  const [profile, setProfile] = useState(draft ?? initial);
   const [outcome, setOutcome] = useState<ImportOutcome | null>(null);
-  const [showAll, setShowAll] = useState(false);
+  const [showAll, setShowAll] = useState(draft !== undefined);
   // Les étiquettes et les éléments repliés ont leur propre état : remplacer le brouillon les recrée.
   const [drafts, setDrafts] = useState(0);
   const [state, setState] = useState<ActionState>(null);
@@ -66,43 +70,11 @@ export function ProfileEditor({
   );
   const dirty = profile !== saved;
 
-  // shortcut: le bouton Retour du navigateur n'est pas retenu, quand Next saura bloquer une navigation.
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-    };
-    const hold = (event: MouseEvent) => {
-      const link = event.target instanceof Element ? event.target.closest('a') : null;
-      const stays =
-        !link ||
-        link.target === '_blank' ||
-        link.pathname === window.location.pathname ||
-        event.ctrlKey ||
-        event.metaKey ||
-        event.shiftKey;
-      if (stays || window.confirm('Quitter sans enregistrer vos modifications ?')) return;
-      event.preventDefault();
-      event.stopPropagation();
-    };
-    window.addEventListener('beforeunload', warn);
-    window.addEventListener('click', hold, true);
-    return () => {
-      window.removeEventListener('beforeunload', warn);
-      window.removeEventListener('click', hold, true);
-    };
-  }, [dirty]);
+  useUnsavedGuard(dirty);
 
-  /** Le fichier est conservé avant sa lecture : un échec du modèle ne le perd pas. */
   async function importFile(file: FormData): Promise<ImportOutcome> {
-    const failure = await keepResume(file);
-    if (failure) return { ...failure, notes: [] };
-    const draft = await readResume(file);
-    if (typeof draft !== 'string') return importDraft(draft);
-    return {
-      error: `Votre CV est conservé, mais le profil n’a pas été rempli. ${draft}`,
-      notes: [],
-    };
+    const draft = await uploadResume(file);
+    return typeof draft === 'string' ? { error: draft, notes: [] } : importDraft(draft);
   }
 
   /** Enregistre aussitôt ce que le CV donne en entier ; le reste attend dans le formulaire. */

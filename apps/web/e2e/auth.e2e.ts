@@ -86,7 +86,25 @@ test('un visiteur lit une offre, s’inscrit pour préparer son CV et la retrouv
   await expect(navigation(page).getByText('Dominique Test')).toBeVisible();
   await page.getByRole('link', { name: 'Préparer le CV' }).click();
   await expect(page).toHaveURL('/profile');
+
+  // Sans CV, il reste à dire ce que l'on cherche.
+  const steps = page.getByRole('list', { name: 'Étapes' });
+  await expect(steps.locator('[aria-current=step]')).toContainText('Importer votre CV');
+  await capture(page, 'premiere-connexion-cv');
+  await page.getByRole('button', { name: 'Passer cette étape' }).click();
+  await expect(steps.locator('[aria-current=step]')).toContainText('Choisir contrat et ville');
+  await page.getByText('CDI', { exact: true }).click();
+  await page.getByLabel('Villes où travailler').fill('Lyon');
+  await capture(page, 'premiere-connexion-criteres');
+  await page.getByRole('button', { name: 'Voir mes offres' }).click();
+  await expect(page).toHaveURL('/jobs');
+  await expect(page.getByRole('navigation', { name: 'Étapes' })).toBeVisible();
+
+  // Le profil existe : on retrouve le formulaire complet.
+  await page.goto('/profile');
   await expect(page.getByLabel('Nom complet')).toHaveValue('Dominique Test');
+  await expect(page.getByLabel('CDI')).toBeChecked();
+  await expect(page.getByRole('button', { name: 'Retirer Lyon' })).toBeVisible();
 });
 
 test('un visiteur voit la présentation puis la démo, et peut refuser les animations', async ({
@@ -212,7 +230,7 @@ test('renvoie d’une page privée vers la connexion, puis y revient', async ({ 
     expect({ httpOnly, sameSite }).toEqual({ httpOnly: true, sameSite: 'Lax' });
   }
   await page.goto('/profile');
-  await expect(page.getByLabel('E-mail')).toHaveValue(email);
+  await expect(page.getByRole('heading', { name: 'Commençons par votre CV' })).toBeVisible();
 
   await navigation(page).getByRole('button', { name: 'Déconnexion' }).click();
   await expect(navigation(page).getByRole('button', { name: 'Espace candidat' })).toBeVisible();

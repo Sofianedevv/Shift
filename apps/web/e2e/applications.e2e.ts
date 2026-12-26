@@ -18,6 +18,7 @@ import {
   offers,
   openFeed,
   profile,
+  register,
   signIn,
 } from './fixtures';
 
@@ -113,6 +114,84 @@ test('prépare un dossier, refuse une invention, le valide, puis note son envoi'
   await expect(page.getByRole('region', { name: 'Envoyées' })).toContainText(BEST);
   await page.getByRole('button', { name: 'Annuler' }).click();
   await expect(dossier).toBeVisible();
+});
+
+test('guide la première connexion : CV lu, critères, puis offres classées', async ({
+  page,
+  request,
+}) => {
+  const experience = {
+    title: 'Développeuse backend',
+    company: 'Acme',
+    location: null,
+    startDate: '2020',
+    endDate: '2024',
+    ongoing: false,
+    achievements: [],
+    stack: ['TypeScript', 'PostgreSQL'],
+  };
+  const model = await fakeModel([
+    {
+      // La seconde n'a pas de date dans le CV : elle est à compléter.
+      experiences: [experience, { ...experience, company: 'Globex', startDate: null }],
+      projects: [],
+      skills: ['Node.js'],
+      education: [],
+      languages: [],
+    },
+  ]);
+  try {
+    await register(request);
+    for (const offer of offers) {
+      const data = { type: 'text', offer };
+      await expect(await request.post(`${API}/jobs/import`, { data })).toBeOK();
+    }
+    await page.context().addCookies((await request.storageState()).cookies);
+    await page.setContent(
+      `<p>Développeuse backend, Acme puis Globex, 2020 - 2024. ${'TypeScript, PostgreSQL, Node.js. '.repeat(10)}</p>`,
+    );
+    const buffer = await page.pdf();
+    await page.goto('/');
+    await expect(page).toHaveURL('/profile');
+    await page
+      .getByLabel('CV au format PDF')
+      .setInputFiles({ name: 'cv.pdf', mimeType: 'application/pdf', buffer });
+    // Choisir le fichier suffit : la lecture commence aussitôt.
+    await expect(page.getByText('Votre CV est lu')).toBeVisible({ timeout: 30_000 });
+  } finally {
+    model.close();
+  }
+  await page.getByText('CDI', { exact: true }).click();
+  await page.getByLabel('Villes où travailler').fill('Lyon');
+  const sheet = page.getByRole('region', { name: 'Aperçu de votre profil' });
+  await expect(sheet).toContainText('Acme');
+  await expect(sheet).toContainText('Lyon');
+  await capture(page, 'premiere-connexion-cv-lu');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => {
+    window.scrollTo(0, 0);
+  });
+  await capture(page, 'premiere-connexion-mobile');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await capture(page, 'premiere-connexion-dark');
+
+  // Rien du CV n'est perdu : l'élément incomplet s'ouvre dans le formulaire, avec les critères.
+  await page.getByRole('button', { name: 'Compléter dans le formulaire' }).click();
+  const start = page
+    .getByRole('textbox', { name: 'Début' })
+    .and(page.locator('[aria-invalid=true]'));
+  await expect(start).toBeVisible();
+  await start.fill('2021');
+  await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+  await expect(page.getByText('Profil enregistré')).toBeVisible();
+  await expect(page.getByLabel('CDI')).toBeChecked();
+  await page.reload();
+  await expect(page.getByText('Globex, 2021')).toBeVisible();
+  await expect(async () => {
+    await page.goto('/jobs');
+    await expect(card(page, BEST)).toBeVisible({ timeout: 500 });
+  }).toPass();
 });
 
 /** Conserve un CV sur le profil. L'API refuse un PDF presque sans texte : elle y voit un scan. */
