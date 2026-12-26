@@ -215,6 +215,16 @@ test('un visiteur essaie le tri sur des exemples, puis s’inscrit', async ({ pa
   await expect(dialog).toHaveCount(0);
   await expect(page).toHaveURL('/');
   await expect(deck.getByRole('heading', { name: /^1 favori/ })).toBeInViewport();
+
+  // Un nouveau venu n'a pas encore d'accès : les appels à l'action mènent aussi à l'inscription.
+  const calls = page.getByRole('button', { name: 'Créer mon compte' });
+  await expect(calls).toHaveCount(2);
+  for (const call of await calls.all()) {
+    await call.click();
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Fermer' }).click();
+    await expect(dialog).toHaveCount(0);
+  }
 });
 
 test('renvoie d’une page privée vers la connexion, puis y revient', async ({ page, request }) => {

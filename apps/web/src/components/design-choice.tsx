@@ -68,7 +68,7 @@ export function DesignChoice() {
   return (
     <fieldset>
       <legend className="font-medium">Design du CV</legend>
-      <div className="mt-2 flex gap-3">
+      <div className="mt-2 flex flex-wrap gap-2 sm:gap-3">
         {DESIGNS.map(({ value, label, sketch }, index) => (
           <label
             key={value}

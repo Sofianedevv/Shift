@@ -3,6 +3,7 @@
 import type { MasterProfileView, ResumeDraft } from '@shift/shared';
 import { keepResume, readResumeImport, startResumeImport } from '../lib/actions';
 import { formatDay } from '../lib/labels';
+import { resumeFile } from '../lib/validation';
 import { Disclosure } from './ui/disclosure';
 import { Icon } from './ui/icon';
 
@@ -28,6 +29,9 @@ export type UploadFailure = { error: string; retry?: FormData };
 
 /** Conserve le fichier avant de le lire : un échec du modèle ne le perd pas. */
 export async function uploadResume(file: FormData): Promise<ResumeDraft | UploadFailure> {
+  // Next refuse sans motif un envoi trop lourd, et toute la page est perdue : vérifier avant.
+  const checked = resumeFile(file);
+  if (typeof checked === 'string') return { error: checked };
   const failure = await keepResume(file);
   if (failure) return failure;
   const draft = await readResume(file);

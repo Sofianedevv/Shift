@@ -5,7 +5,8 @@ import { RESUME_QUEUE } from '../queues/queue-names.js';
 import { runJobSchema } from '../queues/run-lifecycle.js';
 import { ResumeExtractionService } from './resume-extraction.service.js';
 
-@Processor(RESUME_QUEUE)
+/** Un appel au modèle dure longtemps : une demande n'attend pas celle d'un autre utilisateur. */
+@Processor(RESUME_QUEUE, { concurrency: 3 })
 export class ResumeExtractionProcessor extends WorkerHost {
   private readonly logger = new Logger(ResumeExtractionProcessor.name);
 

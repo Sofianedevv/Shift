@@ -13,6 +13,14 @@ it('numérote les paragraphes et retire les balises', () => {
   ]);
 });
 
+it('garde le texte d’une balise jamais fermée, sans bloquer sur un texte piégé', () => {
+  expect(snapshot('<p>Réponse <b>sous</b> <une heure').paragraphs[1]?.text).toBe(
+    'Réponse sous <une heure',
+  );
+  const trap = '<a'.repeat(200_000);
+  expect(snapshot(trap).paragraphs[1]?.text).toBe(trap);
+});
+
 it.each([
   ['Envoyez CV et lettre de motivation.', true],
   ['Please attach a cover letter.', true],

@@ -5,7 +5,8 @@ import { GENERATION_QUEUE } from '../queues/queue-names.js';
 import { runJobSchema } from '../queues/run-lifecycle.js';
 import { GenerationService } from './generation.service.js';
 
-@Processor(GENERATION_QUEUE)
+/** Un appel au modèle dure longtemps : une demande n'attend pas celle d'un autre utilisateur. */
+@Processor(GENERATION_QUEUE, { concurrency: 3 })
 export class GenerationProcessor extends WorkerHost {
   private readonly logger = new Logger(GenerationProcessor.name);
 

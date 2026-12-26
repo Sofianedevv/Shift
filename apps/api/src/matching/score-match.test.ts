@@ -192,6 +192,12 @@ describe('expérience', () => {
     expect(requiredYears({ title: 'Dev', contractType: 'CDI' }, text)).toBe(years);
   });
 
+  it('ne bloque pas le worker sur une offre piégée', () => {
+    const offer = { title: 'Dev', contractType: 'CDI' } as const;
+    expect(requiredYears(offer, `5${' '.repeat(5_000)}x`)).toBeNull();
+    expect(requiredYears(offer, 'a'.repeat(200_000))).toBeNull();
+  });
+
   it('se rabat sur l’intitulé, et ne demande rien pour un stage', () => {
     expect(requiredYears({ title: 'Senior Dev', contractType: 'CDI' }, '')).toBe(5);
     expect(requiredYears({ title: 'Senior Dev', contractType: 'INTERNSHIP' }, '')).toBe(0);
