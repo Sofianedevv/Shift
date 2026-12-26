@@ -53,7 +53,11 @@ describe('executeRun', () => {
     const { row, run } = pending();
     const failed = run(() => Promise.reject(new Error('contenu privé')));
     // BullMQ copie ce message dans Redis.
-    await expect(failed).rejects.toThrow(/^Erreur technique\.$/);
-    expect(row).toMatchObject({ failureReason: 'Erreur technique.' });
+    await expect(failed).rejects.toThrow(
+      /^Un problème technique est survenu\. Réessayez dans un instant\.$/,
+    );
+    expect(row).toMatchObject({
+      failureReason: 'Un problème technique est survenu. Réessayez dans un instant.',
+    });
   });
 });

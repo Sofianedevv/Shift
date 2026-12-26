@@ -1,6 +1,11 @@
 import { z } from 'zod';
-import { applicationStatusSchema } from './application.js';
-import { contractTypeSchema, httpUrlSchema, remoteModeSchema } from './job-offer.js';
+import { applicationStatusSchema, applicationViewSchema } from './application.js';
+import {
+  contractTypeSchema,
+  httpUrlSchema,
+  remoteModeSchema,
+  runStatusSchema,
+} from './job-offer.js';
 import { matchBreakdownSchema, triageDecisionSchema } from './match.js';
 
 /** Étape d'une offre pour l'utilisateur. Chaque offre jugée est à une seule étape. */
@@ -43,6 +48,17 @@ const jobMatchSchema = matchBreakdownSchema.extend({
   justification: z.string(),
 });
 
+/** Avancement de la dernière révision du dossier, sans son contenu. */
+const feedRevisionSchema = applicationViewSchema.shape.revision
+  .pick({ status: true, failureReason: true, verdict: true, resumeMode: true })
+  .extend({
+    pdf: z
+      .strictObject({ status: runStatusSchema, failureReason: z.string().nullable() })
+      .nullable(),
+  });
+
+export type FeedRevision = z.infer<typeof feedRevisionSchema>;
+
 /** L'identifiant contient celui du parent : `FR`, puis `FR.11`, puis `FR.11.Paris`. */
 const placeSchema = z.strictObject({ id: z.string(), name: z.string() });
 
@@ -50,7 +66,14 @@ export type Place = z.infer<typeof placeSchema>;
 
 export const jobFeedSchema = z.strictObject({
   /** `match` est nul pour un visiteur, et tant que l'utilisateur n'a pas de profil. */
-  items: z.array(z.strictObject({ ...offerSummary, match: jobMatchSchema.nullable() })),
+  items: z.array(
+    z.strictObject({
+      ...offerSummary,
+      match: jobMatchSchema.nullable(),
+      /** Nul sans dossier. */
+      revision: feedRevisionSchema.nullable(),
+    }),
+  ),
   total: z.number(),
   pageCount: z.number(),
   /** Offres que le pré-filtre n'a pas encore lues pour cette version du profil. */

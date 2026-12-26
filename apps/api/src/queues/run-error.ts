@@ -14,5 +14,8 @@ export class RunError extends Error {
  * CV. L'erreur d'origine est à journaliser avant ce remplacement.
  */
 export function storableError(error: unknown): RunError {
-  return error instanceof RunError ? error : new RunError('Erreur technique.', { retryable: true });
+  if (error instanceof RunError) return error;
+  return new RunError('Un problème technique est survenu. Réessayez dans un instant.', {
+    retryable: true,
+  });
 }

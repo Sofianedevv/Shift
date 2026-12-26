@@ -95,7 +95,11 @@ export async function recoverRuns(table: RunTable): Promise<string[]> {
   } as const;
   await table.updateMany({
     where: { ...stale, attempts: { gte: MAX_ATTEMPTS } },
-    data: { status: 'FAILED', token: null, failureReason: 'Traitement interrompu.' },
+    data: {
+      status: 'FAILED',
+      token: null,
+      failureReason: 'Le traitement a été interrompu. Réessayez.',
+    },
   });
   await table.updateMany({ where: stale, data: { status: 'PENDING', token: null } });
   const pending = await table.findMany({ where: { status: 'PENDING' }, select: { id: true } });

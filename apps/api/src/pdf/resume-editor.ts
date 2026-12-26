@@ -196,7 +196,9 @@ export class ResumeEditor {
         sorted(actual) !== sorted(expected) ||
         !edits.every(({ text }) => actual.includes(squash(text)))
       ) {
-        throw new RunError('Votre CV n’a pas pu être modifié sans abîmer son texte.');
+        throw new RunError(
+          'Votre CV n’a pas pu être modifié sans abîmer son texte. Créez plutôt un autre CV.',
+        );
       }
     } finally {
       check.close();
@@ -237,7 +239,8 @@ export class ResumeEditor {
     const pointer = this.allocate(file.length);
     pdfium.pdfium.HEAPU8.set(file, pointer);
     this.document = pdfium.FPDF_LoadMemDocument(pointer, file.length, '');
-    if (this.document === 0) throw new RunError('Votre CV en PDF est illisible.');
+    if (this.document === 0)
+      throw new RunError('Votre CV en PDF est illisible. Importez-en un autre dans votre profil.');
     for (let index = 0; index < pdfium.FPDF_GetPageCount(this.document); index++) {
       this.pages.push(this.readPage(pdfium.FPDF_LoadPage(this.document, index)));
     }

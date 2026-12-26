@@ -249,9 +249,23 @@ function Progress({
     return (
       <>
         <p role="alert" className="text-danger">
-          La préparation a échoué : {stage.reason}
+          La préparation a échoué. {stage.reason}
         </p>
-        <Prepare job={job} resumeName={resumeName} />
+        {/* La même demande : mode, design et lettre. */}
+        <ActionForm
+          action={prepareApplication.bind(null, job.id, revision.resumeMode)}
+          submitLabel="Réessayer"
+          pendingLabel="Mise en file…"
+          primary
+        >
+          <input type="hidden" name="design" value={revision.design} />
+          {revision.withCoverLetter && <input type="hidden" name="coverLetter" value="on" />}
+        </ActionForm>
+        <Disclosure label="Faire un autre choix de CV">
+          <div className="border-line mt-4 border-t pt-5">
+            <Prepare job={job} resumeName={resumeName} />
+          </div>
+        </Disclosure>
       </>
     );
   }

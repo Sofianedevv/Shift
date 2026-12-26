@@ -66,7 +66,23 @@ export class JobFeedService {
           jobOffer: {
             omit: { descriptionRaw: true },
             include: {
-              drafts: { where: { userId }, select: { status: true } },
+              drafts: {
+                where: { userId },
+                select: {
+                  status: true,
+                  revisions: {
+                    orderBy: { createdAt: 'desc' },
+                    take: 1,
+                    select: {
+                      status: true,
+                      failureReason: true,
+                      verdict: true,
+                      resumeMode: true,
+                      pdf: { select: { status: true, failureReason: true } },
+                    },
+                  },
+                },
+              },
               triages: { where: { userId }, select: { decision: true } },
             },
           },
@@ -79,6 +95,7 @@ export class JobFeedService {
         status: jobOffer.drafts[0]?.status ?? 'NEW',
         triage: jobOffer.triages[0]?.decision ?? null,
         match: toMatchView(match),
+        revision: jobOffer.drafts[0]?.revisions[0] ?? null,
       })),
       total,
       pageCount: Math.max(1, Math.ceil(total / PAGE_SIZE)),
@@ -123,6 +140,7 @@ export class JobFeedService {
         status: 'NEW',
         triage: null,
         match: null,
+        revision: null,
       })),
       total,
       pageCount: Math.max(1, Math.ceil(total / PAGE_SIZE)),
@@ -285,7 +303,7 @@ export function feedWhere(
   return { masterProfileId, AND: conditions };
 }
 
-type Summary = Omit<JobFeed['items'][number], 'status' | 'triage' | 'match'>;
+type Summary = Omit<JobFeed['items'][number], 'status' | 'triage' | 'match' | 'revision'>;
 
 function toSummary(offer: Summary): Summary {
   const { id, title, company, location, remoteMode, contractType, stackTags } = offer;

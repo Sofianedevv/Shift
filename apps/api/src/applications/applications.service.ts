@@ -115,6 +115,8 @@ export class ApplicationsService {
         failureReason: revision.failureReason,
         verdict: revision.verdict,
         resumeMode: revision.resumeMode,
+        design: revision.design,
+        withCoverLetter: revision.withCoverLetter,
         content,
         issues: contentIssuesSchema.parse(revision.issues),
         ...reviewContext(

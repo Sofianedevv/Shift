@@ -3,6 +3,7 @@
 import { type ResumeDesign, resumeDesignSchema, type ResumeMode } from '@shift/shared';
 import Link from 'next/link';
 import { useState } from 'react';
+import { stageOf } from '../lib/application';
 import { canPrepare, canTriage, type Gate, type Job } from '../lib/filters';
 import { DesignChoice } from './design-choice';
 import { ApplyLink, GatedActions } from './offer-panel';
@@ -39,6 +40,8 @@ export function OfferActions({
   }
   // Sans CV importé, il n'y a rien à optimiser ni à envoyer tel quel.
   const choices = RESUME_CHOICES.filter(({ mode }) => hasResume || mode === 'TAILORED');
+  const toReview =
+    job.status === 'PREPARING' && job.revision !== null && stageOf(job.revision).kind === 'ready';
   return (
     <div className="flex flex-wrap items-center gap-2">
       {canPrepare(job) &&
@@ -66,9 +69,9 @@ export function OfferActions({
         <Link
           href={`/jobs/${job.id}`}
           aria-keyshortcuts="p"
-          className={job.status === 'PREPARING' ? 'button button-primary' : 'button'}
+          className={toReview ? 'button button-primary' : 'button'}
         >
-          {job.status === 'PREPARING' ? 'Relire le dossier' : 'Voir le dossier'}
+          {toReview ? 'Relire le dossier' : 'Voir le dossier'}
         </Link>
       )}
       {canTriage(job) && (

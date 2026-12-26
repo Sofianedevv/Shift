@@ -98,7 +98,8 @@ export function OfferBoard({
       : inStage;
   const selected = visible.find(({ id }) => id === cursor) ?? visible[0];
   const sheetOpen = !split && opened !== null && held !== undefined;
-  const sheetJob = held?.job;
+  // Relue dans la liste, l'offre suit l'avancement de son dossier ; la copie sert si elle en est sortie.
+  const sheetJob = jobs.find(({ id }) => id === held?.job.id) ?? held?.job;
   const shown = split ? selected : sheetOpen ? sheetJob : undefined;
   const [text, retry] = useOfferText(shown?.id);
   const panel = useRef<HTMLElement>(null);

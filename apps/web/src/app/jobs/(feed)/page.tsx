@@ -18,6 +18,7 @@ import { TriageBar } from '../../../components/triage-bar';
 import { Icon } from '../../../components/ui/icon';
 import { Notice } from '../../../components/ui/notice';
 import { api, apiOrNull } from '../../../lib/api';
+import { stageOf } from '../../../lib/application';
 import { type Gate, jobsHref, parseFilters, toQuery } from '../../../lib/filters';
 import { isSignedIn } from '../../../lib/session';
 
@@ -44,6 +45,9 @@ export default async function JobsPage({ searchParams }: PageProps<'/jobs'>) {
   const active = Object.values(criteria).filter((value) => value !== undefined).length;
   const unfiltered = jobsHref({ status, page: 1 });
   const importing = run?.status === 'PENDING' || run?.status === 'RUNNING';
+  const preparing = feed.items.some(
+    ({ revision }) => revision !== null && stageOf(revision).kind === 'working',
+  );
   return (
     <div className="flex flex-col lg:h-dvh">
       <TopBar
@@ -72,7 +76,7 @@ export default async function JobsPage({ searchParams }: PageProps<'/jobs'>) {
         </Link>
       </TopBar>
       <TriageBar filter={filter} feed={feed} personal={gate === null} />
-      {(importing || feed.pendingCount > 0) && <AutoRefresh />}
+      {(importing || preparing || feed.pendingCount > 0) && <AutoRefresh />}
       {run && <ImportStatus run={run} />}
       <OfferBoard
         key={jobsHref(filter)}
