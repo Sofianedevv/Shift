@@ -8,7 +8,6 @@ import {
   type MasterProfile,
   masterProfileViewSchema,
   type OfferContent,
-  RESUME_MAX_BYTES,
   resumeImportViewSchema,
   type ResumeDesign,
   type ResumeImportView,
@@ -23,6 +22,7 @@ import { api, ApiError, apiFetch } from './api';
 import { type ActionState, attempt } from './attempt';
 import { storeTheme } from './session';
 import { type Theme, themeSchema } from './theme';
+import { resumeFile } from './validation';
 
 export type { ActionState };
 
@@ -76,15 +76,6 @@ export async function triageOffer(
     await apiFetch(`/jobs/${id}/triage`, { method: 'PUT', body: { decision } });
     refresh();
   });
-}
-
-/** Le PDF choisi dans le formulaire, ou le motif de son refus. */
-function resumeFile(form: FormData): File | string {
-  const file = form.get('resume');
-  if (!(file instanceof File) || file.type !== 'application/pdf') {
-    return 'Choisissez un fichier PDF.';
-  }
-  return file.size > RESUME_MAX_BYTES ? 'Ce fichier dépasse 5 Mo.' : file;
 }
 
 /** Conserve le CV sur le profil, à la place du précédent. */

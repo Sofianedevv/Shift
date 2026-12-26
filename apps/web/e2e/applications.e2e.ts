@@ -199,9 +199,12 @@ test('guide la première connexion : CV lu, critères, puis offres classées', a
     const buffer = await page.pdf();
     await page.goto('/');
     await expect(page).toHaveURL('/profile');
-    await page
-      .getByLabel('CV au format PDF')
-      .setInputFiles({ name: 'cv.pdf', mimeType: 'application/pdf', buffer });
+    const input = page.getByLabel('CV au format PDF');
+    const file = { name: 'cv.pdf', mimeType: 'application/pdf' };
+    // Au-delà de ce que Next accepte : refusé avant l'envoi, sinon toute la page est perdue.
+    await input.setInputFiles({ ...file, buffer: Buffer.alloc(6 * 1024 * 1024) });
+    await expect(page.getByText('Ce fichier dépasse 5 Mo.')).toBeVisible();
+    await input.setInputFiles({ ...file, buffer });
     // Choisir le fichier suffit : la lecture commence aussitôt. La première réponse est illisible.
     await expect(page.getByText('L’IA a rendu une réponse inutilisable.')).toBeVisible({
       timeout: 30_000,

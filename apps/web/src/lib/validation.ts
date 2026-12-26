@@ -1,3 +1,4 @@
+import { RESUME_MAX_BYTES } from '@shift/shared';
 import type { z } from 'zod';
 
 type Issue = { code?: string | undefined; format?: unknown; maximum?: unknown };
@@ -30,4 +31,13 @@ export function fieldErrors(error: z.ZodError | undefined): FieldErrors {
     if (!errors.has(key)) errors.set(key, message);
   }
   return errors;
+}
+
+/** Le PDF choisi dans le formulaire, ou le motif de son refus. */
+export function resumeFile(form: FormData): File | string {
+  const file = form.get('resume');
+  if (!(file instanceof File) || file.type !== 'application/pdf') {
+    return 'Choisissez un fichier PDF.';
+  }
+  return file.size > RESUME_MAX_BYTES ? 'Ce fichier dépasse 5 Mo.' : file;
 }
