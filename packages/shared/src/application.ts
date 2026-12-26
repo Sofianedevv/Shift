@@ -3,18 +3,17 @@ import { httpUrlSchema, runStatusSchema } from './job-offer.js';
 
 const sentence = z.string().min(1).max(600);
 const sourceIds = z.array(z.string().min(1).max(200)).min(1).max(10);
-const claims = z.array(z.strictObject({ text: sentence, sourceIds }));
+/** Texte sans maximum : une réalisation du profil peut être reprise telle quelle. */
+const claims = z.array(z.strictObject({ text: z.string().min(1), sourceIds }));
 
 /** Le modèle ne rend que des textes sourcés et des identifiants ; le gabarit remplit le reste (ADR-003). */
 export const tailoredResumeSchema = z.strictObject({
   summary: claims.max(3),
   experiences: z
-    .array(z.strictObject({ experienceId: z.string(), bullets: claims.min(1).max(8) }))
-    .max(20),
-  projects: z
-    .array(z.strictObject({ projectId: z.string(), bullets: claims.min(1).max(5) }))
-    .max(10),
-  skillIds: z.array(z.string()).max(40),
+    .array(z.strictObject({ experienceId: z.string(), bullets: claims.max(100) }))
+    .max(100),
+  projects: z.array(z.strictObject({ projectId: z.string(), bullets: claims.max(100) })).max(100),
+  skillIds: z.array(z.string()).max(200),
 });
 
 export type TailoredResume = z.infer<typeof tailoredResumeSchema>;
@@ -85,9 +84,15 @@ export const resumeModeSchema = z.enum(['OPTIMIZED', 'TAILORED', 'IMPORTED']);
 
 export type ResumeMode = z.infer<typeof resumeModeSchema>;
 
+/** Présentation d'un CV composé par Shift et de sa lettre ; le contenu est le même. */
+export const resumeDesignSchema = z.enum(['CLASSIC', 'MODERN', 'EDITORIAL']);
+
+export type ResumeDesign = z.infer<typeof resumeDesignSchema>;
+
 export const createApplicationSchema = z.strictObject({
   jobOfferId: z.uuid(),
   resume: resumeModeSchema.default('TAILORED'),
+  design: resumeDesignSchema.default('CLASSIC'),
   /** `false` : la lettre n'est rédigée que si l'offre en demande une. */
   forceCoverLetter: z.boolean().default(false),
 });

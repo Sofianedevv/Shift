@@ -15,6 +15,14 @@ function withStack(text: string, stack: string[]): string {
   return stack.length ? `${text}. Technologies : ${stack.join(', ')}` : text;
 }
 
+export function metricTexts(
+  metrics: MasterProfile['experiences'][number]['achievements'][number]['metrics'],
+): string[] {
+  return metrics.map(({ label, value, unit }) =>
+    `${label} : ${String(value)} ${unit ?? ''}`.trimEnd(),
+  );
+}
+
 /**
  * Faits citables du profil : identifiant de source → texte. Le modèle et le contrôle lisent ce
  * même texte. Les coordonnées et les critères de recherche n'en font pas partie.
@@ -26,10 +34,7 @@ export function buildFacts(profile: MasterProfile): Map<string, string> {
     achievements: MasterProfile['experiences'][number]['achievements'],
   ) => {
     for (const { id, text, metrics } of achievements) {
-      const figures = metrics.map(
-        ({ label, value, unit }) => `${label} : ${String(value)} ${unit ?? ''}`,
-      );
-      facts.set(`${ownerId}.${id}`, [text, ...figures].join(' | '));
+      facts.set(`${ownerId}.${id}`, [text, ...metricTexts(metrics)].join(' | '));
     }
   };
 

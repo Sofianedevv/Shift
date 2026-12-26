@@ -16,6 +16,8 @@ export {
   type CoverLetter,
   type CreateApplication,
   type QueuedApplication,
+  type ResumeDesign,
+  resumeDesignSchema,
   type ResumeMode,
   type SentApplication,
   type TailoredResume,

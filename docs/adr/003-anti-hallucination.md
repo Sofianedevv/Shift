@@ -20,7 +20,8 @@ Un CV en PDF peut remplir ce document. Le code en lit les coordonnées et les re
 ### 2. Le modèle rédige, il ne remplit pas les champs factuels
 
 - **Champs remplis par le gabarit**, depuis le profil : nom, coordonnées, employeurs, intitulés de poste, dates, diplômes.
-- **Textes produits par le modèle** : la sélection et l'ordre des faits, la reformulation des réalisations, l'accroche et la lettre. Ces textes peuvent citer un employeur ou un intitulé, sous réserve des contrôles ci-dessous.
+- **Rien n'est écarté** : une expérience, une réalisation, un projet ou une compétence que le modèle n'a pas cité est ajouté par le code, avec les mots du profil, avant la relecture. Le code vérifie la citation, pas la reformulation : une puce peut citer une réalisation et en perdre un détail.
+- **Textes produits par le modèle** : l'ordre des faits, la reformulation des réalisations, l'accroche et la lettre. Ces textes peuvent citer un employeur ou un intitulé, sous réserve des contrôles ci-dessous.
 
 Le modèle répond dans un format structuré. Chaque phrase porte son type et ses sources :
 

@@ -68,6 +68,9 @@ test('prépare un dossier, refuse une invention, le valide, puis note son envoi'
   try {
     await openFeed(page, request);
     await detail(page).getByRole('button', { name: 'Créer un CV' }).click();
+    await detail(page).getByRole('radio', { name: 'Moderne' }).check();
+    await capture(page, 'jobs-design');
+    await detail(page).getByRole('button', { name: 'Créer ce CV' }).click();
     await expect(page.getByText('Dossier en préparation…')).toBeVisible();
     await page.getByRole('button', { name: 'Ouvrir', exact: true }).click();
 
@@ -343,5 +346,8 @@ test('affiche chaque page sans débordement ni erreur, en grand et en petit', as
   await row(page, 'Lead développeur backend').click();
   await expect(page.getByRole('dialog').getByText('Votre profil')).toBeVisible();
   await capture(page, 'jobs-detail-mobile');
+  await page.getByRole('dialog').getByRole('button', { name: 'Créer un CV' }).click();
+  await expect(page.getByRole('radio', { name: 'Classique' })).toBeChecked();
+  await capture(page, 'jobs-design-mobile');
   expect(errors).toEqual([]);
 });

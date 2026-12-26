@@ -1,6 +1,6 @@
 'use client';
 
-import type { JobFeed, JobFilter, ResumeMode } from '@shift/shared';
+import type { JobFeed, JobFilter, ResumeDesign, ResumeMode } from '@shift/shared';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
   type ReactNode,
@@ -15,7 +15,8 @@ import { type ActionState, prepareOffer, triageOffer } from '../lib/actions';
 import { isPageShortcut, useIsWide, useShortcuts } from '../lib/browser';
 import { feedStatusOf, type Gate, type Job } from '../lib/filters';
 import { useOfferText } from '../lib/offer-text';
-import { OfferActions, OfferBody, OfferTitle } from './offer-panel';
+import { OfferActions } from './offer-actions';
+import { OfferBody, OfferTitle } from './offer-panel';
 import { OfferRow, rowId } from './offer-row';
 import { ShortcutHints } from './shortcut-hints';
 import type { Decision } from './triage-buttons';
@@ -186,11 +187,11 @@ export function OfferBoard({
     });
   }
 
-  function prepare(job: Job, mode: ResumeMode) {
+  function prepare(job: Job, mode: ResumeMode, design?: ResumeDesign) {
     // Un CV envoyé tel quel n'a rien à relire : son dossier est prêt aussitôt.
     const ready = mode === 'IMPORTED';
     const status = ready ? 'READY_TO_SEND' : 'PREPARING';
-    act(job, { status }, () => prepareOffer(job.id, mode), {
+    act(job, { status }, () => prepareOffer(job.id, mode, design), {
       message: ready ? 'Dossier prêt à envoyer' : 'Dossier en préparation…',
       action: {
         label: 'Ouvrir',

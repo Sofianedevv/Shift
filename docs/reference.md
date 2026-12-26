@@ -53,7 +53,7 @@ Toute route exige une session (`401` sinon), sauf `GET /health`, `GET /jobs`, `G
 | `GET /applications/:id/pdf`       | PDF de la dernière révision                                                                                                                                                                                                                                            |
 | `GET /applications/:id`           | État, contenu, alertes et PDF de la dernière révision                                                                                                                                                                                                                  |
 
-`resume` choisit le CV : `"OPTIMIZED"` réécrit le CV importé pour l'offre en gardant sa mise en page, `"IMPORTED"` l'envoie tel quel, sans génération, et `"TAILORED"` (par défaut) en compose un autre. `"forceCoverLetter": true` demande une lettre même si l'offre n'en réclame pas.
+`resume` choisit le CV : `"OPTIMIZED"` réécrit le CV importé pour l'offre en gardant sa mise en page, `"IMPORTED"` l'envoie tel quel, sans génération, et `"TAILORED"` (par défaut) en compose un autre. `design` choisit la présentation de ce CV et de sa lettre : `"CLASSIC"` (par défaut), `"MODERN"` ou `"EDITORIAL"`. `"forceCoverLetter": true` demande une lettre même si l'offre n'en réclame pas.
 
 L'API n'écoute que sur `127.0.0.1`, sauf dans son conteneur, dont le port n'est pas publié.
 

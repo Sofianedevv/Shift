@@ -1,12 +1,11 @@
-import type { JobDetail, ResumeMode } from '@shift/shared';
+import type { JobDetail } from '@shift/shared';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { canPrepare, canTriage, type Gate, gateHref, type Job } from '../lib/filters';
+import { type Gate, gateHref, type Job } from '../lib/filters';
 import { offerFacts } from '../lib/labels';
 import type { OfferText } from '../lib/offer-text';
 import { AnnotatedOffer } from './annotated-offer';
 import { MatchBreakdown } from './match-breakdown';
-import { type Decision, TriageButtons } from './triage-buttons';
 import { Icon } from './ui/icon';
 import { Skeleton } from './ui/skeleton';
 
@@ -49,12 +48,6 @@ export function ApplyLink({ job }: { job: Pick<JobDetail, 'applyUrl' | 'applyEma
   return null;
 }
 
-const RESUME_CHOICES: { mode: ResumeMode; label: string }[] = [
-  { mode: 'OPTIMIZED', label: 'Optimiser mon CV' },
-  { mode: 'IMPORTED', label: 'Utiliser mon CV' },
-  { mode: 'TAILORED', label: 'Créer un CV' },
-];
-
 export const PREPARE_LABEL = 'Préparer le CV';
 
 const GATE_REASONS: Record<NonNullable<Gate>, string> = {
@@ -84,87 +77,6 @@ export function GatedActions({
       </Link>
       {children}
       <p className="text-soft basis-full text-[13px]">{GATE_REASONS[gate]}</p>
-    </div>
-  );
-}
-
-/** Actions possibles à l'étape où en est l'offre. */
-export function OfferActions({
-  job,
-  hasResume,
-  gate,
-  onPrepare,
-  onTriage,
-}: {
-  job: Job;
-  hasResume: boolean;
-  gate: Gate;
-  onPrepare: (job: Job, mode: ResumeMode) => void;
-  onTriage: (job: Job, decision: Decision | null) => void;
-}) {
-  if (gate) {
-    return (
-      <GatedActions gate={gate} jobId={job.id}>
-        <ApplyLink job={job} />
-      </GatedActions>
-    );
-  }
-  // Sans CV importé, il n'y a rien à optimiser ni à envoyer tel quel.
-  const choices = RESUME_CHOICES.filter(({ mode }) => hasResume || mode === 'TAILORED');
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      {canPrepare(job) &&
-        choices.map(({ mode, label }, index) => (
-          <button
-            key={mode}
-            type="button"
-            aria-keyshortcuts={index === 0 ? 'p' : undefined}
-            className={index === 0 ? 'button button-primary' : 'button'}
-            onClick={() => {
-              onPrepare(job, mode);
-            }}
-          >
-            {label}
-          </button>
-        ))}
-      {job.status === 'READY_TO_SEND' && (
-        <Link href="/queue" className="button button-primary">
-          Voir dans la file d’envoi
-        </Link>
-      )}
-      {job.status !== 'NEW' && (
-        <Link
-          href={`/jobs/${job.id}`}
-          aria-keyshortcuts="p"
-          className={job.status === 'PREPARING' ? 'button button-primary' : 'button'}
-        >
-          {job.status === 'PREPARING' ? 'Relire le dossier' : 'Voir le dossier'}
-        </Link>
-      )}
-      {canTriage(job) && (
-        <TriageButtons
-          triage={job.triage}
-          onDecide={(decision) => {
-            onTriage(job, decision);
-          }}
-        />
-      )}
-      <ApplyLink job={job} />
-      {canPrepare(job) && (
-        <p className="text-soft order-last basis-full text-[13px]">
-          {!hasResume && (
-            <>
-              <Link href="/profile" className="link">
-                Importez votre CV
-              </Link>{' '}
-              pour l’optimiser ou l’utiliser tel quel.{' '}
-            </>
-          )}
-          <Link href={`/jobs/${job.id}`} className="link">
-            Plus d’options, dont la lettre
-          </Link>
-        </p>
-      )}
     </div>
   );
 }

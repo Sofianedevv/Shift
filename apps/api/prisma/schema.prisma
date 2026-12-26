@@ -47,6 +47,13 @@ enum ResumeMode {
   IMPORTED
 }
 
+/// Présentation d'un CV composé par Shift et de sa lettre (ADR-004).
+enum ResumeDesign {
+  CLASSIC
+  MODERN
+  EDITORIAL
+}
+
 enum TriageDecision {
   KEPT
   PASSED
@@ -213,6 +220,7 @@ model ApplicationRevision {
   offerSnapshot   Json
   withCoverLetter Boolean
   resumeMode      ResumeMode       @default(TAILORED)
+  design          ResumeDesign     @default(CLASSIC)
   /// CV importé de départ, sauf pour `TAILORED`.
   resumeFileId    String?          @db.Uuid
   status          RunStatus        @default(PENDING)
